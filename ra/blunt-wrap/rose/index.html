@@ -33,9 +33,12 @@
   </div>
 </section>
 <script type="module">
-import { iniciar, PRUEBA } from "../comun/motor.js";
-import { build, LOOP } from "./escena.js";
-const cfg = { target: "targets.mind", imagen: "target.jpg", aspecto: 1500 / 400, loop: LOOP, build };
+import { iniciar, precargar, PRUEBA } from "../comun/motor.js";
+import { build, LOOP, ACORDES, ARCHIVOS } from "./escena.js";
+const precarga = precargar([...ARCHIVOS, "targets.mind"]);   // empieza a bajar todo desde que se abre la página
+const cfg = { target: "targets.mind", imagen: "target.jpg", aspecto: 1500 / 400, loop: LOOP, build, acordes: ACORDES, precarga,
+  nombre: "BluntWrap-RoseCones", color: "#ff8fc4", imgsCarga: ["petalo.webp", "hoja.webp"],
+  frases: ["Despertando la rosa…", "Enrollando los conos…", "Juntando pétalos…", "Encendiendo destellos…", "Preparando la cámara…"] };
 const go = document.getElementById("go"), mayor = document.getElementById("mayor"), msg = document.getElementById("msg");
 mayor.onchange = () => go.disabled = !mayor.checked;
 go.onclick = async () => {
