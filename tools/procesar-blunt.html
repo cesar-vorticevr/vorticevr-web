@@ -103,6 +103,43 @@ window.recortarBorde = async (src, ruta, margen = .06, max = 900) => {
   return [cv.width, cv.height];
 };
 
+// Quita solo el blanco de AFUERA (relleno desde las orillas): el blanco de adentro del logo se queda
+window.fondoExterior = async (src, ruta, tol = 60) => {
+  const img = await loadImg(src);
+  const w = img.width, h = img.height, a = document.createElement("canvas"); a.width = w; a.height = h;
+  const ga = a.getContext("2d"); ga.drawImage(img, 0, 0);
+  const id = ga.getImageData(0, 0, w, h), d = id.data, seen = new Uint8Array(w * h), st = [];
+  const white = p => 255 - Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]) < tol;
+  for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+  while (st.length) {
+    const p = st.pop(); if (seen[p] || !white(p)) continue; seen[p] = 1;
+    const x = p % w, y = (p / w) | 0;
+    if (x > 0) st.push(p - 1); if (x < w - 1) st.push(p + 1); if (y > 0) st.push(p - w); if (y < h - 1) st.push(p + w);
+  }
+  for (let p = 0; p < w * h; p++) if (seen[p]) d[p * 4 + 3] = 0;
+  // orilla suave: pixeles claros pegados al fondo quitado
+  for (let p = 0; p < w * h; p++) if (!seen[p]) { const x = p % w, y = (p / w) | 0; let n = 0; for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < w * h && seen[q]) n++;
+    if (n) { const l = Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]) / 255; d[p * 4 + 3] = Math.round(255 * (1 - l * .7)); } }
+  ga.putImageData(id, 0, 0); show(a);
+  await save(ruta, await toBlob(a, "image/png"));
+  return [w, h];
+};
+
+// Logo dentro de un óvalo blanco con orilla de color (para ponerlo sobre la cámara sin el cuadro)
+window.ovalo = async (src, ruta, { ancho = 640, borde = "#3aa64a", escala = .84 } = {}) => {
+  const img = await loadImg(src), W = ancho, H = Math.round(ancho * .66), pad = 18;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  const rx = W / 2 - pad, ry = H / 2 - pad;
+  g.save(); g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 14;
+  g.beginPath(); g.ellipse(W / 2, H / 2, rx, ry, 0, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore();
+  g.save(); g.beginPath(); g.ellipse(W / 2, H / 2, rx - 2, ry - 2, 0, 0, 7); g.clip();
+  const k = Math.min(rx * 2 * escala / img.width, ry * 2 * escala / img.height), iw = img.width * k, ih = img.height * k;
+  g.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih); g.restore();
+  g.lineWidth = 7; g.strokeStyle = borde; g.beginPath(); g.ellipse(W / 2, H / 2, rx - 3.5, ry - 3.5, 0, 0, 7); g.stroke();
+  show(cv); await save(ruta, await toBlob(cv, "image/png"));
+  return [W, H];
+};
+
 // GLB de Meshy → solo la textura de color en WebP, malla simplificada y Meshopt
 window.comprimir = async (src, ruta, { tex = 1024, tris = 40000 } = {}) => {
   const L = await import("/assets/vendor/gltf-transform.js");
