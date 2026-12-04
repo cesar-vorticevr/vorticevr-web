@@ -312,8 +312,8 @@ export async function iniciar(cfg) {
   let cap = null;
   if (!PRUEBA) {
     const { captura } = await import("./captura.js");
-    const logoVVR = document.querySelector(".vvr"), logoMarca = new Image(); logoMarca.src = new URL("logo.png", import.meta.url).href;
-    cap = captura({ container: document.getElementById("ar"), renderer, sonido, nombre: cfg.nombre || "blunt-wrap", logoVVR, logoMarca });
+    const logoMarca = new Image(); logoMarca.src = new URL("logo-ovalo.png", import.meta.url).href;
+    cap = captura({ container: document.getElementById("ar"), renderer, sonido, nombre: cfg.nombre || "blunt-wrap", logoMarca });
     if (sonido) {
       const b = document.createElement("button"); b.id = "bocina"; b.type = "button"; b.setAttribute("aria-label", "Silenciar");
       const ico = m => b.innerHTML = m ? `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6" stroke="currentColor" stroke-width="2"/></svg>`

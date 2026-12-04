@@ -10,7 +10,7 @@
 import { THREE, TEX, model, wideEnd, loadTex, seg, ease, out, back, elastic, rnd } from "../comun/motor.js";
 
 export const LOOP = 16;
-export const ACORDES = [[53, 60, 64, 69], [57, 60, 64, 67], [50, 57, 62, 65], [55, 62, 65, 71]];
+export const ACORDES = [[53, 56, 60, 63, 67], [49, 53, 56, 60], [46, 49, 53, 56, 60], [48, 52, 55, 58, 61]];   // Fm9, Dbmaj7, Bbm9, C7(b9): oscuro, lo-fi
 export const ARCHIVOS = ["rosa.glb", "boton.glb", "cono.glb", "../comun/logo.glb"];
 const GREEN = [0x1b5e20, 0x2e7d32, 0x43a047, 0x66bb6a, 0x9ccc65, 0xc5e1a5, 0x76ff03, 0xb2ff59, 0x00c853, 0x7cb342, 0x558b2f, 0x33691e];
 const LIME = [0xb2ff59, 0x76ff03, 0xccff90, 0x69f0ae];
@@ -70,14 +70,16 @@ export async function build(ctx) {
   const domePts = []; for (let i = 12; i >= 0; i--) { const a = i / 12 * Math.PI / 2; domePts.push(new THREE.Vector2(Math.sin(a) * R_TOP * .93, Math.cos(a) * R_TOP * .75)); }
   const domeGeo = new THREE.LatheGeometry(domePts, 32), domeMat = new THREE.MeshStandardMaterial({ map: herbTex, roughness: .9 });
 
-  const CONES = [{ x: -.3, lean: .14, cross: -.3 }, { x: .3, lean: -.14, cross: .3 }].map((c, i) => {
-    const pivot = new THREE.Group(), model3d = i ? cono.clone(true) : cono;
-    pivot.add(model3d);
+  // los dos conos giran uno alrededor del otro (órbita sobre el eje del centro) y cada uno sobre sí mismo
+  const ORB_R = .34;
+  const CONES = [{ a0: Math.PI }, { a0: 0 }].map((c, i) => {
+    const pivot = new THREE.Group(), model3d = i ? cono.clone(true) : cono, spin = new THREE.Group();
+    spin.add(model3d); pivot.add(spin);
     const shell = new THREE.Mesh(shellGeo, shellMat); shell.renderOrder = 15; pivot.add(shell);
     const dome = new THREE.Mesh(domeGeo, domeMat); dome.position.y = H / 2 - .01; pivot.add(dome);
     const mouthMark = new THREE.Object3D(); mouthMark.position.y = H / 2 + .02; pivot.add(mouthMark);
     root.add(pivot);
-    return { ...c, pivot, dome, mouthMark, mouth: V(0, 0, 0) };
+    return { ...c, pivot, spin, dome, mouthMark, mouth: V(0, 0, 0), base: V(0, 0, 0) };
   });
   const updMouths = () => { root.updateMatrixWorld(); for (const c of CONES) { c.mouthMark.getWorldPosition(c.mouth); root.worldToLocal(c.mouth); } };
 
@@ -113,10 +115,6 @@ export async function build(ctx) {
   const setRays = (g, a, now) => g.children.forEach((m, i) => { m.material.opacity = a * m.userData.k * (.55 + .45 * Math.sin(now * 2.3 + i * 1.7)); m.scale.y = .8 + .35 * Math.sin(now * 1.7 + i); });
 
   const sigilMat = c => new THREE.MeshBasicMaterial({ map: sigilTex, color: c, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-  const floorSigil = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), sigilMat(0x9cff7a)); floorSigil.rotation.x = -Math.PI / 2; floorSigil.renderOrder = 3; root.add(floorSigil);
-  floorSigil.position.set(0, CONE_Y - H / 2 - .02, CONE_Z);
-  const floorSigil2 = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), sigilMat(0xff8fc4)); floorSigil2.rotation.x = -Math.PI / 2; floorSigil2.renderOrder = 3; root.add(floorSigil2);
-  floorSigil2.position.copy(floorSigil.position).add(V(0, .01, 0));
   const backSigil = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), sigilMat(0xff9ccc)); backSigil.position.copy(ROSE).add(V(0, 0, -.4)); backSigil.renderOrder = 3; root.add(backSigil);
 
   // aros horizontales en las bocas
@@ -195,7 +193,7 @@ export async function build(ctx) {
   const smokePuff = (c, n, big = 1) => { for (let i = 0; i < n; i++) smoke.emit({ pos: c.clone().add(V(rnd(-.05, .05), .05, rnd(-.05, .05))), vel: V(rnd(-.14, .14), rnd(.25, .55), rnd(-.08, .08)), size: rnd(.3, .5) * big, grow: 2.2, life: rnd(2.2, 3.4), color: pick([0xd77aa8, 0xc88ab8, 0x7ccf6a, 0x8fdc7a]), fade: .6, fadeIn: .2, spin: V(0, 0, rnd(-.6, .6)) }); };
 
   // ---------- reloj ----------
-  let prev = -1; const acc = {};
+  let prev = -1, orb = 0; const acc = {};
   const at = (t, x) => prev < x && t >= x;
   const rate = (key, perSec, dt, fn) => { acc[key] = (acc[key] || 0) + perSec * dt; while (acc[key] >= 1) { acc[key]--; fn(); } };
 
@@ -223,11 +221,16 @@ export async function build(ctx) {
     rosePivot.position.y = ROSE.y + Math.sin(now * 1.3) * .03 - seg(t, 14.9, 15.9) * .6;
     // conos: suben en V, se llenan y al final se cruzan en X
     const level = ease(seg(t, 4.8, 9.9)), cross = ease(seg(t, 10.1, 11)) * (1 - ease(seg(t, 14.2, 15))), up = back(seg(t, 3.2, 4.6)) * fin;
+    // órbita: despacio mientras se llenan, rápido después del golpe (ya cruzados en X), y frena al final
+    if (t < 3.2) orb = 0;
+    orb += dt * (seg(t, 3.2, 4.6) * 1.1 + seg(t, 9.6, 10.4) * 1.6 + seg(t, 10.4, 12) * .6 - seg(t, 13.6, 15) * 2.2);
     CONES.forEach((c, i) => {
-      const rise = out(seg(t, 3.2 + i * .25, 4.6 + i * .25));
+      const rise = out(seg(t, 3.2 + i * .25, 4.6 + i * .25)), a = c.a0 + orb, r = ORB_R * (1 - cross * .92), side = (i ? -1 : 1) * cross * .09;
       c.pivot.scale.setScalar(Math.max(.0001, back(seg(t, 3.2 + i * .25, 4.6 + i * .25)) * fin));
-      c.pivot.position.set(c.x * (1 - cross * .92), CONE_Y - .7 * (1 - rise) + cross * .1 - seg(t, 14.9, 15.9) * .4, CONE_Z + cross * (i ? -.09 : .09));
-      c.pivot.rotation.set(0, (1 - out(seg(t, 3.2, 4.8))) * Math.PI * (i ? -4 : 4) + Math.sin(now * .8 + i) * .15 + spinOut * (i ? -1 : 1), c.lean * (1 - cross) + c.cross * cross);
+      c.pivot.position.set(Math.cos(a) * r + Math.sin(a) * side, CONE_Y - .7 * (1 - rise) + cross * .1 - seg(t, 14.9, 15.9) * .4, CONE_Z - Math.sin(a) * r + Math.cos(a) * side);
+      c.pivot.rotation.set(0, a, -.16 * (1 - cross) + .3 * cross);
+      c.spin.rotation.y = (1 - out(seg(t, 3.2, 4.8))) * Math.PI * 4 + now * (i ? -1.4 : 1.4) + spinOut;
+      c.base.set(c.pivot.position.x, c.pivot.position.y - H / 2, c.pivot.position.z);
       c.dome.scale.set(1, Math.max(.001, out(seg(t, 9.3, 10.1))), 1); c.dome.visible = t > 9.3 && fin > .01;
     });
     updMouths();
@@ -256,8 +259,6 @@ export async function build(ctx) {
     setRays(roseRays, amb * (.15 + .7 * seg(t, 2.5, 3.4)), now); roseRays.rotation.z = now * .12;
     setRays(logoRays, seg(t, 10.6, 11.6) * fin * .85, now); logoRays.rotation.z = -now * .1;
     const sg = seg(t, 3.2, 4.2) * fin;
-    floorSigil.material.opacity = sg * (.55 + .25 * Math.sin(now * 3)); floorSigil.rotation.z = now * .5; floorSigil.scale.setScalar(.3 + .7 * out(seg(t, 3.2, 4.2)) + (t > 10 ? Math.exp(-(t - 10) * 2) * .5 : 0));
-    floorSigil2.material.opacity = sg * .6; floorSigil2.rotation.z = -now * .8;
     backSigil.material.opacity = seg(t, 2.6, 3.4) * fin * (.32 + .12 * Math.sin(now * 2.6)); backSigil.rotation.z = now * .35; backSigil.scale.setScalar(.4 + .6 * out(seg(t, 2.6, 3.4)));
     backSigil.position.y = rosePivot.position.y;
 
@@ -271,29 +272,28 @@ export async function build(ctx) {
     });
 
     // eventos (con sonido)
-    if (at(t, .05)) { ring(V(0, 0, .03), .5, 8, 0xff8fc4, 1.3); ring(V(0, 0, .04), .3, 6, 0x9cff7a, 1.1); burstStreaks(V(0, .1, .1), 40, V(0, 1, .6), 2.2, .6); S?.whoosh(1.4, true, .6); S?.sparkle(10); ctx.flash("#ffb3d6", .35); }
-    if (at(t, .6)) { burstStars(ROSE.clone().setZ(.15), 24, .8); S?.chime([72, 79, 84], .12, .14); orbitRing(ROSE, 26, .55, { life: 2.2, w: 3, tilt: .5, weed: .45 }); }
+    if (at(t, .05)) { ring(V(0, 0, .03), .5, 8, 0xff8fc4, 1.3); ring(V(0, 0, .04), .3, 6, 0x9cff7a, 1.1); burstStreaks(V(0, .1, .1), 40, V(0, 1, .6), 2.2, .6); S?.encendedor(.6); S?.humo(1.6, .4, true); ctx.flash("#ffb3d6", .35); }
+    if (at(t, .6)) { burstStars(ROSE.clone().setZ(.15), 24, .8); S?.humo(.9, .25); orbitRing(ROSE, 26, .55, { life: 2.2, w: 3, tilt: .5, weed: .45 }); }
     if (at(t, 2.62)) {
       petalBurst(ROSE, 70, 1.3); weedBurst(ROSE, 30, 1.2); burstStars(ROSE, 50, 1.4); burstStreaks(ROSE, 40, null, 2.2);
       ring(ROSE, .6, 5, 0xffb0d6, 1); ring(ROSE, .4, 7, 0x9cff7a, 1.2);
-      S?.boom(1); S?.chime([76, 83, 88, 91, 95], .07, .2); S?.sparkle(14); ctx.flash("#ff9ccc", .6);
+      S?.drop808(.9); S?.humo(1.4, .35); ctx.flash("#ff9ccc", .6);
       orbitRing(ROSE, 34, .75, { life: 7.5, w: 1.2, tilt: .45, weed: .35 });
     }
-    if (at(t, 3.2)) { S?.whoosh(1.2, true, .5); ring(floorSigil.position, .5, 5, 0x9cff7a, 1); }
-    if (at(t, 3.45)) S?.whoosh(1.1, true, .45);
+    if (at(t, 3.2)) S?.humo(1.2, .4, true);
+    if (at(t, 3.45)) S?.humo(1.1, .3);
     if (at(t, 4.6)) CONES.forEach(c => { ring(c.mouth, .3, 3, 0xffffff, .7); burstStars(c.mouth, 16, .6); });
     if (at(t, 4.8)) S?.riser(5.2, .22);
     if (at(t, 10)) {
       CONES.forEach(c => { burstStreaks(c.mouth, 45, V(0, 1, 0), 2.6, 1.5); burstStars(c.mouth, 30, 1.2); ring(c.mouth, .45, 5, 0xd6ffcc, 1); smokePuff(c.mouth, 8); weedBurst(c.mouth, 12, .9); });
-      ring(V(0, CONE_Y, CONE_Z), .8, 7, 0xff9ccc, 1.2);
-      S?.boom(1.2); S?.chime([79, 86, 91, 95, 98], .06, .2); S?.sparkle(18); ctx.flash("#c8ffb0", .7);
+      S?.drop808(1.1); S?.scratch(.45); S?.humo(1.6, .45); ctx.flash("#c8ffb0", .7);
     }
     if (at(t, 10.6)) {
       ring(LOGO, .7, 5, 0xffe0f0, 1); burstStars(LOGO, 50, 1.5); burstStreaks(LOGO, 40, null, 2.2); petalBurst(LOGO, 30, 1);
       orbitRing(LOGO, 46, .95, { life: 4.6, w: 1.1, tilt: .3, weed: .3 }); orbitRing(LOGO, 30, .7, { life: 4.6, w: -1.6, tilt: -.5, weed: .5 });
-      S?.whoosh(1, true, .45); S?.chime([84, 88, 91, 96], .09, .18); ctx.flash("#ffe0f0", .45);
+      S?.humo(1, .35, true); S?.stab([53, 56, 60, 63], .6); ctx.flash("#ffe0f0", .45);
     }
-    if (at(t, 14.9)) { S?.whoosh(1.1, false, .5); burstStars(V(0, .5, .4), 40, 1.2); }
+    if (at(t, 14.9)) { S?.humo(1.3, .45); burstStars(V(0, .5, .4), 40, 1.2); }
 
     // emisores continuos
     rate("amb", 22 * amb, dt, () => star(V(rnd(-1, 1), rnd(-1.9, 2.4), rnd(.05, 1.2))));
@@ -311,7 +311,7 @@ export async function build(ctx) {
     rate("mouthStars", t > 5 && t < 10 ? 18 : 0, dt, () => { const c = pick(CONES).mouth; star(c.clone().add(V(rnd(-.08, .08), rnd(0, .1), rnd(-.08, .08))), { vel: V(rnd(-.2, .2), rnd(.2, .7), rnd(-.1, .2)), size: rnd(.05, .1), color: pick(LIME) }); });
     rate("smoke", (t > 10 && t < 14.9 ? 4 : 0) * fin, dt, () => { const c = pick(CONES).mouth; smoke.emit({ pos: c.clone().add(V(0, .08, 0)), vel: V(rnd(-.06, .06), rnd(.18, .32), rnd(-.04, .04)), size: rnd(.22, .36), grow: 2.4, life: rnd(2.4, 3.2), color: pick([0xb8608c, 0xa8709c, 0x6aa85a, 0x7cbf6a]), fade: .6, fadeIn: .25, spin: V(0, 0, rnd(-.5, .5)) }); });
     rate("coneSparks", t > 3.2 && t < 4.7 ? 60 : 0, dt, () => { const c = pick(CONES); streaks.emit({ pos: c.pivot.position.clone().add(V(rnd(-.15, .15), rnd(-.7, .2), rnd(-.1, .15))), vel: V(rnd(-.2, .2), rnd(-.9, -.3), rnd(-.1, .3)), size: rnd(.03, .07), life: rnd(.4, .8), color: pick([...LIME, 0xffc4e1]) }); });
-    rate("sigilSparks", t > 3.6 && t < 14.9 ? 10 : 0, dt, () => { const a = rnd(0, 6.3), rr = rnd(.3, 1); streaks.emit({ pos: floorSigil.position.clone().add(V(Math.cos(a) * rr, 0, Math.sin(a) * rr * .6)), vel: V(0, rnd(.4, .9), 0), size: rnd(.03, .06), life: rnd(.6, 1.1), color: pick([...LIME, 0xff9ccc]) }); });
+    rate("coneTrail", t > 4.4 && t < 14.9 ? (t > 10 ? 70 : 34) : 0, dt, () => { const c = pick(CONES); streaks.emit({ pos: c.base.clone().add(V(rnd(-.06, .06), rnd(0, .5), rnd(-.06, .06))), vel: V(rnd(-.1, .1), rnd(.2, .6), rnd(-.1, .1)), size: rnd(.03, .06), life: rnd(.5, 1), color: pick([...LIME, ...LIME, 0xff9ccc]) }); });
     rate("logoSparks", t > 11.5 && t < 14.9 ? 10 : 0, dt, () => star(LOGO.clone().add(V(rnd(-.6, .6), rnd(-.3, .3), rnd(0, .2))), { size: rnd(.06, .12) }));
     if (t > 14.9) rate("implode", 60, dt, () => { const p = V(rnd(-1, 1), rnd(-1.5, 2.2), rnd(.1, 1)); stars.emit({ pos: p, vel: p.clone().multiplyScalar(-2), size: rnd(.05, .1), life: .6, color: pick([...PINK, ...LIME]) }); });
 

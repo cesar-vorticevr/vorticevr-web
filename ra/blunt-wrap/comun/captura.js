@@ -1,7 +1,7 @@
-// Foto y video de la experiencia (cámara + 3D + logos), como el visor de la plataforma.
+// Foto y video de la experiencia (cámara + 3D + logo de la marca), como el visor de la plataforma.
 // La imagen se compone justo después de cada render (fuera de él, el lienzo 3D ya está vacío).
-// captura({ container, renderer, sonido, nombre, logoVVR, logoMarca }) → { afterRender }
-export function captura({ container, renderer, sonido, nombre, logoVVR, logoMarca }) {
+// captura({ container, renderer, sonido, nombre, logoMarca }) → { afterRender }
+export function captura({ container, renderer, sonido, nombre, logoMarca }) {
   const $ = h => { const d = document.createElement("div"); d.innerHTML = h.trim(); return d.firstChild; };
   const ui = $(`<div id="cap"><span class="timer" hidden>0:00</span>
     <button class="shutter" type="button" aria-label="Tomar foto"><span></span></button>
@@ -35,17 +35,9 @@ export function captura({ container, renderer, sonido, nombre, logoVVR, logoMarc
       if (!el) continue; const b = el.getBoundingClientRect();
       ctx.drawImage(el, (b.left - r.left) * sx, (b.top - r.top) * sy, b.width * sx, b.height * sy);
     }
-    if (logoVVR?.complete && logoVVR.naturalWidth) {   // Vórtice VR arriba
-      let lw = out.width * .3, lh = lw * logoVVR.naturalHeight / logoVVR.naturalWidth; const mh = out.height * .05;
-      if (lh > mh) { lh = mh; lw = lh * logoVVR.naturalWidth / logoVVR.naturalHeight; }
-      ctx.globalAlpha = .95; ctx.drawImage(logoVVR, (out.width - lw) / 2, out.height * .03, lw, lh); ctx.globalAlpha = 1;
-    }
-    if (logoMarca?.complete && logoMarca.naturalWidth) {   // la marca abajo, en su placa blanca
-      const lw = out.width * .26, lh = lw * logoMarca.naturalHeight / logoMarca.naturalWidth, p = lw * .06;
-      const x = (out.width - lw) / 2, y = out.height * .965 - lh;
-      ctx.save(); ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = lw * .08; ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.roundRect(x - p, y - p, lw + 2 * p, lh + 2 * p, p * 2); ctx.fill(); ctx.restore();
-      ctx.drawImage(logoMarca, x, y, lw, lh);
+    if (logoMarca?.complete && logoMarca.naturalWidth) {   // el óvalo de la marca arriba, como en la pantalla
+      const ar = logoMarca.naturalHeight / logoMarca.naturalWidth, lw = Math.min(out.width * .32, out.height * .12 / ar), lh = lw * ar;
+      ctx.drawImage(logoMarca, (out.width - lw) / 2, out.height * .02, lw, lh);
     }
   }
   function afterRender() {
