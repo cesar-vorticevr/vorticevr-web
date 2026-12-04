@@ -1,0 +1,30 @@
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:#fff;font-family:Sora,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#ar{position:fixed;inset:0}
+#ar video{object-fit:cover}
+.vvr{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);height:26px;z-index:30;opacity:.9;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));pointer-events:none}
+#ui{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:70px 20px 30px;
+  background:radial-gradient(120% 80% at 50% 30%,color-mix(in srgb,var(--c1) 35%,#000) 0%,var(--c2) 55%,#000 100%)}
+#ui[hidden]{display:none}
+.pack{height:min(42vh,360px);border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.15),0 20px 60px color-mix(in srgb,var(--c1) 45%,transparent);animation:flota 3.5s ease-in-out infinite}
+@keyframes flota{50%{transform:translateY(-8px) rotate(-1.5deg)}}
+.card{text-align:center;max-width:340px;display:flex;flex-direction:column;gap:12px;align-items:center}
+h1{font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--c1)}
+.card p{opacity:.85;line-height:1.45}
+.edad{display:flex;gap:8px;align-items:center;font-size:14px;opacity:.9;cursor:pointer}
+.edad input{width:18px;height:18px;accent-color:var(--c1)}
+button{font:inherit;font-weight:700;font-size:17px;border:0;border-radius:999px;padding:15px 34px;color:#1a0710;background:var(--c1);cursor:pointer;
+  box-shadow:0 0 30px color-mix(in srgb,var(--c1) 60%,transparent)}
+button:disabled{opacity:.4;box-shadow:none;cursor:default}
+small{color:#ffb4b4;min-height:1em}
+#estado{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;pointer-events:none}
+#estado[hidden]{display:none}
+#estado p{background:rgba(0,0,0,.55);padding:8px 16px;border-radius:999px;font-size:14px}
+.mira{width:150px;height:340px;border:2px solid rgba(255,255,255,.75);border-radius:14px;animation:late 1.6s ease-in-out infinite}
+@keyframes late{50%{transform:scale(1.05);border-color:var(--c1)}}
+#pc{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px}
+#pc[hidden]{display:none}
+#pc canvas{width:170px;height:auto;background:#fff;border-radius:12px;padding:6px}
+#pc p{font-size:13px;opacity:.75;max-width:260px}
+#pc a{color:var(--c1);font-size:13px;font-weight:700}
+@media (min-width:760px){#ui{flex-direction:row;gap:48px}}

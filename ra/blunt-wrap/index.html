@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Blunt Wrap · Realidad aumentada</title>
+<meta name="description" content="Las experiencias de realidad aumentada de los Double Platinum Cones y Rose Cones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--bg:#0b0709;--card:#16101a;--line:rgba(255,255,255,.1);--txt:#f6eef3;--mut:#b7a8b2}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--txt);font-family:Sora,system-ui,sans-serif;min-height:100vh;
+  background-image:radial-gradient(70% 45% at 50% -5%,rgba(255,143,196,.22),transparent 70%),radial-gradient(50% 40% at 100% 40%,rgba(120,80,220,.12),transparent 70%)}
+header{text-align:center;padding:42px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.marca{width:230px;height:150px;overflow:hidden;border-radius:24px;background:#fff;display:grid;place-items:center;box-shadow:0 20px 60px rgba(255,143,196,.25)}
+.marca img{width:230px;height:230px;object-fit:contain;flex:none}
+h1{font-size:clamp(26px,5vw,40px);font-weight:800;letter-spacing:-.02em}
+header p{color:var(--mut);max-width:520px;line-height:1.5}
+.pasos{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.pasos span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:7px 13px;color:var(--mut)}
+.pasos b{color:var(--txt)}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.exp{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.exp::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%);pointer-events:none}
+.top{display:flex;gap:16px;padding:20px;align-items:center;position:relative}
+.pack{width:84px;height:250px;object-fit:cover;border-radius:10px;box-shadow:0 10px 30px color-mix(in srgb,var(--c) 40%,transparent);flex:none}
+.pack.vacio{display:grid;place-items:center;background:color-mix(in srgb,var(--c) 30%,#111);font-size:28px}
+.info{display:flex;flex-direction:column;gap:8px;min-width:0}
+.info small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--c);font-weight:700}
+.info h2{font-size:24px;font-weight:800;line-height:1.1}
+.info p{color:var(--mut);font-size:14px;line-height:1.45}
+.qr{position:relative;margin:0 20px;background:#fff;border-radius:16px;padding:10px;display:flex;justify-content:center}
+.qr canvas{width:100%;max-width:260px;height:auto}
+.acc{display:flex;gap:8px;padding:16px 20px 20px;flex-wrap:wrap;position:relative}
+.acc a,.acc button{all:unset;cursor:pointer;font-weight:700;font-size:14px;padding:11px 16px;border-radius:999px;border:1px solid var(--line);text-align:center;flex:1 1 auto}
+.acc .pri{background:var(--c);color:#14080f;border-color:transparent}
+.acc a:hover,.acc button:hover{filter:brightness(1.12)}
+.pronto{position:relative;margin:0 20px 20px;padding:18px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--mut);font-size:14px}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:0 16px 30px;display:flex;flex-direction:column;align-items:center;gap:10px}
+footer img{height:20px;opacity:.75}
+.aviso{max-width:560px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><img src="comun/logo.png" alt="Blunt Wrap"></div>
+  <h1>Realidad aumentada</h1>
+  <p>Cada empaque cobra vida. Escanea el QR del sabor, apunta tu cámara al empaque y mira la historia en 3D.</p>
+  <div class="pasos"><span><b>1</b> Escanea el QR</span><span><b>2</b> Abre la cámara</span><span><b>3</b> Apunta al empaque</span></div>
+</header>
+<main id="lista"></main>
+<footer>
+  <p class="aviso">Solo para mayores de 18 años.</p>
+  <img src="../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR">
+</footer>
+<script type="module">
+import { dibujarQR, bajar } from "./comun/qr.js";
+// Sabores: al publicar uno nuevo, poner listo: true
+const SABORES = [
+  { slug: "rose", nombre: "Rose Cones", linea: "Rose Cones", color: "#ff8fc4", texto: "Una rosa que florece y llena tu cono de pétalos.", listo: true },
+  { slug: "strawberry-kiwi", nombre: "Strawberry Kiwi", linea: "Double Platinum Cones", color: "#9fd65a", texto: "Fresa y kiwi en una explosión tropical." },
+  { slug: "chocolate", nombre: "Chocolate", linea: "Double Platinum Cones", color: "#d29a5a", texto: "Olas de chocolate que envuelven el cono." },
+  { slug: "blueberry", nombre: "Blueberry Burst", linea: "Double Platinum Cones", color: "#6fa8ff", texto: "Moras que revientan en burbujas." },
+  { slug: "grape", nombre: "Grape", linea: "Double Platinum Cones", color: "#b78cff", texto: "Uvas que caen en cascada con rocío." },
+];
+const base = new URL(".", location.href).href;
+const lista = document.getElementById("lista");
+await document.fonts.load("800 52px Sora").catch(() => {});
+for (const s of SABORES) {
+  const url = base + s.slug + "/";
+  const el = document.createElement("article"); el.className = "exp"; el.style.setProperty("--c", s.color);
+  el.innerHTML = `<div class="top">${s.listo ? `<img class="pack" src="${s.slug}/target.jpg" alt="Empaque ${s.nombre}">` : `<div class="pack vacio">✦</div>`}
+    <div class="info"><small>${s.linea}</small><h2>${s.nombre}</h2><p>${s.texto}</p></div></div>` +
+    (s.listo ? `<div class="qr"><canvas></canvas></div>
+    <div class="acc"><a class="pri" href="${url}">Abrir experiencia</a><button data-a="qr">Descargar QR</button><button data-a="link">Copiar link</button></div>`
+      : `<div class="pronto">Muy pronto</div>`);
+  lista.appendChild(el);
+  if (!s.listo) continue;
+  const cv = el.querySelector("canvas");
+  dibujarQR(cv, url, { color: s.color, sabor: s.nombre });
+  el.querySelector('[data-a="qr"]').onclick = () => bajar(cv, `qr-blunt-wrap-${s.slug}.png`);
+  el.querySelector('[data-a="link"]').onclick = async e => {
+    try { await navigator.clipboard.writeText(url); e.target.textContent = "¡Copiado!"; } catch { prompt("Copia el link:", url); }
+    setTimeout(() => e.target.textContent = "Copiar link", 1800);
+  };
+}
+</script>
+</body>
+</html>

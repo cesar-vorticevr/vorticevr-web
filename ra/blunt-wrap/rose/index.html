@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Rose Cones · Realidad aumentada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="../comun/estilo.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+}}
+</script>
+</head>
+<body style="--c1:#ff8fc4;--c2:#2a0f1f">
+<div id="ar"></div>
+<img class="vvr" src="../../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR">
+<div id="estado" hidden><div class="mira"></div><p>Apunta la cámara al empaque</p></div>
+<section id="ui">
+  <img class="pack" src="target.jpg" alt="Empaque Rose Cones">
+  <div class="card">
+    <h1>Rose Cones</h1>
+    <p>Apunta tu cámara al empaque y mira lo que pasa.</p>
+    <label class="edad"><input type="checkbox" id="mayor"> Soy mayor de 18 años</label>
+    <button id="go" disabled>Abrir la cámara</button>
+    <small id="msg"></small>
+    <div id="pc" hidden><canvas></canvas><p>Ábrelo en tu celular: escanea este QR y apunta al empaque.</p><a href="../">Todos los sabores</a></div>
+  </div>
+</section>
+<script type="module">
+import { iniciar, PRUEBA } from "../comun/motor.js";
+import { build, LOOP } from "./escena.js";
+const cfg = { target: "targets.mind", imagen: "target.jpg", aspecto: 1500 / 400, loop: LOOP, build };
+const go = document.getElementById("go"), mayor = document.getElementById("mayor"), msg = document.getElementById("msg");
+mayor.onchange = () => go.disabled = !mayor.checked;
+go.onclick = async () => {
+  go.disabled = true; go.textContent = "Cargando…";
+  try { await iniciar(cfg); }
+  catch (e) { console.error(e); msg.textContent = "No se pudo abrir la cámara. Revisa los permisos y vuelve a intentar."; go.disabled = false; go.textContent = "Abrir la cámara"; }
+};
+if (PRUEBA) iniciar(cfg);
+// en computadora: QR para abrirlo en el celular
+if (!PRUEBA && !matchMedia("(pointer: coarse)").matches) {
+  const { dibujarQR } = await import("../comun/qr.js");
+  const pc = document.getElementById("pc"); pc.hidden = false;
+  dibujarQR(pc.querySelector("canvas"), location.href.split("?")[0], { color: "#ff8fc4", sabor: "Rose Cones" });
+}
+</script>
+</body>
+</html>
