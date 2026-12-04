@@ -8,6 +8,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { Sonido } from "./audio.js";
+import { carga } from "./carga.js";
 
 export { THREE };
 const Q = new URLSearchParams(location.search);
@@ -82,6 +84,36 @@ export const TEX = {
     const l = g.createLinearGradient(0, s, 0, 0); l.addColorStop(0, "rgba(255,255,255,.8)"); l.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = l; g.beginPath(); g.moveTo(s * .5, s); g.lineTo(s * .38, 0); g.lineTo(s * .62, 0); g.closePath(); g.filter = "blur(4px)"; g.fill();
   }),
+  // hoja de 7 puntas (la referencia de la marca), blanca para teñirla de verdes
+  leaf7: () => canvasTex(256, (g, s) => {
+    const c = s / 2, base = s * .9;
+    const finger = (ang, len, w) => {
+      g.save(); g.translate(c, base); g.rotate(ang);
+      g.beginPath(); g.moveTo(0, 0);
+      for (let i = 0; i <= 10; i++) { const y = -len * i / 10, ww = w * Math.sin(Math.PI * i / 10) * (1 + .12 * (i % 2)); g.lineTo(ww, y); }
+      for (let i = 10; i >= 0; i--) { const y = -len * i / 10, ww = w * Math.sin(Math.PI * i / 10) * (1 + .12 * (i % 2)); g.lineTo(-ww, y); }
+      g.closePath(); g.fill();
+      g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len * .95); g.stroke();
+      g.restore();
+    };
+    const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#cfcfcf"); g.fillStyle = gr;
+    [[0, .78, .075], [-.42, .66, .07], [.42, .66, .07], [-.85, .5, .06], [.85, .5, .06], [-1.25, .3, .045], [1.25, .3, .045]].forEach(([a, l, w]) => finger(a, s * l, s * w));
+    g.fillRect(c - 3, base - 2, 6, s * .1);
+  }),
+  // círculo mágico: aros, pétalos y marcas que giran
+  sigil: () => canvasTex(512, (g, s) => {
+    const c = s / 2; g.strokeStyle = "#fff"; g.fillStyle = "#fff"; g.shadowColor = "#fff"; g.shadowBlur = 10;
+    for (const [r, w] of [[.47, 5], [.43, 2], [.3, 3], [.27, 1.5], [.12, 3]]) { g.lineWidth = w; g.beginPath(); g.arc(c, c, s * r, 0, 7); g.stroke(); }
+    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; g.lineWidth = i % 4 ? 1.5 : 4; g.beginPath(); g.moveTo(c + Math.cos(a) * s * .43, c + Math.sin(a) * s * .43); g.lineTo(c + Math.cos(a) * s * (i % 4 ? .45 : .47), c + Math.sin(a) * s * (i % 4 ? .45 : .47)); g.stroke(); }
+    for (let i = 0; i < 8; i++) {   // pétalos entre los aros
+      const a = i / 8 * Math.PI * 2; g.save(); g.translate(c, c); g.rotate(a);
+      g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -s * .13); g.quadraticCurveTo(s * .07, -s * .21, 0, -s * .29); g.quadraticCurveTo(-s * .07, -s * .21, 0, -s * .13); g.stroke();
+      g.beginPath(); g.arc(0, -s * .365, s * .018, 0, 7); g.fill(); g.restore();
+    }
+    g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI * 2 * 2 - Math.PI / 2; g.lineTo(c + Math.cos(a) * s * .3, c + Math.sin(a) * s * .3); }
+    g.stroke();
+  }),
   // resplandor redondo suave (solo para luces, nunca como partícula suelta)
   glow: () => canvasTex(128, (g, s) => {
     const c = s / 2, h = g.createRadialGradient(c, c, 0, c, c, c);
@@ -154,7 +186,7 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 // Carga un GLB y lo devuelve dentro de un grupo: centrado en x/z, base en y = 0 (o centro si center),
 // con su lado más largo = size. g.userData.box = medidas finales.
 export async function model(url, size, { center = false, emissive = 0, upright = false } = {}) {
-  const gltf = await loader.loadAsync(url), obj = gltf.scene;
+  const gltf = PRE.has(url) ? await loader.parseAsync(PRE.get(url), new URL(url, location.href).href) : await loader.loadAsync(url), obj = gltf.scene;
   if (upright) {   // que su lado más largo quede vertical
     const s0 = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
     if (s0.x > s0.y && s0.x >= s0.z) obj.rotation.z = Math.PI / 2;
@@ -190,49 +222,106 @@ export function wideEnd(group) {
 }
 export const loadTex = url => new Promise(r => new THREE.TextureLoader().load(url, t => { t.colorSpace = THREE.SRGBColorSpace; r(t); }));
 
+// ---------- precarga (empieza al abrir la página; la pantalla de carga muestra su avance) ----------
+const PRE = new Map();
+export function precargar(urls) {
+  const total = urls.length; let done = 0; const parts = new Map();
+  const prog = () => { let s = 0; for (const v of parts.values()) s += v; return (done + s) / Math.max(1, total); };
+  const jobs = urls.map(async url => {
+    try {
+      const r = await fetch(url); const len = +r.headers.get("content-length") || 0;
+      if (!r.body || !len) { PRE.set(url, await r.arrayBuffer()); }
+      else {
+        const rd = r.body.getReader(), chunks = []; let got = 0;
+        for (;;) { const { done: d, value } = await rd.read(); if (d) break; chunks.push(value); got += value.length; parts.set(url, Math.min(.99, got / len)); }
+        const buf = new Uint8Array(got); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+        PRE.set(url, buf.buffer);
+      }
+    } catch {}
+    parts.delete(url); done++;
+  });
+  const libs = PRUEBA ? Promise.resolve() : import("mindar-image-three").catch(() => {});
+  return { listo: Promise.all([...jobs, libs]), avance: prog };
+}
+
 // ---------- arranque ----------
-// cfg: { target: "targets.mind", imagen: "target.jpg", aspecto: alto/ancho, build: async ctx => update }
+// cfg: { target, imagen, aspecto (alto/ancho), loop, build, nombre, color, acordes, precarga, imgsCarga, frases }
+// Llamar dentro del toque del botón (el sonido se desbloquea ahí).
 export async function iniciar(cfg) {
   const ui = document.getElementById("ui"), status = document.getElementById("estado");
   let renderer, scene, camera, anchorGroup, mind = null;
   const visible = { v: PRUEBA };
 
-  if (PRUEBA) {
-    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
-    document.getElementById("ar").appendChild(renderer.domElement);
-    scene = new THREE.Scene(); scene.background = new THREE.Color(0x16121c);
-    camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .01, 100);
-    anchorGroup = new THREE.Group(); scene.add(anchorGroup);
-    const img = await loadTex(cfg.imagen);
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, cfg.aspecto), new THREE.MeshBasicMaterial({ map: img }));
-    anchorGroup.add(plane);
-    addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
-  } else {
-    const { MindARThree } = await import("mindar-image-three");
-    mind = new MindARThree({ container: document.getElementById("ar"), imageTargetSrc: cfg.target, uiLoading: "no", uiScanning: "no", uiError: "no", filterMinCF: .0001, filterBeta: .001 });
-    ({ renderer, scene, camera } = mind);
-    const anchor = mind.addAnchor(0);
-    anchorGroup = anchor.group;
-    anchor.onTargetFound = () => { visible.v = true; status.hidden = true; };
-    anchor.onTargetLost = () => { visible.v = false; status.hidden = false; };
+  // sonido: se crea dentro del toque
+  let sonido = null;
+  if (!PRUEBA || Q.has("sonido")) {
+    try { sonido = new Sonido(); sonido.resume(); if (cfg.acordes) sonido.musicaInicio(cfg.loop, cfg.acordes); } catch {}
   }
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  let pantalla = null;
+  if (!PRUEBA) {
+    pantalla = carga(cfg.color, cfg.imgsCarga || [], cfg.frases || []);
+    const tk = setInterval(() => pantalla.avance(cfg.precarga ? cfg.precarga.avance() * .8 : .5), 120);
+    await cfg.precarga?.listo; clearInterval(tk); pantalla.avance(.85);
+  }
 
-  // contenido: parado frente al empaque (y = arriba del empaque, z = hacia la cámara)
-  const root = new THREE.Group(); anchorGroup.add(root);
-  scene.add(new THREE.HemisphereLight(0xfff4fb, 0x402040, 1.4));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1, 3, 4); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xff9fd0, 1.6); rim.position.set(-2, 1, -2); scene.add(rim);
+  try {
+    if (PRUEBA) {
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
+      document.getElementById("ar").appendChild(renderer.domElement);
+      scene = new THREE.Scene(); scene.background = new THREE.Color(0x16121c);
+      camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .01, 100);
+      anchorGroup = new THREE.Group(); scene.add(anchorGroup);
+      const img = await loadTex(cfg.imagen);
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, cfg.aspecto), new THREE.MeshBasicMaterial({ map: img }));
+      anchorGroup.add(plane);
+      addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+    } else {
+      const { MindARThree } = await import("mindar-image-three");
+      mind = new MindARThree({ container: document.getElementById("ar"), imageTargetSrc: cfg.target, uiLoading: "no", uiScanning: "no", uiError: "no", filterMinCF: .0001, filterBeta: .001 });
+      ({ renderer, scene, camera } = mind);
+      const anchor = mind.addAnchor(0);
+      anchorGroup = anchor.group;
+      anchor.onTargetFound = () => { visible.v = true; status.hidden = true; };
+      anchor.onTargetLost = () => { visible.v = false; status.hidden = false; };
+    }
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 
-  const camQ = new THREE.Quaternion();
-  const ctx = { THREE, root, scene, camera, renderer, camQ, swarms: [] };
-  ctx.swarm = o => { const s = new Swarm(root, o); ctx.swarms.push(s); return s; };
-  const update = await cfg.build(ctx);
+    // contenido: parado frente al empaque (y = arriba del empaque, z = hacia la cámara)
+    var root = new THREE.Group(); anchorGroup.add(root);
+    scene.add(new THREE.HemisphereLight(0xfff4fb, 0x402040, 1.4));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1, 3, 4); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xff9fd0, 1.6); rim.position.set(-2, 1, -2); scene.add(rim);
 
-  if (mind) await mind.start();
+    var camQ = new THREE.Quaternion();
+    var ctx = { THREE, root, scene, camera, renderer, camQ, swarms: [], sonido, flash: () => {} };
+    ctx.swarm = o => { const s = new Swarm(root, o); ctx.swarms.push(s); return s; };
+    var update = await cfg.build(ctx);
+
+    if (mind) { pantalla?.avance(.92); await mind.start(); }
+  } catch (e) { pantalla?.listo(); throw e; }
   ui.hidden = true; if (!PRUEBA) status.hidden = false;
+  pantalla?.listo();
+
+  // destello de pantalla para los golpes fuertes
+  const fl = document.createElement("div"); fl.id = "golpe"; document.body.appendChild(fl);
+  ctx.flash = (color = "#fff", fuerza = .55) => { fl.style.background = `radial-gradient(circle at 50% 45%, ${color}, transparent 75%)`; fl.style.transition = "none"; fl.style.opacity = fuerza; requestAnimationFrame(() => { fl.style.transition = "opacity .7s ease-out"; fl.style.opacity = 0; }); };
+
+  // foto y video, y botón de sonido
+  let cap = null;
+  if (!PRUEBA) {
+    const { captura } = await import("./captura.js");
+    const logoVVR = document.querySelector(".vvr"), logoMarca = new Image(); logoMarca.src = new URL("logo.png", import.meta.url).href;
+    cap = captura({ container: document.getElementById("ar"), renderer, sonido, nombre: cfg.nombre || "blunt-wrap", logoVVR, logoMarca });
+    if (sonido) {
+      const b = document.createElement("button"); b.id = "bocina"; b.type = "button"; b.setAttribute("aria-label", "Silenciar");
+      const ico = m => b.innerHTML = m ? `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6" stroke="currentColor" stroke-width="2"/></svg>`
+        : `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2" fill="none"/></svg>`;
+      ico(false); b.onclick = () => { sonido.setMuted(!sonido.muted); ico(sonido.muted); };
+      document.body.appendChild(b);
+    }
+  }
 
   const clock = new THREE.Clock(); let t = 0, lostAt = 0, wasVisible = false;
   const LOOP = cfg.loop;
@@ -260,8 +349,10 @@ export async function iniciar(cfg) {
       orient();   // orientación de la cámara en el espacio del empaque (para los planos de frente)
       update(t, dt, now);
       ctx.swarms.forEach(s => s.update(dt, camQ));
+      sonido?.musicaTick(t);
     }
     renderer.render(scene, camera);
+    cap?.afterRender();
   });
   window.__blunt = { ctx, renderer, scene, camera };
 }
