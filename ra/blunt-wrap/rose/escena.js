@@ -184,16 +184,16 @@ export async function build(ctx) {
     const to = CONES[alt++ % 2].mouth, from = ROSE.clone().add(V(rnd(-.3, .3), rnd(-.15, .2), rnd(-.1, .2)));
     const base = { pos: from.clone(), from, to, life: rnd(1.3, 1.9), r: rnd(.3, .55), a0: rnd(0, 6.3), turns: rnd(1.2, 2.2), fn: helix, fade: .08, fadeIn: .1 };
     const k = Math.random();
-    if (k < .3) petals.emit({ ...base, size: rnd(.08, .14), color: pick([0xffffff, 0xffd3e6]), spin: V(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)) });
-    else if (k < .7) pick(flakes).emit({ ...base, size: rnd(.06, .11), color: pick(GREEN), spin: V(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)) });
+    if (k < .15) petals.emit({ ...base, size: rnd(.08, .14), color: pick([0xffffff, 0xffd3e6]), spin: V(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)) });
+    else if (k < .65) pick(flakes).emit({ ...base, size: rnd(.06, .11), color: pick(GREEN), spin: V(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)) });
     else if (k < .9) weed.emit({ ...base, size: rnd(.08, .13), color: pick(GREEN), spin: V(rnd(-5, 5), rnd(-5, 5), rnd(-5, 5)) });
     else leaves.emit({ ...base, size: rnd(.08, .12), color: 0xffffff, spin: V(rnd(-5, 5), rnd(-5, 5), rnd(-5, 5)) });
-    if (Math.random() < .7) stars.emit({ ...base, from: from.clone(), size: rnd(.05, .1), color: pick([...LIME, 0xffffff, 0xffb3d6]), spin: V(0, 0, rnd(-3, 3)) });
+    if (Math.random() < .9) stars.emit({ ...base, from: from.clone(), size: rnd(.04, .09), color: pick([...LIME, ...GREEN, 0xd6ffc4]), spin: V(0, 0, rnd(-3, 3)) });
   };
   const smokePuff = (c, n, big = 1) => { for (let i = 0; i < n; i++) smoke.emit({ pos: c.clone().add(V(rnd(-.05, .05), .05, rnd(-.05, .05))), vel: V(rnd(-.14, .14), rnd(.25, .55), rnd(-.08, .08)), size: rnd(.3, .5) * big, grow: 2.2, life: rnd(2.2, 3.4), color: pick([0xd77aa8, 0xc88ab8, 0x7ccf6a, 0x8fdc7a]), fade: .6, fadeIn: .2, spin: V(0, 0, rnd(-.6, .6)) }); };
 
   // ---------- reloj ----------
-  let prev = -1, orb = 0; const acc = {};
+  let prev = -1, orb = 0, crossTo = null; const acc = {};
   const at = (t, x) => prev < x && t >= x;
   const rate = (key, perSec, dt, fn) => { acc[key] = (acc[key] || 0) + perSec * dt; while (acc[key] >= 1) { acc[key]--; fn(); } };
 
@@ -223,9 +223,13 @@ export async function build(ctx) {
     const level = ease(seg(t, 4.8, 9.9)), cross = ease(seg(t, 10.1, 11)) * (1 - ease(seg(t, 14.2, 15))), up = back(seg(t, 3.2, 4.6)) * fin;
     // órbita: despacio mientras se llenan, rápido después del golpe (ya cruzados en X), y frena al final
     if (t < 3.2) orb = 0;
-    orb += dt * (seg(t, 3.2, 4.6) * 1.1 + seg(t, 9.6, 10.4) * 1.6 + seg(t, 10.4, 12) * .6 - seg(t, 13.6, 15) * 2.2);
+    if (t < 10) crossTo = null;
+    else if (crossTo == null) crossTo = Math.ceil(orb / (Math.PI * 2) + .6) * Math.PI * 2;   // la siguiente vuelta completa: el cono 1 queda adelante
+    orb += dt * (seg(t, 3.2, 4.6) * 1.1 + seg(t, 9, 10) * 1.2) * (1 - cross);
+    if (cross > .999 && crossTo != null) orb = crossTo;
+    const aOrb = crossTo == null ? orb : orb + (crossTo - orb) * cross;
     CONES.forEach((c, i) => {
-      const rise = out(seg(t, 3.2 + i * .25, 4.6 + i * .25)), a = c.a0 + orb, r = ORB_R * (1 - cross * .92), side = (i ? -1 : 1) * cross * .09;
+      const rise = out(seg(t, 3.2 + i * .25, 4.6 + i * .25)), a = c.a0 + aOrb, r = ORB_R * (1 - cross * .92), side = cross * .24;
       c.pivot.scale.setScalar(Math.max(.0001, back(seg(t, 3.2 + i * .25, 4.6 + i * .25)) * fin));
       c.pivot.position.set(Math.cos(a) * r + Math.sin(a) * side, CONE_Y - .7 * (1 - rise) + cross * .1 - seg(t, 14.9, 15.9) * .4, CONE_Z - Math.sin(a) * r + Math.cos(a) * side);
       c.pivot.rotation.set(0, a, -.16 * (1 - cross) + .3 * cross);
@@ -263,7 +267,7 @@ export async function build(ctx) {
     backSigil.position.y = rosePivot.position.y;
 
     // rayos de energía mientras se llenan
-    const boltsOn = t > 4.8 && t < 10;
+    const boltsOn = false;
     bolts.forEach((b, i) => {
       b.m.visible = boltsOn && Math.random() < .85;
       if (!boltsOn) return;
@@ -307,7 +311,7 @@ export async function build(ctx) {
       sw.emit({ pos: ROSE.clone(), size: rnd(.09, .14), life: 1.6, a0, r0, fade: .3, color: sw === weed ? pick(GREEN) : 0xffffff, spin: V(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)),
         fn: p => { const a = p.a0 + p.age * 4.5, rr = p.r0 * (1 - p.age / p.life * .5); p.pos.set(ROSE.x + Math.cos(a) * rr, ROSE.y - .3 + p.age * .4, ROSE.z + Math.sin(a) * rr * .7); } });
     });
-    rate("stream", t > 4.8 && t < 9.6 ? 46 : 0, dt, stream);
+    rate("stream", t > 4.8 && t < 9.6 ? 64 : 0, dt, stream);
     rate("mouthStars", t > 5 && t < 10 ? 18 : 0, dt, () => { const c = pick(CONES).mouth; star(c.clone().add(V(rnd(-.08, .08), rnd(0, .1), rnd(-.08, .08))), { vel: V(rnd(-.2, .2), rnd(.2, .7), rnd(-.1, .2)), size: rnd(.05, .1), color: pick(LIME) }); });
     rate("smoke", (t > 10 && t < 14.9 ? 4 : 0) * fin, dt, () => { const c = pick(CONES).mouth; smoke.emit({ pos: c.clone().add(V(0, .08, 0)), vel: V(rnd(-.06, .06), rnd(.18, .32), rnd(-.04, .04)), size: rnd(.22, .36), grow: 2.4, life: rnd(2.4, 3.2), color: pick([0xb8608c, 0xa8709c, 0x6aa85a, 0x7cbf6a]), fade: .6, fadeIn: .25, spin: V(0, 0, rnd(-.5, .5)) }); });
     rate("coneSparks", t > 3.2 && t < 4.7 ? 60 : 0, dt, () => { const c = pick(CONES); streaks.emit({ pos: c.pivot.position.clone().add(V(rnd(-.15, .15), rnd(-.7, .2), rnd(-.1, .15))), vel: V(rnd(-.2, .2), rnd(-.9, -.3), rnd(-.1, .3)), size: rnd(.03, .07), life: rnd(.4, .8), color: pick([...LIME, 0xffc4e1]) }); });

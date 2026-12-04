@@ -1,5 +1,5 @@
 // Sonido sintetizado (Web Audio, sin archivos), estilo urbano: un beat trap / lo-fi en medio tiempo que va al
-// compás del loop (bombo, clap, hi-hats con redobles, 808 saturado, piano eléctrico oscuro y crujido de vinil)
+// compás del loop (bombo, clap, hi-hats con redobles, 808 limpio, piano eléctrico oscuro)
 // y efectos graves: encendedor, humo, golpes de 808, scratch y subidas en reversa. Nada de campanitas agudas.
 // Todo pasa por `master`, que suena y además alimenta `dest` (para que los videos grabados lleven el audio).
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -21,8 +21,8 @@ export class Sonido {
     this.musica.connect(this.mfilt); this.mfilt.connect(this.master);
     this.keysBus = this.ac.createGain(); this.keysBus.gain.value = 1; this.keysBus.connect(this.musica); this.keysBus.connect(this.rev);
     this.fx = this.ac.createGain(); this.fx.gain.value = .85; this.fx.connect(this.master); this.fx.connect(this.rev);
-    this.sat = this.ac.createWaveShaper(); this.sat.curve = this.curva(3.5); this.sat.oversample = "2x";   // satura el 808 para que se oiga en bocinas de celular
-    this.satOut = this.ac.createGain(); this.satOut.gain.value = .7; this.sat.connect(this.satOut); this.satOut.connect(this.musica);
+    this.sat = this.ac.createWaveShaper(); this.sat.curve = this.curva(1.4); this.sat.oversample = "2x";   // satura el 808 para que se oiga en bocinas de celular
+    this.satOut = this.ac.createGain(); this.satOut.gain.value = .85; this.sat.connect(this.satOut); this.satOut.connect(this.musica);
     this.muted = false;
   }
   resume() { return this.ac.resume?.(); }
@@ -141,7 +141,7 @@ export class Sonido {
   // ---- el beat: 120 BPM en medio tiempo, 8 compases por vuelta de 16 s; un acorde cada 2 compases ----
   musicaInicio(loop, acordes) {
     this.loop = loop; this.acordes = acordes; this.paso = loop / 128; this.next = 0; this.lastT = -1;
-    try { this.vinil(); } catch {}
+    // sin crujido de vinil: César lo oía como ruido de fondo (vinil() sigue disponible)
   }
   musicaTick(t) {
     if (!this.acordes) return;
