@@ -8,8 +8,9 @@
 // 10.6  Aparece el logo 3D; las frutitas se van a orbitarlo con anillos de fruta y hierba.
 // 15.0  Todo gira y regresa al empaque.
 // historia(cfg) → { build, LOOP, ACORDES, ARCHIVOS }
-//  cfg = { semilla: {url, size, rotX}, heroe: {url, size, rotX}, satelites: [{url, size}], bits: ["fresa", "kiwi", …],
+//  cfg = { semilla: {url, size, rotX}, heroe: {url, size, rotX, gira}, satelites: [{url, size, gira}], bits: ["fresa", "kiwi", …],
 //          pal: [colores del sabor], acento, specks: ["#…"], acordes }
+//          gira = vueltas por segundo (rad/s) de frente, como rehilete, para remolinos planos de chocolate
 import { THREE, TEX, model, wideEnd, loadTex, seg, ease, out, back, elastic, rnd } from "./motor.js";
 
 const GREEN = [0x1b5e20, 0x2e7d32, 0x43a047, 0x66bb6a, 0x9ccc65, 0xc5e1a5, 0x76ff03, 0xb2ff59, 0x00c853, 0x7cb342, 0x558b2f, 0x33691e];
@@ -107,7 +108,7 @@ export function historia(cfg) {
     const N_SAT = sats.length ? 7 : 0;
     const satList = Array.from({ length: N_SAT }, (_, i) => {
       const m = satModels[i % satModels.length].clone(true), g = new THREE.Group(); g.add(m); root.add(g);
-      return { g, a0: i / N_SAT * Math.PI * 2, spin: V(rnd(-1.5, 1.5), rnd(-2, 2), rnd(-1, 1)), k: rnd(.8, 1.2) };
+      return { g, a0: i / N_SAT * Math.PI * 2, spin: V(rnd(-1.5, 1.5), rnd(-2, 2), rnd(-1, 1)), k: rnd(.8, 1.2), gira: sats[i % sats.length].gira, tilt: rnd(-.35, .35), ph: rnd(0, 6) };
     });
 
     // ---------- dos conos ----------
@@ -266,7 +267,8 @@ export function historia(cfg) {
       // héroe
       const r = elastic(seg(t, 2.55, 3.8)) * fin;
       heroPivot.scale.setScalar(Math.max(.0001, r));
-      heroPivot.rotation.y = Math.sin(now * .6) * .45 + (1 - seg(t, 2.55, 3.4)) * 3 + spinOut;
+      heroPivot.rotation.y = Math.sin(now * .6) * (cfg.heroe.gira ? .15 : .45) + (1 - seg(t, 2.55, 3.4)) * 3 + spinOut;
+      if (cfg.heroe.gira) heroe.rotation.z = -now * cfg.heroe.gira;   // remolinos (planos, de frente): giran como rehilete, dentro de sí mismos
       heroPivot.position.y = HERO.y + Math.sin(now * 1.3) * .03 - seg(t, 14.9, 15.9) * .6;
 
       // frutitas: orbitan al héroe y después del golpe se van al logo
@@ -276,7 +278,8 @@ export function historia(cfg) {
         const appear = back(seg(t, 2.7 + i * .06, 3.6 + i * .06)) * fin, a = s.a0 + now * (.9 + toLogo * .3), rr = (.62 + toLogo * .3) * (1 + .1 * Math.sin(now * 2 + i));
         s.g.scale.setScalar(Math.max(.0001, appear * s.k));
         s.g.position.set(satC.x + Math.cos(a) * rr, satC.y + Math.sin(a) * rr * .35 + Math.sin(now * 1.6 + i) * .05, satC.z + Math.sin(a) * rr * .6);
-        s.g.rotation.set(now * s.spin.x, now * s.spin.y, now * s.spin.z);
+        if (s.gira) s.g.rotation.set(s.tilt, s.tilt * .5, s.ph - now * s.gira);   // remolinos: de frente, giran como rehilete
+        else s.g.rotation.set(now * s.spin.x, now * s.spin.y, now * s.spin.z);
       });
 
       const level = ease(seg(t, 4.8, 9.9)), cross = ease(seg(t, 10.1, 11)) * (1 - ease(seg(t, 14.2, 15))), up = back(seg(t, 3.2, 4.6)) * fin;
