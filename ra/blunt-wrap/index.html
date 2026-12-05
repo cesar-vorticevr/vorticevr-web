@@ -66,6 +66,17 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:10px 16px 34px;
 .firma img{height:30px}
 .firma small{font:500 10px "IBM Plex Mono",monospace;letter-spacing:.18em;color:var(--vl)}
 .aviso{max-width:560px;line-height:1.5;opacity:.8}
+.acc .pos{grid-column:1/-1;background:linear-gradient(135deg,#7dff5a,#3fbf4a);color:#05220c;border-color:transparent}
+#dlg{margin:auto;border:0;padding:0;background:transparent;max-width:min(560px,94vw);color:var(--txt)}
+#dlg::backdrop{background:rgba(2,10,5,.8);backdrop-filter:blur(6px)}
+#dlg .caja{background:#082414;border:1px solid var(--line);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px;align-items:center}
+#dlg h3{font-size:18px;font-weight:800}
+#dlg canvas{width:auto;max-width:100%;max-height:62vh;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#dlg .esp{color:var(--mut);font-size:13px;padding:40px 0}
+#dlg .bts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#dlg .bts button{all:unset;cursor:pointer;font-weight:700;font-size:13.5px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.25)}
+#dlg .bts .pri{background:linear-gradient(135deg,var(--v),#6b279b);border-color:transparent;color:#fff}
+#dlg .bts button:disabled{opacity:.45;cursor:default}
 @media (max-width:480px){main{gap:10px;padding:16px 10px 40px}.exp{width:calc(50% - 5px)}.top{flex-direction:column;text-align:center;padding:12px 10px 8px}.pack{width:38px;height:120px}
   .info h2{font-size:16px}.info p{display:none}.qr{margin:0 10px}.acc{padding:10px;grid-template-columns:1fr}.acc a,.acc button{font-size:12px;padding:8px}}
 @media (prefers-reduced-motion:reduce){*,::before{animation:none!important}}
@@ -87,8 +98,25 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:10px 16px 34px;
     <small>REALIDAD AUMENTADA CREADA POR</small><img src="../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR"></a>
   <p class="aviso">Solo para mayores de 18 años.</p>
 </footer>
+<dialog id="dlg"><div class="caja"><h3 id="dlgT">Póster</h3><p class="esp" id="dlgE">Preparando el póster…</p><canvas id="dlgC" hidden></canvas>
+  <div class="bts"><button class="pri" id="dlgPdf" disabled>Descargar PDF</button><button id="dlgPng" disabled>Imagen PNG</button><button id="dlgX">Cerrar</button></div></div></dialog>
 <script type="module">
 import { dibujarQR, bajar } from "./comun/qr.js";
+import { dibujarPoster, posterPDF, posterPNG } from "./comun/poster.js";
+// póster tamaño carta de cada sabor: vista previa y descarga en PDF o PNG
+const dlg = document.getElementById("dlg"), dC = document.getElementById("dlgC"), dE = document.getElementById("dlgE"), bPdf = document.getElementById("dlgPdf"), bPng = document.getElementById("dlgPng");
+let turno = 0;
+document.getElementById("dlgX").onclick = () => dlg.close();
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+async function abrirPoster(s) {
+  const yo = ++turno, archivo = `poster-blunt-wrap-${s.slug}`;
+  document.getElementById("dlgT").textContent = `Póster · ${s.nombre}`;
+  dC.hidden = true; dE.hidden = false; bPdf.disabled = bPng.disabled = true; dlg.showModal();
+  await dibujarPoster(dC, s); if (yo !== turno) return;
+  dC.hidden = false; dE.hidden = true; bPdf.disabled = bPng.disabled = false;
+  bPdf.onclick = async () => { bPdf.disabled = true; bPdf.textContent = "Preparando…"; await posterPDF(dC, archivo + ".pdf"); bPdf.disabled = false; bPdf.textContent = "Descargar PDF"; };
+  bPng.onclick = () => posterPNG(dC, archivo + ".png");
+}
 // Sabores: al publicar uno nuevo, poner listo: true
 const SABORES = [
   { slug: "rose", nombre: "Rose Cones", linea: "Rose Cones", color: "#ff8fc4", texto: "Una rosa que florece y llena tus conos de pétalos.", listo: true },
@@ -106,11 +134,12 @@ SABORES.forEach((s, i) => {
   el.innerHTML = `<div class="top">${s.listo ? `<img class="pack" src="${s.slug}/target.jpg" alt="Empaque ${s.nombre}">` : ""}
     <div class="info"><small>${s.linea}</small><h2>${s.nombre}</h2><p>${s.texto}</p></div></div>
     <div class="qr"><canvas></canvas></div>
-    <div class="acc"><a class="pri" href="${url}">Abrir experiencia</a><button data-a="qr">Bajar QR</button><button data-a="link">Copiar link</button></div>`;
+    <div class="acc"><a class="pri" href="${url}">Abrir experiencia</a><button data-a="qr">Bajar QR</button><button data-a="link">Copiar link</button><button class="pos" data-a="poster">Póster para imprimir</button></div>`;
   lista.appendChild(el);
   const cv = el.querySelector("canvas");
   dibujarQR(cv, url, { sabor: s.nombre });
   el.querySelector('[data-a="qr"]').onclick = () => bajar(cv, `qr-blunt-wrap-${s.slug}.png`);
+  el.querySelector('[data-a="poster"]').onclick = () => abrirPoster({ ...s, url });
   el.querySelector('[data-a="link"]').onclick = async e => {
     try { await navigator.clipboard.writeText(url); e.target.textContent = "¡Copiado!"; } catch { prompt("Copia el link:", url); }
     setTimeout(() => e.target.textContent = "Copiar link", 1800);
