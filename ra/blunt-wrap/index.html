@@ -4,89 +4,154 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Blunt Wrap · Realidad aumentada</title>
-<meta name="description" content="Las experiencias de realidad aumentada de los Double Platinum Cones y Rose Cones.">
+<title>Blunt Wrap · Realidad aumentada · Vórtice VR</title>
+<meta name="description" content="Las experiencias de realidad aumentada de los Double Platinum Cones y Rose Cones, por Vórtice VR.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;700;800&family=IBM+Plex+Mono:wght@500&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
-:root{--bg:#0b0709;--card:#16101a;--line:rgba(255,255,255,.1);--txt:#f6eef3;--mut:#b7a8b2}
+:root{--bg:#03120a;--card:rgba(10,30,18,.72);--line:rgba(180,255,170,.14);--txt:#effff0;--mut:#a9c8b0;--v:#8b3fd6;--vl:#d2b8ff;--g:#7dff5a}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--txt);font-family:Sora,system-ui,sans-serif;min-height:100vh;
-  background-image:radial-gradient(70% 45% at 50% -5%,rgba(255,143,196,.22),transparent 70%),radial-gradient(50% 40% at 100% 40%,rgba(120,80,220,.12),transparent 70%)}
-header{text-align:center;padding:42px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:14px}
-.marca{display:grid;place-items:center;filter:drop-shadow(0 18px 40px rgba(120,220,110,.25))}
-.marca img{width:260px;display:block}
-h1{font-size:clamp(26px,5vw,40px);font-weight:800;letter-spacing:-.02em}
-header p{color:var(--mut);max-width:520px;line-height:1.5}
-.pasos{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
-.pasos span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:7px 13px;color:var(--mut)}
-.pasos b{color:var(--txt)}
-main{max-width:1180px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
-.exp{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;position:relative}
-.exp::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%);pointer-events:none}
-.top{display:flex;gap:16px;padding:20px;align-items:center;position:relative}
-.pack{width:84px;height:250px;object-fit:cover;border-radius:10px;box-shadow:0 10px 30px color-mix(in srgb,var(--c) 40%,transparent);flex:none}
-.pack.vacio{display:grid;place-items:center;background:color-mix(in srgb,var(--c) 30%,#111);font-size:28px}
-.info{display:flex;flex-direction:column;gap:8px;min-width:0}
-.info small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--c);font-weight:700}
-.info h2{font-size:24px;font-weight:800;line-height:1.1}
-.info p{color:var(--mut);font-size:14px;line-height:1.45}
-.qr{position:relative;margin:0 20px;background:#fff;border-radius:16px;padding:10px;display:flex;justify-content:center}
-.qr canvas{width:100%;max-width:260px;height:auto}
-.acc{display:flex;gap:8px;padding:16px 20px 20px;flex-wrap:wrap;position:relative}
-.acc a,.acc button{all:unset;cursor:pointer;font-weight:700;font-size:14px;padding:11px 16px;border-radius:999px;border:1px solid var(--line);text-align:center;flex:1 1 auto}
-.acc .pri{background:var(--c);color:#14080f;border-color:transparent}
-.acc a:hover,.acc button:hover{filter:brightness(1.12)}
-.pronto{position:relative;margin:0 20px 20px;padding:18px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--mut);font-size:14px}
-footer{text-align:center;color:var(--mut);font-size:12px;padding:0 16px 30px;display:flex;flex-direction:column;align-items:center;gap:10px}
-footer img{height:20px;opacity:.75}
-.aviso{max-width:560px;line-height:1.5}
+html{background:var(--bg)}
+body{color:var(--txt);font-family:Sora,system-ui,sans-serif;min-height:100vh;overflow-x:hidden;position:relative}
+/* fondo: verde con el vórtice morado girando detrás */
+.fondo{position:fixed;inset:0;z-index:-2;overflow:hidden;
+  background:radial-gradient(60% 45% at 15% 10%,rgba(70,200,90,.35),transparent 70%),radial-gradient(55% 45% at 90% 85%,rgba(40,170,80,.3),transparent 70%),
+  radial-gradient(40% 35% at 85% 15%,rgba(139,63,214,.28),transparent 70%),linear-gradient(180deg,#062814 0%,#03120a 60%,#020b06 100%)}
+.fondo::before{content:"";position:absolute;left:50%;top:38%;width:180vmax;height:180vmax;translate:-50% -50%;
+  background:conic-gradient(from 0deg,transparent 0 8%,rgba(139,63,214,.22) 12%,transparent 20% 33%,rgba(125,255,90,.16) 40%,transparent 48% 58%,rgba(139,63,214,.2) 66%,transparent 74% 83%,rgba(125,255,90,.14) 90%,transparent 98%);
+  -webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.8) 20%,transparent 55%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.8) 20%,transparent 55%);
+  animation:gira 40s linear infinite}
+@keyframes gira{to{rotate:360deg}}
+#chispas{position:fixed;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%}
+header{text-align:center;padding:34px 16px 10px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.marca{position:relative;display:grid;place-items:center}
+.marca::before{content:"";position:absolute;inset:-26px -40px;border-radius:50%;background:radial-gradient(closest-side,rgba(125,255,90,.35),transparent);filter:blur(6px);animation:late 3s ease-in-out infinite}
+@keyframes late{50%{opacity:.55;transform:scale(1.06)}}
+.marca img{position:relative;width:210px;display:block;animation:flota 4s ease-in-out infinite}
+@keyframes flota{50%{transform:translateY(-6px) rotate(-1.5deg)}}
+h1{font-size:clamp(28px,5.5vw,46px);font-weight:800;letter-spacing:-.03em;line-height:1.05}
+h1 span{background:linear-gradient(90deg,var(--g),#d8ffb0 40%,var(--vl) 70%,var(--g));background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brillo 5s linear infinite}
+@keyframes brillo{to{background-position:-250% 0}}
+header p{color:var(--mut);max-width:500px;line-height:1.5;font-size:15px}
+.powered{display:inline-flex;align-items:center;gap:10px;padding:8px 16px 8px 12px;border-radius:999px;text-decoration:none;color:#fff;
+  background:linear-gradient(135deg,rgba(139,63,214,.55),rgba(107,39,155,.35));border:1px solid rgba(210,184,255,.35);box-shadow:0 0 24px rgba(139,63,214,.35)}
+.powered small{font:500 10px "IBM Plex Mono",monospace;letter-spacing:.16em;color:var(--vl)}
+.powered img{height:24px;display:block}
+.pasos{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pasos span{font-size:12.5px;border:1px solid var(--line);background:rgba(0,0,0,.25);border-radius:999px;padding:6px 12px;color:var(--mut)}
+.pasos b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--g);color:#05220c;font-size:11px;margin-right:4px}
+main{max-width:1240px;margin:0 auto;padding:22px 16px 50px;display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.exp{width:218px}
+.exp{background:var(--card);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;position:relative;
+  transition:transform .25s,box-shadow .25s,border-color .25s;animation:entra .6s both;animation-delay:calc(var(--i) * 90ms)}
+@keyframes entra{from{opacity:0;transform:translateY(18px) scale(.97)}}
+.exp:hover{transform:translateY(-5px) rotate(-.6deg);border-color:color-mix(in srgb,var(--c) 60%,transparent);box-shadow:0 18px 40px rgba(0,0,0,.4),0 0 30px color-mix(in srgb,var(--c) 30%,transparent)}
+.exp::before{content:"";position:absolute;inset:0;background:radial-gradient(100% 50% at 50% 0%,color-mix(in srgb,var(--c) 32%,transparent),transparent 70%);pointer-events:none}
+.top{display:flex;gap:12px;padding:14px 14px 10px;align-items:center;position:relative}
+.pack{width:46px;height:150px;object-fit:cover;border-radius:7px;box-shadow:0 8px 20px color-mix(in srgb,var(--c) 45%,transparent);flex:none;transition:transform .3s}
+.exp:hover .pack{transform:rotate(-5deg) scale(1.05)}
+.info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.info small{font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--c)}
+.info h2{font-size:19px;font-weight:800;line-height:1.1}
+.info p{color:var(--mut);font-size:12.5px;line-height:1.4}
+.qr{position:relative;margin:0 14px;background:#fff;border-radius:14px;padding:6px;display:flex;justify-content:center;box-shadow:0 0 0 3px rgba(139,63,214,.35)}
+.qr canvas{width:100%;max-width:170px;height:auto;display:block}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 14px 14px;position:relative}
+.acc a,.acc button{all:unset;cursor:pointer;font-weight:700;font-size:12.5px;padding:9px 10px;border-radius:999px;border:1px solid var(--line);text-align:center;background:rgba(0,0,0,.2)}
+.acc .pri{grid-column:1/-1;background:linear-gradient(135deg,var(--v),#6b279b);color:#fff;border-color:transparent;box-shadow:0 0 18px rgba(139,63,214,.45)}
+.acc a:hover,.acc button:hover{filter:brightness(1.18)}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:10px 16px 34px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.firma{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--mut)}
+.firma img{height:30px}
+.firma small{font:500 10px "IBM Plex Mono",monospace;letter-spacing:.18em;color:var(--vl)}
+.aviso{max-width:560px;line-height:1.5;opacity:.8}
+@media (max-width:480px){main{gap:10px;padding:16px 10px 40px}.exp{width:calc(50% - 5px)}.top{flex-direction:column;text-align:center;padding:12px 10px 8px}.pack{width:38px;height:120px}
+  .info h2{font-size:16px}.info p{display:none}.qr{margin:0 10px}.acc{padding:10px;grid-template-columns:1fr}.acc a,.acc button{font-size:12px;padding:8px}}
+@media (prefers-reduced-motion:reduce){*,::before{animation:none!important}}
 </style>
 </head>
 <body>
+<div class="fondo"></div>
+<canvas id="chispas"></canvas>
 <header>
   <div class="marca"><img src="comun/logo-ovalo.png" alt="Blunt Wrap"></div>
-  <h1>Realidad aumentada</h1>
-  <p>Cada empaque cobra vida. Escanea el QR del sabor, apunta tu cámara al empaque y mira la historia en 3D.</p>
-  <div class="pasos"><span><b>1</b> Escanea el QR</span><span><b>2</b> Abre la cámara</span><span><b>3</b> Apunta al empaque</span></div>
+  <h1>Tu empaque <span>cobra vida</span></h1>
+  <p>Escanea el QR de tu sabor, apunta la cámara al empaque y mira la historia en 3D, con sonido. Toma foto o video y compártelo.</p>
+  <a class="powered" href="https://vorticevr.mx/?utm_source=blunt-wrap&utm_medium=portal&utm_campaign=ra" target="_blank" rel="noopener"><small>POWERED BY</small><img src="../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR"></a>
+  <div class="pasos"><span><b>1</b>Escanea el QR</span><span><b>2</b>Abre la cámara</span><span><b>3</b>Apunta al empaque</span></div>
 </header>
 <main id="lista"></main>
 <footer>
+  <a class="firma" href="https://vorticevr.mx/?utm_source=blunt-wrap&utm_medium=portal&utm_campaign=ra" target="_blank" rel="noopener">
+    <small>REALIDAD AUMENTADA CREADA POR</small><img src="../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR"></a>
   <p class="aviso">Solo para mayores de 18 años.</p>
-  <img src="../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR">
 </footer>
 <script type="module">
 import { dibujarQR, bajar } from "./comun/qr.js";
 // Sabores: al publicar uno nuevo, poner listo: true
 const SABORES = [
-  { slug: "rose", nombre: "Rose Cones", linea: "Rose Cones", color: "#ff8fc4", texto: "Una rosa que florece y llena tu cono de pétalos.", listo: true },
-  { slug: "strawberry-kiwi", nombre: "Strawberry Kiwi", linea: "Double Platinum Cones", color: "#9fd65a", texto: "Fresa y kiwi en una explosión tropical." },
-  { slug: "chocolate", nombre: "Chocolate", linea: "Double Platinum Cones", color: "#d29a5a", texto: "Olas de chocolate que envuelven el cono." },
-  { slug: "blueberry", nombre: "Blueberry Burst", linea: "Double Platinum Cones", color: "#6fa8ff", texto: "Moras que revientan en burbujas." },
-  { slug: "grape", nombre: "Grape", linea: "Double Platinum Cones", color: "#b78cff", texto: "Uvas que caen en cascada con rocío." },
+  { slug: "rose", nombre: "Rose Cones", linea: "Rose Cones", color: "#ff8fc4", texto: "Una rosa que florece y llena tus conos de pétalos.", listo: true },
+  { slug: "strawberry-kiwi", nombre: "Strawberry Kiwi", linea: "Double Platinum", color: "#ff6f91", texto: "Fresa y kiwi en una explosión tropical.", listo: true },
+  { slug: "chocolate", nombre: "Chocolate", linea: "Double Platinum", color: "#e8a860", texto: "Un remolino de chocolate que llena el cono.", listo: true },
+  { slug: "blueberry", nombre: "Blueberry Burst", linea: "Double Platinum", color: "#6fb0ff", texto: "Moras que revientan en destellos.", listo: true },
+  { slug: "grape", nombre: "Grape", linea: "Double Platinum", color: "#bf8cff", texto: "Uvas con rocío que caen en cascada.", listo: true },
 ];
 const base = new URL(".", location.href).href;
 const lista = document.getElementById("lista");
 await document.fonts.load("800 52px Sora").catch(() => {});
-for (const s of SABORES) {
+SABORES.forEach((s, i) => {
   const url = base + s.slug + "/";
-  const el = document.createElement("article"); el.className = "exp"; el.style.setProperty("--c", s.color);
-  el.innerHTML = `<div class="top">${s.listo ? `<img class="pack" src="${s.slug}/target.jpg" alt="Empaque ${s.nombre}">` : `<div class="pack vacio">✦</div>`}
-    <div class="info"><small>${s.linea}</small><h2>${s.nombre}</h2><p>${s.texto}</p></div></div>` +
-    (s.listo ? `<div class="qr"><canvas></canvas></div>
-    <div class="acc"><a class="pri" href="${url}">Abrir experiencia</a><button data-a="qr">Descargar QR</button><button data-a="link">Copiar link</button></div>`
-      : `<div class="pronto">Muy pronto</div>`);
+  const el = document.createElement("article"); el.className = "exp"; el.style.setProperty("--c", s.color); el.style.setProperty("--i", i);
+  el.innerHTML = `<div class="top">${s.listo ? `<img class="pack" src="${s.slug}/target.jpg" alt="Empaque ${s.nombre}">` : ""}
+    <div class="info"><small>${s.linea}</small><h2>${s.nombre}</h2><p>${s.texto}</p></div></div>
+    <div class="qr"><canvas></canvas></div>
+    <div class="acc"><a class="pri" href="${url}">Abrir experiencia</a><button data-a="qr">Bajar QR</button><button data-a="link">Copiar link</button></div>`;
   lista.appendChild(el);
-  if (!s.listo) continue;
   const cv = el.querySelector("canvas");
-  dibujarQR(cv, url, { color: s.color, sabor: s.nombre });
+  dibujarQR(cv, url, { sabor: s.nombre });
   el.querySelector('[data-a="qr"]').onclick = () => bajar(cv, `qr-blunt-wrap-${s.slug}.png`);
   el.querySelector('[data-a="link"]').onclick = async e => {
     try { await navigator.clipboard.writeText(url); e.target.textContent = "¡Copiado!"; } catch { prompt("Copia el link:", url); }
     setTimeout(() => e.target.textContent = "Copiar link", 1800);
   };
+});
+
+// fondo vivo: hojas de 7 puntas, destellos verdes y morados que flotan (se queda quieto con "reducir movimiento")
+const cv = document.getElementById("chispas"), g = cv.getContext("2d");
+const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W, H, dpr; const fit = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };
+fit(); addEventListener("resize", fit);
+const hoja = (() => {   // hoja de 7 puntas dibujada una vez
+  const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d"), m = 48, b = 86;
+  x.fillStyle = "#fff";
+  [[0, .78, .075], [-.42, .66, .07], [.42, .66, .07], [-.85, .5, .06], [.85, .5, .06], [-1.25, .3, .045], [1.25, .3, .045]].forEach(([a, l, w]) => {
+    x.save(); x.translate(m, b); x.rotate(a); x.beginPath(); x.moveTo(0, 0);
+    for (let i = 0; i <= 10; i++) x.lineTo(96 * w * Math.sin(Math.PI * i / 10), -96 * l * i / 10);
+    for (let i = 10; i >= 0; i--) x.lineTo(-96 * w * Math.sin(Math.PI * i / 10), -96 * l * i / 10);
+    x.fill(); x.restore();
+  });
+  return c;
+})();
+const tint = (img, col) => { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; };
+const HOJAS = ["#2e7d32", "#43a047", "#7cb342", "#9ccc65", "#76ff03"].map(c => tint(hoja, c));
+const P = Array.from({ length: 46 }, (_, i) => ({ x: Math.random(), y: Math.random(), k: i % 3 ? "chispa" : "hoja", s: .5 + Math.random(), r: Math.random() * 6, vr: (Math.random() - .5) * .8,
+  vy: .012 + Math.random() * .02, ph: Math.random() * 6, img: HOJAS[i % HOJAS.length], col: Math.random() < .55 ? "125,255,90" : "190,140,255" }));
+let t0 = performance.now(), mx = .5, my = .5;
+addEventListener("pointermove", e => { mx = e.clientX / innerWidth; my = e.clientY / innerHeight; });
+const estrella = (x, y, r) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .18 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); };
+function frame(now) {
+  const dt = Math.min(.05, (now - t0) / 1000); t0 = now;
+  g.clearRect(0, 0, W, H);
+  for (const p of P) {
+    if (!quieto) { p.y -= p.vy * dt * (p.k === "hoja" ? .7 : 1); p.r += p.vr * dt; if (p.y < -.08) { p.y = 1.08; p.x = Math.random(); } }
+    const x = (p.x + Math.sin(now / 2000 + p.ph) * .015 + (mx - .5) * .02 * p.s) * W, y = (p.y + (my - .5) * .015 * p.s) * H;
+    if (p.k === "hoja") { const sz = 26 * p.s * dpr; g.save(); g.globalAlpha = .28; g.translate(x, y); g.rotate(p.r); g.drawImage(p.img, -sz / 2, -sz / 2, sz, sz); g.restore(); }
+    else { const tw = .45 + .55 * Math.sin(now / 400 + p.ph); g.fillStyle = `rgba(${p.col},${.25 + .5 * tw})`; estrella(x, y, 5 * p.s * dpr * (.6 + .4 * tw)); }
+  }
+  if (!quieto) requestAnimationFrame(frame);
 }
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>

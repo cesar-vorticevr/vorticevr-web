@@ -51,7 +51,7 @@ if (PRUEBA) iniciar(cfg);
 if (!PRUEBA && !matchMedia("(pointer: coarse)").matches) {
   const { dibujarQR } = await import("../comun/qr.js");
   const pc = document.getElementById("pc"); pc.hidden = false;
-  dibujarQR(pc.querySelector("canvas"), location.href.split("?")[0], { color: "#ff8fc4", sabor: "Rose Cones" });
+  dibujarQR(pc.querySelector("canvas"), location.href.split("?")[0], { sabor: "Rose Cones" });
 }
 </script>
 </body>
