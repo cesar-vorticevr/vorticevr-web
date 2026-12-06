@@ -52,6 +52,33 @@ const REF = { plans: ["pro", "premium", "empresarial"], rate: 0.10, discount: 10
 const SELLER_KEYS = ["pro_mes", "pro_anio", "premium_mes", "premium_anio"];
 const sellerOf = u => { if (!u || !u.seller) return null; try { const s = JSON.parse(u.seller); return s && typeof s === "object" ? s : null; } catch { return null; } };
 const ADMIN_SLUGS = new Set(["ejemplo"]); // only an admin can take these (the home page demo uses "ejemplo")
+// "Experiencias personalizadas": pages made by hand (clients, demos, expos) that are not linked from the site.
+// Only admins see them (Mi cuenta → ✦ Experiencias personalizadas, GET /api/admin/personalizadas); kept here and not in a
+// public file so the clients' links are not listed anywhere. A new one = one line in its group (path relative to the domain).
+const PERSONALIZADAS = [
+  { grupo: "Clientes y proyectos a la medida", items: [
+    ["Blunt Wrap · Portal de sabores", "ra/blunt-wrap/"],
+    ["Blunt Wrap · Rose Cones", "ra/blunt-wrap/rose/"],
+    ["Blunt Wrap · Strawberry Kiwi", "ra/blunt-wrap/strawberry-kiwi/"],
+    ["Blunt Wrap · Chocolate", "ra/blunt-wrap/chocolate/"],
+    ["Blunt Wrap · Blueberry Burst", "ra/blunt-wrap/blueberry/"],
+    ["Blunt Wrap · Grape", "ra/blunt-wrap/grape/"],
+    ["Johara De Leija · Portal (tarjeta NFC)", "johara/"],
+    ["OCV Tabasco · Realidad aumentada en la tarjeta", "ra/ocv-johara/"],
+    ["Mi tarjeta digital", "tarjeta/"] ] },
+  { grupo: "Weedland", items: [
+    ["Weedland · Hacienda", "weedland/"],
+    ["Weedland · Isla", "weedland/isla/"],
+    ["Panel de marca · Hacienda", "weedland/marca/"],
+    ["Panel de marca · Isla", "weedland/isla/marca/"] ] },
+  { grupo: "Activaciones para expos", items: [
+    ["Cabina mágica", "cabina-magica/"],
+    ["Defensa planetaria", "defensa-planetaria/"] ] },
+  { grupo: "Proyectos educativos sin tarjeta", items: [
+    ["Tabasco en realidad aumentada (mapa de los 17 municipios)", "proyectos/mapa-tabasco/"],
+    ["Steal a Piñata (la original)", "proyectos/steal-a-pinata/"],
+    ["Órbita", "proyectos/orbita/"] ] },
+];
 const VIDEO = /\.(mp4|m4v|webm|mov)$/i;
 const MEDIA_KEYS = ["video", "target", "image", "model", "qr", "logo"]; // R2 files of an experience: exp/<slug>/<key> (+ i/<id> of its elements)
 const ITEM_TYPES = ["video", "image", "text", "model", "audio"];
@@ -1061,6 +1088,11 @@ async function api(request, env, ctx, url) {
     if (!me) return json({ error: "Inicia sesión de nuevo." }, 401);
     if (!isAdmin(env, me)) return json({ error: "No tienes acceso." }, 403);
     const now = Date.now();
+    if (path === "/api/admin/personalizadas" && M === "GET") {
+      // the links always point to the main domain (also from the preview), like the printed QR codes
+      const base = `https://${ROOT_DEFAULT}/`;
+      return json({ grupos: PERSONALIZADAS.map(g => ({ grupo: g.grupo, items: g.items.map(([title, p]) => ({ title, url: base + p, slug: p.replace(/\/$/, "").replace(/\//g, "-") })) })) });
+    }
     if (path === "/api/admin/users" && M === "GET") {
       const q = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
       const { results } = await env.DB.prepare(`SELECT u.id, u.email, u.name, u.verified, u.created, u.plan, u.plan_until, u.plan_note, u.stripe_status, u.stripe_mode,
