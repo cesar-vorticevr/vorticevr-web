@@ -40,6 +40,8 @@ Responder a César en español, directo y práctico.
 | `/assets/proyectos/` | Imágenes de las tarjetas de la portada (capturas con Chrome headless; la del juego es su portada original) |
 | `_clientes/`, `_plantillas/`, `tools/` | Fuentes para generar tarjetas de clientes (no se publican: `.assetsignore`) |
 
+**Experiencias personalizadas** (6 de diciembre de 2026, pedido de César): las páginas hechas a mano que no se enlazan desde el sitio (clientes, Weedland, activaciones para expos, proyectos educativos sin tarjeta) salen en Mi cuenta → "✦ Experiencias personalizadas", **solo para admins**, con su título, link, Copiar link y QR (sin póster). La lista vive en `PERSONALIZADAS` de `worker.js` (no en un archivo público, para no exponer los links de clientes) y se lee con `GET /api/admin/personalizadas`; los links siempre van a `https://vorticevr.mx/`. **Al publicar una página a la medida, agregarla ahí** (una línea en su grupo).
+
 Las tarjetas NFC y QR de clientes apuntan a `https://vorticevr.mx/<cliente>/` (`t.vorticevr.mx` sigue funcionando como alias, pero no se usa en tarjetas nuevas: un subdominio nuevo puede tardar en reconocerse en algunas redes). **Nunca cambiar ni borrar una ruta ya impresa en tarjetas.**
 
 ## Reglas
