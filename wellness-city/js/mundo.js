@@ -16,7 +16,8 @@ import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { crearInterior, rectRedondo } from "./interior.js";
 import { crearPalmas } from "./palmas.js";
-import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta, texFriso } from "./marca-evento.js";
+import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta, texFriso, texRemate } from "./marca-evento.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 export const TIPOS = {
   normal: { W: 12, D: 12, H: 6, P: 5.2, arco: [7.4, 5.1], pant: 8.4, pantY: 3.2, pared: { largo: 10, alto: 3.1, y0: 0.6 }, videos: 2, cartel: [3, 2], celda: 128 },
@@ -767,6 +768,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const plantasJardin = [];   // arbustos que rodean cada jardín (se instancian con la uva de mar)
   jardinesFuera();
   marcaEvento();
+  const palmasAud = []; auditorioDeAutor();
   const { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal } = escenarioChico();
   const piezasListas = cargarPiezas(); armarJardineras(); armarTrepadoras(); armarTechos(); interior.armar();
   const caminos = new THREE.Mesh(gCintas, matSascab); matSascab.side = THREE.DoubleSide;
@@ -965,18 +967,122 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(AUD.r1 + 2.6 - AUD.foso, 4.3, 0.6, C.muro, s * (AUD.foso + (AUD.r1 + 2.6 - AUD.foso) / 2), -1.85, AUD.z - 0.3);   // muro de contención (a ras del suelo)
     caja(0.6, 4.3, AUD.z - AUD.fondo, C.muro, s * (AUD.foso + 0.3), -1.85, (AUD.z + AUD.fondo) / 2);
   });
-  caja(AUD.foso * 2, 1, 8, C.madera, 0, AUD.piso + 0.5, AUD.z - 4);                                       // escenario
   // pantalla de 32 × 18 m; su borde de abajo va a 2 m sobre el suelo para que se vea completa desde las gradas
   const PW = 32, PH = (PW * 9) / 16, PY = 2 + PH / 2, PZ = AUD.fondo + 0.5;
-  caja(PW + 2, PH + 2, 1, C.oscuro, 0, PY, PZ - 0.5);
-  caja(PW + 2, PY - PH / 2 - 1 - AUD.piso, 1, C.muro, 0, (PY - PH / 2 - 1 + AUD.piso) / 2, PZ - 0.5);
-  caja(PW + 4, 1.2, 1.4, C.barro, 0, PY + PH / 2 + 1.6, PZ - 0.5);
-  [-1, 1].forEach((s) => caja(1.2, PY + PH / 2 + 2.2 - AUD.piso, 1.4, C.barro, s * (PW / 2 + 1.6), (PY + PH / 2 + 2.2 + AUD.piso) / 2, PZ - 0.5));
+  // (marco, remate, torres, tarima y gradas con cojines: auditorioDeAutor)
   const pantAud = pantallaEvento(scene, PW, 0, PY, PZ + 0.15);
-  letrero("🎤  Auditorio · eventos en vivo", 0, 4.2, -95, 10);
+  letrero("🎤  Auditorio · eventos en vivo", 7.5, 3.6, -95, 7);
 
   // ---------- escenario chico (este): concha de chukum con friso de Metepec (concepto en docs/meshy/mundo-wc/escenario-chico/concepto-1.png) ----------
   // La pantalla queda libre: todo el adorno va en el marco y la tarima queda abajo de su borde. +z mira al público.
+  // ---------- escenario principal (auditorio): marco de chukum, remate de Metepec, torres con celosías, tarima, gradas con
+  // cojines, pasillo con luz, velarias y palmas (concepto aprobado en docs/meshy/mundo-wc/auditorio/concepto-1.png).
+  // La pantalla (32 × 18 m) no cambia de lugar ni de tamaño y nada la tapa.
+  function auditorioDeAutor() {
+    const mI = interior.mats, pw = 32, ph = (pw * 9) / 16, py = 2 + ph / 2, pz = AUD.fondo + 0.5;
+    const est = (geo, mt, x, y, z, { sombra = true, padre = scene } = {}) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; padre.add(o); return o; };
+    const escalaUV = (geo, tam) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
+    // marco escultórico: muro grueso de chukum con hueco de esquinas redondas, luz cálida escondida y tira de luz
+    const FZ = AUD.fondo - 1, FD = 2.6, FA = 20.5, FT = 23.5, hx = pw / 2 + 0.8, hy0 = py - ph / 2 - 0.7, hy1 = py + ph / 2 + 0.8;
+    const marco = new THREE.Shape(); rectRedondo(marco, -FA, AUD.piso, FA, FT, 3);
+    marco.holes.push(rectRedondo(new THREE.Path(), -hx, hy0, hx, hy1, 1.2));
+    est(escalaUV(new THREE.ExtrudeGeometry(marco, { depth: FD, bevelEnabled: false, curveSegments: 12 }), 1.6), matMuro, 0, 0, FZ);
+    caja(2 * hx + 0.6, hy1 - hy0 + 0.6, 0.2, matMuro, 0, (hy0 + hy1) / 2, FZ - 0.1, { solido: false, muro: false, tam: 1.6 });
+    est(new THREE.PlaneGeometry(2 * hx, hy1 - hy0), mI.marcoLuz, 0, (hy0 + hy1) / 2, FZ + 0.05, { sombra: false });
+    const aro = new THREE.Shape(); rectRedondo(aro, -hx, hy0, hx, hy1, 1.2); aro.holes.push(rectRedondo(new THREE.Path(), -hx + 0.22, hy0 + 0.22, hx - 0.22, hy1 - 0.22, 1.0));
+    est(new THREE.ShapeGeometry(aro, 12), mI.tira, 0, 0, FZ + 0.4, { sombra: false });
+    caja(pw + 0.3, ph + 0.3, 0.1, C.oscuro, 0, py, pz - 0.1, { solido: false, muro: false });   // bisel delgado
+    solidoInv(scene, 2 * FA, FD, 0, FZ + FD / 2);
+    // remate monumental de barro pintado: sol con cara, palomas y flores de Metepec
+    const tR = texRemate(ligero);
+    est(new THREE.PlaneGeometry(38, 7.6), new THREE.MeshStandardMaterial({ map: tR, alphaTest: 0.5, roughness: 0.85, emissive: "#ffffff", emissiveMap: tR, emissiveIntensity: 0.1 }), 0, 21.6 + 3.8, FZ + FD + 0.06, { sombra: false });
+    // torres de chukum en talud con celosía de barro calado iluminada, remate de barro y farol grande arriba
+    const TH = 17, TB = 3, TT = 2.2, fuste = new THREE.CylinderGeometry(TT * Math.SQRT2, TB * Math.SQRT2, TH, 4, 1); fuste.rotateY(Math.PI / 4);
+    { const uv = fuste.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4 * 2 * TB / 1.6, uv.getY(i) * TH / 1.6); }
+    const cw = 3.2, ch = 11, cy = 3 + ch / 2, inc = Math.atan((TB - TT) / TH);
+    const geoCel = new THREE.PlaneGeometry(cw, ch), uvC = geoCel.attributes.uv;
+    for (let i = 0; i < uvC.count; i++) uvC.setXY(i, (uvC.getX(i) * cw) / 0.9, (uvC.getY(i) * ch) / 1.8);
+    [-1, 1].forEach((s) => {
+      const x = s * (FA + TB), zc = FZ + FD / 2, zf = zc + TB - ((TB - TT) * cy) / TH;
+      est(fuste, matMuro, x, TH / 2, zc);
+      solidoInv(scene, 2 * TB, 2 * TB, x, zc);
+      const luz = est(new THREE.PlaneGeometry(cw - 0.1, ch - 0.1), mI.luzCelosia, x, cy, zf + 0.02, { sombra: false }); luz.rotation.x = -inc;
+      const cel = est(geoCel, mI.celosia, x, cy, zf + 0.1); cel.rotation.x = -inc;
+      caja(2 * TT + 0.5, 0.45, 2 * TT + 0.5, mat(C.barro), x, TH + 0.22, zc, { solido: false, muro: false });
+      caja(2 * TT, 0.3, 2 * TT, matMuro, x, TH + 0.6, zc, { solido: false, muro: false, tam: 1.6 });
+      pon("farol", scene, x, TH + 0.75, zc, { h: 2.2 });
+      est(new THREE.SphereGeometry(0.3, 10, 8), mI.foco, x, TH + 0.75 + 0.9, zc, { sombra: false });
+      trepadoras.push({ g: scene, x: x - s * (TT + 0.2), z: zf + 0.35, h: 10, lado: -s });
+      trepadoras.push({ g: scene, x: x + s * (TT + 0.2), z: zf + 0.35, h: 8, lado: s });
+    });
+    // tarima de tzalam en media luna con dos escalones; tiras de luz bajo cada orilla
+    const SZ = FZ + FD + 0.1, srx = AUD.foso, srz = AUD.z - SZ;
+    const media = (rx, rz) => { const f = new THREE.Shape(); f.moveTo(-rx, -SZ); f.lineTo(rx, -SZ); f.absellipse(0, -SZ, rx, rz, 0, Math.PI, true); return f; };
+    const losa = (forma, alto, y, mt) => { const g = escalaUV(new THREE.ExtrudeGeometry(forma, { depth: alto, bevelEnabled: false, curveSegments: 40 }), 1.6); g.rotateX(-Math.PI / 2); return est(g, mt, 0, y, 0); };
+    const tiraLuz = (rx, rz, y) => { const c = new THREE.EllipseCurve(0, 0, rx, rz, Math.PI, 2 * Math.PI, false), p3 = c.getPoints(60).map((p) => new THREE.Vector3(p.x, y, SZ - p.y)); est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p3), 90, 0.05, 5), mI.tira, 0, 0, 0, { sombra: false }); };
+    losa(media(srx - 0.2, srz - 0.2), 0.34, AUD.piso, matMuro);
+    losa(media(srx - 0.9, srz - 1.1), 0.33, AUD.piso + 0.34, matMuro);
+    losa(media(srx - 1.6, srz - 2.0), 0.36, AUD.piso + 0.64, [matMadera, matMadera]);
+    tiraLuz(srx - 0.35, srz - 0.35, AUD.piso + 0.31); tiraLuz(srx - 1.05, srz - 1.25, AUD.piso + 0.64);
+    [[2 * srx, 2.6, 1.3], [2 * srx - 2, 3, 4.1], [2 * srx - 7, 2.6, 6.9], [8, 1.2, srz - 0.6]].forEach(([w, d, dz]) => solidoInv(scene, w, d, 0, SZ + dz));
+    // jarrones de barro calado encendidos a los lados de la tarima (abajo del borde de la pantalla)
+    [[10.2, 1.7, 1.2], [9.6, 1.0, 2.6]].forEach(([x, h, dz]) => [-1, 1].forEach((s) => {
+      pon("farol", scene, s * x, AUD.piso + 1.0, SZ + dz, { h });
+      est(new THREE.SphereGeometry(h * 0.13, 10, 8), mI.foco, s * x, AUD.piso + 1.0 + h * 0.4, SZ + dz, { sombra: false });
+    }));
+    // gradas: cojines de lino (asiento y respaldo) instanciados, pasillo central con luz bajo cada grada, jardineras y faroles
+    const LINO = ["#ad624b", "#b86a7c", "#9a88ab", "#ece2d2", "#c99c6c", "#dccaae"], asientos = [], respaldos = [];
+    const paso = ligero ? 1.6 : 1.3, nF = Math.round((AUD.r1 - AUD.r0) / AUD.huella);
+    for (let i = 0; i < nF; i++) {
+      const rA = AUD.r0 + AUD.huella * i, yT = AUD.piso + (i + 1) * AUD.alto, rs = rA + 1.3, rr = rA + AUD.huella - 0.22;
+      const n = Math.floor((0.92 * Math.PI * rs) / paso);
+      for (let k = 0; k <= n; k++) {
+        const t = 0.04 * Math.PI + (k / n) * 0.92 * Math.PI, x = Math.cos(t) * rs; if (Math.abs(x) < 3.5) continue;
+        const z = AUD.z + Math.sin(t) * rs, ry = Math.PI / 2 - t, c = LINO[(k * 3 + i) % LINO.length];
+        asientos.push([x, yT + 0.07, z, ry, c]);
+        if (i < nF - 1) respaldos.push([Math.cos(t) * rr, yT + 0.21, AUD.z + Math.sin(t) * rr, ry, LINO[(k * 3 + i + 2) % LINO.length]]);
+      }
+      // pasillo: tira de luz al pie de cada grada y, a los lados, jardineras de lavanda y buganvilia o faroles de barro
+      if (i > 0) caja(3.6, 0.05, 0.04, mI.tira, 0, yT - AUD.alto + 0.06, AUD.z + rA - 0.03, { solido: false, muro: false });
+      const G = new THREE.Group(); G.position.y = yT; scene.add(G);
+      if (i % 2) [-1, 1].forEach((s) => jardinera(G, s * 2.75, AUD.z + rs, 1.5, Math.PI / 2));
+      else [-1, 1].forEach((s) => { pon("farol", G, s * 2.55, 0, AUD.z + rs, { h: 0.75 }); est(new THREE.SphereGeometry(0.1, 8, 6), mI.foco, s * 2.55, 0.3, AUD.z + rs, { sombra: false, padre: G }); });
+    }
+    const cojin = (geo, lista) => {
+      const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 1 }), lista.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), uno = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+      lista.forEach(([x, y, z, ry, col], k) => { im.setMatrixAt(k, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), uno)); im.setColorAt(k, c.set(col)); });
+      im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); scene.add(im);
+    };
+    cojin(new RoundedBoxGeometry(0.82, 0.14, 0.68, 1, 0.05), asientos);
+    cojin(new RoundedBoxGeometry(0.74, 0.36, 0.16, 1, 0.06), respaldos);
+    // velarias de lona tensada sobre mástiles de madera a los lados de las gradas (paraboloides: dos esquinas altas y dos bajas)
+    const lonas = [], mastiles = [], m4 = new THREE.Matrix4();
+    [0.13, 0.27, 0.73, 0.87].forEach((tc) => {
+      const t = tc * Math.PI, P = (r, dt, h) => { const x = AUD.x + Math.cos(t + dt) * r, z = AUD.z + Math.sin(t + dt) * r; return new THREE.Vector3(x, altura(x, z) + h, z); };
+      const A = P(37.6, -0.06, 7.6), B = P(37.6, 0.06, 4.9), C2 = P(45.5, 0.05, 7.9), D = P(45.5, -0.05, 4.7);
+      if ([A, B, C2, D].some((p) => altura(p.x, p.z) < -0.05)) return;   // si una esquina cae al agua, no va
+      const geo = new THREE.PlaneGeometry(1, 1, 8, 8), pos = geo.attributes.position, p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i) + 0.5, v = pos.getY(i) + 0.5;
+        a.lerpVectors(A, B, u); b.lerpVectors(D, C2, u); p.lerpVectors(a, b, v); p.y -= Math.sin(Math.PI * u) * Math.sin(Math.PI * v) * 0.35;
+        pos.setXYZ(i, p.x, p.y, p.z);
+      }
+      geo.computeVertexNormals(); lonas.push(geo);
+      [A, B, C2, D].forEach((q) => { const y0 = altura(q.x, q.z); mastiles.push(m4.compose(new THREE.Vector3(q.x, y0, q.z), new THREE.Quaternion(), new THREE.Vector3(1, q.y - y0 + 0.5, 1)).clone()); solidos.push({ tipo: "disco", cx: q.x, cz: q.z, r: 0.25 }); });
+    });
+    if (lonas.length) {
+      est(mergeGeometries(lonas), new THREE.MeshStandardMaterial({ color: "#fbf6ee", roughness: 0.85, side: THREE.DoubleSide, emissive: "#fff4e0", emissiveIntensity: 0.05 }), 0, 0, 0);
+      const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.12, 1, 8).translate(0, 0.5, 0), matMadera, mastiles.length);
+      mastiles.forEach((mm, k) => im.setMatrixAt(k, mm)); im.castShadow = sombras; im.computeBoundingSphere(); scene.add(im);
+    }
+    // palmas alrededor (se ponen con las de la selva)
+    for (let k = 0; k < 22; k++) {
+      const t = -0.12 * Math.PI + (k / 21) * 1.24 * Math.PI, r = 48 + (k % 3) * 3.5, x = AUD.x + Math.cos(t) * r, z = AUD.z + Math.sin(t) * r;
+      if ((Math.abs(x) < 9 && z > AUD.z) || orilla(x, z) < -0.05) continue;
+      palmasAud.push({ x, z, ry: -Math.atan2(z - AUD.z, x - AUD.x) });
+    }
+    [-1, 1].forEach((s) => [[30, -6], [34, -1.5]].forEach(([dx, dz]) => { const x = s * dx, z = FZ + dz; if (orilla(x, z) > -0.05) palmasAud.push({ x, z, ry: s > 0 ? 0 : Math.PI }); }));
+  }
   // paja de palma dibujada (palapas del muelle y del escenario chico)
   function texPalmaTecho() {
     if (texPalmaTecho.t) return texPalmaTecho.t;
@@ -1412,6 +1518,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       palmas.poner(x, altura(x, z), z, { ry: -a + (rnd() - 0.5) * 0.6, variante: rnd() < 0.5 ? 1 : 2 });
       solidos.push({ tipo: "disco", cx: x, cz: z, r: 0.35 });
     }
+    palmasAud.forEach((p) => { palmas.poner(p.x, altura(p.x, p.z), p.z, { ry: p.ry, variante: 1 + (Math.abs(Math.round(p.x)) % 2) }); solidos.push({ tipo: "disco", cx: p.x, cz: p.z, r: 0.35 }); });
     palmas.armar();
     [["ceiba", ceiba], ["uva", uva]].forEach(([n, geo]) => {
       const im = new THREE.InstancedMesh(geo, matSelva, especies[n].length); especies[n].forEach((mm, k) => im.setMatrixAt(k, mm));
@@ -1443,7 +1550,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     PUENTES.forEach((b) => [R.agua + 1.2, R.isla - 1.1].forEach((r) => { const p = enAng(r, b), u = { x: -Math.sin(b), z: Math.cos(b) }; [-1, 1].forEach((s) => pos.push({ x: p.x + u.x * 2.9 * s, z: p.z + u.z * 2.9 * s })); }));   // en las dos entradas de cada puente
     for (let z = 96; z <= 126; z += 10) [-1, 1].forEach((s) => pos.push({ x: s * 3.6, z }));       // camino a la playa
     pos.push(...MUELLE.luces);                                                                    // muelle: faroles bajos
-    for (let i = 0; i <= 8; i++) { const t = (i / 8) * Math.PI; pos.push({ x: AUD.x + Math.cos(t) * (AUD.r1 + 1.8), z: AUD.z + Math.sin(t) * (AUD.r1 + 1.8) }); }
+    for (let i = 0; i <= 8; i++) { if (i === 4) continue; const t = (i / 8) * Math.PI; pos.push({ x: AUD.x + Math.cos(t) * (AUD.r1 + 1.8), z: AUD.z + Math.sin(t) * (AUD.r1 + 1.8) }); }
     for (let i = 0; i < 24; i++) {                                                                 // jardines, por fuera del círculo
       const p = enAng(100, i * 15 * RAD);
       if (Math.hypot(p.x - AUD.x, p.z - AUD.z) < AUD.r1 + 6 || Math.abs(p.x) < 8 || Math.hypot(p.x - sp.x, p.z - sp.z) < 12) continue;
