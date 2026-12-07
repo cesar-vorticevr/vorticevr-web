@@ -1,4 +1,4 @@
-// Wellness City: personas (tu personaje y visitantes de prueba). Mientras cargan los personajes de Meshy (personajes.js)
+// Isla Yaxché: personas (tu personaje y visitantes de prueba). Mientras cargan los personajes de Meshy (personajes.js)
 // se ve una figura sencilla (cápsula + cabeza); luego cada quien camina, corre, platica y baila con animaciones.
 import * as THREE from "three";
 import { PERSONAJES, BAILES } from "./personajes.js";
@@ -328,7 +328,7 @@ export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texText
   // cada rato cambia el letrero: el local de junto, el milagro y el siguiente evento
   function mensaje(h) {
     const q = h.paradas[h.j], Lc = q.i >= 0 ? L[q.i] : null;
-    const op = h.centro ? [msgMilagro, msgEvento, () => "🌳 Bienvenida, bienvenido a Wellness City"] : [() => INVITAR[(q.i + h.fase) % INVITAR.length].replace("%", Lc.m.nombre), msgMilagro, msgEvento];
+    const op = h.centro ? [msgMilagro, msgEvento, () => "🌳 Bienvenida, bienvenido al Wellness Business Summit"] : [() => INVITAR[(q.i + h.fase) % INVITAR.length].replace("%", Lc.m.nombre), msgMilagro, msgEvento];
     letrero(h, op[h.msg % op.length]()); h.msg++; h.cambio = 6;
   }
   function llegar(h) {

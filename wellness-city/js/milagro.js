@@ -1,4 +1,4 @@
-// Wellness City: el milagro de las 4:20 (hora de México), dos veces al día, de noche y de tarde.
+// Isla Yaxché: el milagro de las 4:20 (hora de México), dos veces al día, de noche y de tarde.
 // Durante minuto y medio el árbol de la vida florece: un haz de luz sube desde su sol, flores de luz salen de la copa,
 // el agua se enciende, una aurora cruza el cielo, los venados guardianes llegan al árbol y la gente se detiene a mirar.
 // Ritmo (segundos): 0–12 llegan muchas mariposas y te rodean; 12–35 todos levitan poco a poco (tú hasta el sol del árbol);
@@ -73,7 +73,7 @@ export function crearMilagro({ scene, mundo, venados, gente, reloj, ligero, noch
       if (Math.floor(h12) === 4 && min === 20 && ultimo !== clave && t < 0) { ultimo = clave; iniciar(); }
       // la cuenta regresiva en las pantallas
       const falta = ((((4 + 20 / 60) - h12) % 12) + 12) % 12 * 3600;   // segundos
-      if (t >= 0) mundo.evento.anuncio = { titulo: "✨ El árbol de la vida florece", sub: "Son las 4:20 en la isla sagrada" };
+      if (t >= 0) mundo.evento.anuncio = { titulo: "✨ El árbol de la vida florece", sub: "Son las 4:20 en la Isla Yaxché" };
       else if (falta <= 600) mundo.evento.anuncio = { titulo: "El milagro del árbol", sub: `Empieza en ${Math.floor(falta / 60)}:${String(Math.floor(falta % 60)).padStart(2, "0")} · junto al árbol de la vida` };
       else mundo.evento.anuncio = null;
       if (t < 0) return;

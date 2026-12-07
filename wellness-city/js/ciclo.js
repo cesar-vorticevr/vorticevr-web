@@ -1,4 +1,4 @@
-// Wellness City: el día y la noche siguen la hora de México (America/Mexico_City), igual para todos los visitantes.
+// Isla Yaxché: el día y la noche siguen la hora de México (America/Mexico_City), igual para todos los visitantes.
 // Para probar: ?hora=21:30 arranca a esa hora y ?ritmo=60 acelera (60 = una hora por minuto).
 // Amanecer 6–8, día 8–16, atardecer rosa y lila 16–19:30, noche 20–5 con estrellas, luna, faroles,
 // luciérnagas, el árbol que brilla y el agua bioluminiscente.

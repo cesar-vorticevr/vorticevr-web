@@ -1,4 +1,4 @@
-// Wellness City: fauna de la playa y el mar del sur.
+// Isla Yaxché: fauna de la playa y el mar del sur.
 // Flamencos rosados en el agua bajita a los lados del muelle (caminan, comen con la cabeza al agua, duermen en una pata, se acicalan
 // y se apartan si te acercas) y tortugas marinas verdes que nadan cerca de la playa y el muelle y a veces suben a respirar.
 // Modelos de Meshy con esqueleto hecho en Blender (tools/flamenco-rig.py, tools/tortuga-rig.py). En celular, modelos/cel/.

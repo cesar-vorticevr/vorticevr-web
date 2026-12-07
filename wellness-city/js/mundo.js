@@ -1,4 +1,4 @@
-// Wellness City (bloqueo): arquitectura con formas sencillas. Primero que funcione; el arte va después.
+// Isla Yaxché (bloqueo): arquitectura con formas sencillas. Primero que funcione; el arte va después.
 // Plano: una isla en el mar. Al centro, el árbol de la vida (inspirado en los de barro de Metepec) dentro de un círculo. El norte es -z.
 //   centro   isla (r < 20) con el árbol gigante (modelo de Meshy)
 //   agua     estanque en anillo (r 20…30) con 6 puentes: 3 ramas al norte y 3 raíces al sur
@@ -498,7 +498,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     texto(g, m.nombre, c.x + w / 2, c.y + h * 0.56, w * 0.1, "#fff8ec", 600, w * 0.84);
     texto(g, m.lema, c.x + w / 2, c.y + h * 0.65, w * 0.064, "rgba(255,248,236,.9)", 400, w * 0.84);
     texto(g, m.frases?.[0] || "", c.x + w / 2, c.y + h * 0.8, w * 0.07, "#fff8ec", 500, w * 0.84);
-    texto(g, "Wellness City", c.x + w / 2, c.y + h * 0.9, w * 0.05, "rgba(255,248,236,.75)", 400);
+    texto(g, "Wellness Business Summit", c.x + w / 2, c.y + h * 0.9, w * 0.048, "rgba(255,248,236,.75)", 400, w * 0.84);
     if (m.vertical) pintarImagen(atVert, i, m.vertical);
   });
   // plano con las uv de la celda i del atlas
@@ -519,6 +519,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(w + 0.06, 0.05, 0.05, C.madera, x, yTop - h - 0.02, z, { padre: g, solido: false, muro: false });
     const rem = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), mat(C.barro)); rem.position.set(xp, alto + 0.08, z); rem.userData.est = true; g.add(rem);
     anuncio(atVert, i, w, h, matManta, g, x, yTop - h / 2, z + 0.01);
+    anuncio(atVert, i, w, h, matManta, g, x, yTop - h / 2, z - 0.01, Math.PI);   // por detrás también se ve (la manta tiene dos caras)
   }
 
   // mural estilo árbol de la vida de Metepec en el muro de atrás (foto de ChatGPT en docs/meshy/mundo-wc/jardines/), con las
@@ -937,8 +938,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const m = new THREE.Mesh(portal(H), matMuro); m.position.set(0, Y, z); m.castShadow = m.receiveShadow = sombras; m.userData.est = true; scene.add(m);
       [-1, 1].forEach((sd) => solidoInv(scene, 0.5, 0.6, sd * 2.37, z));
       if (i === 0) {   // el portal de llegada lleva el nombre, de los dos lados
-        placa("Wellness City  ·  Vórtice VR", scene, 0, Y + H - 0.25, z + 0.31, 3.9, { color: "#7a5a3c", tam: 70 });
-        placa("Wellness City  ·  Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
+        placa("Wellness Business Summit  ·  Isla Yaxché", scene, 0, Y + H - 0.25, z + 0.31, 3.9, { color: "#7a5a3c", tam: 70 });
+        placa("Isla Yaxché  ·  Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
       }
       // mantas de patrocinador (9:16) colgadas del dintel junto a cada pilar, por los dos lados; el centro queda libre
       [-1, 1].forEach((sd) => {
@@ -1423,7 +1424,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     g.fillStyle = "#ffffff"; g.textBaseline = "middle"; g.font = "600 26px Jost, system-ui, sans-serif"; g.textAlign = "left"; g.fillText("EN VIVO", 64, 41);
     const an = evento.anuncio;
     g.textAlign = "center"; g.font = "600 44px Jost, system-ui, sans-serif"; g.fillText(an ? an.titulo : "Evento de prueba", w / 2, 116, w * 0.92);
-    g.font = "500 24px Jost, system-ui, sans-serif"; g.fillStyle = "#e9dcc8"; g.fillText(an ? an.sub : "Aquí se transmiten los eventos en vivo de Wellness City", w / 2, 160, w * 0.92);
+    g.font = "500 24px Jost, system-ui, sans-serif"; g.fillStyle = "#e9dcc8"; g.fillText(an ? an.sub : "Aquí se transmiten los eventos en vivo del Wellness Business Summit", w / 2, 160, w * 0.92);
     ev.tex.needsUpdate = true;
   }
   let reloj = 0, relojCarga = 1;

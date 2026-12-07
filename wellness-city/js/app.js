@@ -1,4 +1,4 @@
-// Wellness City (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
+// Isla Yaxché (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
 import { crearMundo, dibujarProducto, dibujarCartel, texTexto, MUELLE } from "./mundo.js";
@@ -356,7 +356,7 @@ function cambiarZona(z) {
   if (zona && z.id === zona.id && z.L === zona.L) return;
   zona = z; $("#zona").textContent = z.nombre; barraLocal();
   $("#mirador").hidden = z.id !== "isla" && !mirador;
-  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: sube al mirador para ver todo Wellness City desde arriba", 3600); }
+  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: sube al mirador para ver toda la Isla Yaxché desde arriba", 3600); }
   const L = z.L;
   if (L && !saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`¡Bienvenido a ${L.m.nombre}! Si necesitas algo, toca «Información» abajo.`, 3600); }
 }
@@ -422,7 +422,7 @@ panelGestos.addEventListener("click", (e) => {
 });
 canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
 function elegirPersonaje(primera) {
-  const caja = modal(`<h2>${primera ? "¿Con quién recorres Wellness City?" : "Cambiar personaje"}</h2>
+  const caja = modal(`<h2>${primera ? "¿Con quién recorres la Isla Yaxché?" : "Cambiar personaje"}</h2>
     <p class="suave">Elige tu personaje. Lo puedes cambiar cuando quieras en 💃.</p>
     <div class="personajes">${PERSONAJES.map((p) => `<button data-id="${p.id}" class="${p.id === yo.personaje?.id ? "activo" : ""}"><img src="modelos/personajes/fotos/${p.id}.jpg" alt=""><b>${p.nombre}</b></button>`).join("")}</div>`);
   caja.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => {
@@ -508,7 +508,7 @@ function robotInfo(L) {
         <button class="opcion" data-r="aqui"><b>🧭 ¿Qué hay en este local?</b><small>${esc(a.desc)}</small></button>
         <button class="opcion" data-r="cat"><b>🛍️ Ver el catálogo</b><small>${m.productos.length} productos, con buscador</small></button>
         <button class="opcion" data-r="info"><b>✉️ Solicitar información</b><small>Te paso su contacto y, si quieres, le dejas el tuyo</small></button>
-        <button class="opcion" data-r="como"><b>❓ ¿Cómo funciona Wellness City?</b><small>Caminar, pantallas y sonido</small></button>
+        <button class="opcion" data-r="como"><b>❓ ¿Cómo funciona el Wellness Business Summit?</b><small>Caminar, pantallas y sonido</small></button>
       </div>
       <p class="globo" id="r-resp" hidden></p>
     </div>`);
@@ -674,7 +674,7 @@ requestAnimationFrame(cuadro);
 // ---------- pantalla de entrada: no se quita hasta que llegan los modelos (así no se ven las figuras de bloques) ----------
 {
   const barra = $("#carga-barra"), frase = $("#carga-frase");
-  const FRASES = ["Despertando al árbol de la vida…", "Llamando a los venados guardianes…", "Encendiendo las pantallas…", "Abriendo el muelle…", "Preparando la isla sagrada…"];
+  const FRASES = ["Despertando al árbol de la vida…", "Llamando a los venados guardianes…", "Encendiendo las pantallas…", "Abriendo el muelle…", "Preparando la Isla Yaxché…"];
   let k = 0; const giro = setInterval(() => { frase.textContent = FRASES[++k % FRASES.length]; }, 2200);
   let pedidos = 0, listos = 0, avance = 0;
   THREE.DefaultLoadingManager.onStart = (u, l, t) => { pedidos = Math.max(pedidos, t); };

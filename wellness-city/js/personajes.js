@@ -1,4 +1,4 @@
-// Wellness City: personajes de Meshy (estilo boho-Tulum) con esqueleto Mixamo y animaciones compartidas.
+// Isla Yaxché: personajes de Meshy (estilo boho-Tulum) con esqueleto Mixamo y animaciones compartidas.
 // - modelos/personajes/<id>.glb: malla con esqueleto, sin animaciones (20k triángulos; en celular cel/<id>.glb, 8k y 512 px).
 // - modelos/personajes/animaciones.glb: 35 clips de la biblioteca de Meshy, solo huesos (tools/personajes-animaciones.mjs).
 //   Traen rotaciones y la altura de la cadera; aquí se ajusta la cadera a la estatura de cada personaje.

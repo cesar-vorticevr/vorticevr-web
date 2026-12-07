@@ -1,4 +1,4 @@
-// Wellness City: colibríes que van de flor en flor por las jardineras del borde (r 90).
+// Isla Yaxché: colibríes que van de flor en flor por las jardineras del borde (r 90).
 // Vuelan rápido entre flores, se quedan suspendidos libando y, si pasas cerca, a veces llegan a verte a la cara.
 // De día; al anochecer se van (de noche están las mariposas). Todo en 3 dibujos: cuerpos instanciados y las dos alas.
 import * as THREE from "three";

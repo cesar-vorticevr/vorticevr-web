@@ -1,4 +1,4 @@
-// Wellness City (bloqueo): 20 marcas y productos de EJEMPLO. Ninguna es real; los contactos son ficticios.
+// Isla Yaxché (bloqueo): 20 marcas y productos de EJEMPLO. Ninguna es real; los contactos son ficticios.
 // pro: ocupa uno de los 8 locales Pro (los 2 de en medio de cada lado).
 // arreglo: qué va en cada pared (lo elige el expositor). vitrina: "repetir" llena los lugares; "solo" muestra los que hay, más grandes.
 // Eventos programados de EJEMPLO (todos los días, hora de México). Las anfitrionas los anuncian.
@@ -90,7 +90,7 @@ export const MARCAS = BASE.map((b, k) => {
     productos.push({
       id: `${b.id}-${i + 1}`, icono, nombre: `${nombre} · ${v}`,
       precio: `$${Math.round((80 + r() * 900) / 10) * 10} MXN`,
-      desc: `${nombre} (${v}) de ${b.nombre}. Producto de ejemplo para el bloqueo de Wellness City; aquí va la descripción que suba la marca.`,
+      desc: `${nombre} (${v}) de ${b.nombre}. Producto de ejemplo para el bloqueo de la Isla Yaxché; aquí va la descripción que suba la marca.`,
     });
   }
   // galería: carteles de ejemplo (en la versión real, imágenes que sube la marca)
