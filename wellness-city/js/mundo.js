@@ -194,13 +194,34 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     }
   }
 
+  // ---------- fotos sin costura (muros, pisos, madera) ----------
+  const cargaTex = new THREE.TextureLoader();
+  function foto(nombre) {
+    const t = cargaTex.load(new URL(`../modelos/locales/texturas/${ligero ? "cel/" : ""}${nombre}.jpg`, import.meta.url).href);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ligero ? 4 : 8; return t;
+  }
+  // UV a escala del mundo: la foto se repite cada "tam" metros (para geometrías planas en XY antes de acostarlas)
+  function uvMundo(geo, tam) {
+    const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / tam; uv[i * 2 + 1] = p.getY(i) / tam; }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); return geo;
+  }
+  // pisos donde caminas: paseo de laja de caliza, caminos de sascab, pasto y arena
+  const matLaja = new THREE.MeshStandardMaterial({ map: foto("laja"), roughness: 0.85 });
+  const matSascab = new THREE.MeshStandardMaterial({ map: foto("sascab"), roughness: 0.95 });
+  const TAM = { laja: 4.5, sascab: 3, pasto: 6, arena: 4 };   // metros que cubre cada foto
+  // el pasto se mezcla consigo mismo a otra escala para que no se note la repetición, y se baja de tono
+  const PASTO_GLSL = "(mix(texture2D(map, vMapUv), texture2D(map, vMapUv * 0.29 + 0.37), 0.45) * vec4(0.86, 0.9, 0.78, 1.0))";
+  const matPasto = new THREE.MeshStandardMaterial({ map: foto("pasto"), roughness: 1 });
+  matPasto.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= " + PASTO_GLSL + ";"); };
+
   // ---------- suelo y límites ----------
-  piso(new THREE.CircleGeometry(R.seto, 96), C.pastoDentro, 0, 0, 0.008);
-  piso(new THREE.RingGeometry(R.paseo, R.frente + 0.5, 128), C.piedra, 0, 0, 0.02);
-  piso(new THREE.RingGeometry(R.agua, R.agua + 1.2, 96), C.piedra, 0, 0, 0.025);
+  piso(uvMundo(new THREE.CircleGeometry(R.seto, 96), TAM.pasto), matPasto, 0, 0, 0.008);
+  piso(uvMundo(new THREE.RingGeometry(R.paseo, R.frente + 0.5, 128, 4), TAM.laja), matLaja, 0, 0, 0.02);
+  piso(uvMundo(new THREE.RingGeometry(R.agua, R.agua + 1.2, 96), TAM.laja), matLaja, 0, 0, 0.025);
   piso(new THREE.RingGeometry(R.isla, R.agua, 96), C.agua, 0, 0, 0.03);
-  piso(new THREE.CircleGeometry(R.isla, 96), C.isla, 0, 0, 0.035);
-  piso(new THREE.RingGeometry(R.isla - 0.6, R.isla, 96), C.piedra, 0, 0, 0.04);
+  piso(uvMundo(new THREE.CircleGeometry(R.isla, 96), TAM.laja), matLaja, 0, 0, 0.035);
+  piso(uvMundo(new THREE.RingGeometry(R.isla - 0.6, R.isla, 96), TAM.laja), matLaja, 0, 0, 0.04);
   // el estanque y el seto no se cruzan salvo por los puentes y las puertas
   solidos.push({ tipo: "anillo", r0: R.isla + 0.2, r1: R.agua - 0.2, huecos: PUENTES.map((a) => [a, 2.3 / 25]) });
   // el borde del círculo: jardineras bajas con flores y un paso entre cada una (se puede salir por detrás de los locales)
@@ -265,11 +286,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
 
   // ---------- materiales con foto (chukum, travertino y madera; sin costura) ----------
-  const cargaTex = new THREE.TextureLoader();
-  function foto(nombre) {
-    const t = cargaTex.load(new URL(`../modelos/locales/texturas/${ligero ? "cel/" : ""}${nombre}.jpg`, import.meta.url).href);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ligero ? 2 : 8; return t;
-  }
   const matMuro = new THREE.MeshStandardMaterial({ map: foto("chukum"), roughness: 0.95 });
   const matPisoLocal = new THREE.MeshStandardMaterial({ map: foto("piso"), roughness: 0.6 });
   const matMadera = new THREE.MeshStandardMaterial({ map: foto("madera"), color: "#ead6bf", roughness: 0.7 });
@@ -441,8 +457,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   for (let k = 0; k < cintas.length; k += 2) posC.push(cintas[k], 0.045, cintas[k + 1]);
   gCintas.setAttribute("position", new THREE.Float32BufferAttribute(posC, 3));
   gCintas.setAttribute("normal", new THREE.Float32BufferAttribute(posC.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  gCintas.setAttribute("uv", new THREE.Float32BufferAttribute(posC.flatMap((v, k) => (k % 3 === 0 ? [v / TAM.sascab, posC[k + 2] / TAM.sascab] : [])), 2));
   const piezasListas = cargarPiezas(); armarJardineras();
-  const caminos = new THREE.Mesh(gCintas, new THREE.MeshStandardMaterial({ color: C.piedra, roughness: 0.95, side: THREE.DoubleSide }));
+  const caminos = new THREE.Mesh(gCintas, matSascab); matSascab.side = THREE.DoubleSide;
   caminos.receiveShadow = sombras; scene.add(caminos);
 
   // ---------- contenido de cada local (se arma al acercarte y se libera al alejarte: ahorra memoria en el celular) ----------
@@ -559,15 +576,15 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const suelo = [];
   {
     const paso = ligero ? 3 : 2, X0 = -186, N = Math.ceil(372 / paso);
-    const pos = new Float32Array((N + 1) * (N + 1) * 3), col = new Float32Array(pos.length), idx = [];
-    const cPasto = new THREE.Color(C.pasto), cArena = new THREE.Color("#ead8b0"), cMojada = new THREE.Color("#c9b48a"), c = new THREE.Color();
+    const pos = new Float32Array((N + 1) * (N + 1) * 3), col = new Float32Array(pos.length), uvs = new Float32Array((N + 1) * (N + 1) * 2), are = new Float32Array((N + 1) * (N + 1)), idx = [];
+    const cSeco = new THREE.Color("#ffffff"), cMojada = new THREE.Color("#b49c76"), c = new THREE.Color();
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const x = X0 + i * paso, z = X0 + j * paso, k = j * (N + 1) + i, y = orilla(x, z);
       pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
       const a = Math.atan2(z, x), r = Math.hypot(x, z), borde = COSTA(a) - PLAYA(a) - 3;
-      c.copy(cPasto).lerp(cArena, Math.min(1, Math.max(0, (r - borde) / 4)));
-      if (y < MAR + 0.1) c.lerp(cMojada, Math.min(1, (MAR + 0.1 - y) * 2));
-      c.toArray(col, k * 3);
+      are[k] = Math.min(1, Math.max(0, (r - borde) / 4));   // 0 pasto, 1 arena
+      c.copy(cSeco); if (y < MAR + 0.1) c.lerp(cMojada, Math.min(1, (MAR + 0.1 - y) * 2));
+      c.toArray(col, k * 3); uvs[k * 2] = x / TAM.pasto; uvs[k * 2 + 1] = z / TAM.pasto;
     }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = X0 + (i + 0.5) * paso, z = X0 + (j + 0.5) * paso;
@@ -577,8 +594,18 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2)); geo.setAttribute("arena", new THREE.BufferAttribute(are, 1));
     geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    // pasto y arena con foto, mezclados por el atributo "arena"; la arena mojada se oscurece con el color del vértice
+    const matSuelo = new THREE.MeshStandardMaterial({ map: matPasto.map, vertexColors: true, roughness: 0.95 });
+    const mapArena = foto("arena");
+    matSuelo.onBeforeCompile = (sh) => {
+      sh.uniforms.mapArena = { value: mapArena }; sh.uniforms.escalaArena = { value: TAM.pasto / TAM.arena };
+      sh.vertexShader = "attribute float arena;\nvarying float vArena;\n" + sh.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\nvArena = arena;");
+      sh.fragmentShader = "uniform sampler2D mapArena;\nuniform float escalaArena;\nvarying float vArena;\n" + sh.fragmentShader.replace("#include <map_fragment>",
+        "diffuseColor *= mix(" + PASTO_GLSL + ", texture2D(mapArena, vMapUv * escalaArena), smoothstep(0.0, 1.0, vArena));");
+    };
+    const m = new THREE.Mesh(geo, matSuelo);
     m.receiveShadow = sombras; scene.add(m); suelo.push(m);
   }
   const fondoMar = new THREE.Mesh(new THREE.CircleGeometry(420, 48), new THREE.MeshBasicMaterial({ color: "#3f8fa3" }));
@@ -621,27 +648,27 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   solidos.push({ tipo: "limite", dentro: dentroIsla });
   // camino que sigue el suelo (de la puerta sur a la playa y el muelle)
   function franja(x0, z0, x1, z1, ancho, color) {
-    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 1.5), ux = (x1 - x0) / L, uz = (z1 - z0) / L, pos = [], idx = [];
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 1.5), ux = (x1 - x0) / L, uz = (z1 - z0) / L, pos = [], uv = [], idx = [];
     for (let i = 0; i <= n; i++) {
       const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n;
-      for (const s of [-1, 1]) { const px = x - uz * s * ancho / 2, pz = z + ux * s * ancho / 2; pos.push(px, orilla(px, pz) + 0.04, pz); }
+      for (const s of [-1, 1]) { const px = x - uz * s * ancho / 2, pz = z + ux * s * ancho / 2; pos.push(px, orilla(px, pz) + 0.04, pz); uv.push(px / TAM.sascab, pz / TAM.sascab); }
       if (i) idx.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.92, side: THREE.DoubleSide })); m.receiveShadow = sombras; scene.add(m); return m;
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, color === "sascab" ? matSascab : new THREE.MeshStandardMaterial({ color, roughness: 0.92, side: THREE.DoubleSide })); m.receiveShadow = sombras; scene.add(m); return m;
   }
 
   // ---------- auditorio hundido (norte): gradas en media luna, escenario y pantalla gigante ----------
-  piso(plano(6, 14), C.piedra, 0, -97, 0.03);
-  piso(new THREE.CircleGeometry(AUD.r0, 32, Math.PI, Math.PI), "#d9cbb3", AUD.x, AUD.z, AUD.piso);
-  piso(plano(AUD.foso * 2, AUD.z - AUD.fondo), "#d9cbb3", 0, (AUD.z + AUD.fondo) / 2, AUD.piso);
+  piso(uvMundo(plano(6, 14), TAM.laja), matLaja, 0, -97, 0.03);
+  piso(uvMundo(new THREE.CircleGeometry(AUD.r0, 32, Math.PI, Math.PI), TAM.laja), matLaja, AUD.x, AUD.z, AUD.piso);
+  piso(uvMundo(plano(AUD.foso * 2, AUD.z - AUD.fondo), TAM.laja), matLaja, 0, (AUD.z + AUD.fondo) / 2, AUD.piso);
   for (let i = 0; i < (AUD.r1 - AUD.r0) / AUD.huella; i++) {
     const r = AUD.r0 + AUD.huella * i, y = AUD.piso + (i + 1) * AUD.alto;
-    piso(new THREE.RingGeometry(r, r + AUD.huella, 48, 1, Math.PI, Math.PI), i % 2 ? C.piedra : "#e9dfcd", AUD.x, AUD.z, y);
+    piso(uvMundo(new THREE.RingGeometry(r, r + AUD.huella, 48, 1, Math.PI, Math.PI), TAM.laja), matLaja, AUD.x, AUD.z, y);
     const cont = new THREE.Mesh(new THREE.CylinderGeometry(r, r, AUD.alto, 48, 1, true, -Math.PI / 2, Math.PI), mat("#cdbb9c", { side: THREE.DoubleSide }));
     cont.position.set(AUD.x, y - AUD.alto / 2, AUD.z); cont.userData.est = true; scene.add(cont);
   }
-  piso(new THREE.RingGeometry(AUD.r1 - 0.4, AUD.r1 + 2.6, 48, 1, Math.PI, Math.PI), C.piedra, AUD.x, AUD.z, 0.05);
+  piso(uvMundo(new THREE.RingGeometry(AUD.r1 - 0.4, AUD.r1 + 2.6, 48, 1, Math.PI, Math.PI), TAM.laja), matLaja, AUD.x, AUD.z, 0.05);
   [-1, 1].forEach((s) => {
     caja(AUD.r1 + 2.6 - AUD.foso, 4.3, 0.6, C.muro, s * (AUD.foso + (AUD.r1 + 2.6 - AUD.foso) / 2), -1.85, AUD.z - 0.3);   // muro de contención (a ras del suelo)
     caja(0.6, 4.3, AUD.z - AUD.fondo, C.muro, s * (AUD.foso + 0.3), -1.85, (AUD.z + AUD.fondo) / 2);
@@ -659,7 +686,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // ---------- escenario chico (este): un rincón para sentarse y ver los eventos ----------
   const spotG = new THREE.Group(), sp = enAng(SPOT.r, SPOT.ang);
   spotG.position.set(sp.x, 0, sp.z); spotG.rotation.y = Math.atan2(-Math.cos(SPOT.ang), -Math.sin(SPOT.ang)); scene.add(spotG);
-  piso(new THREE.CircleGeometry(11, 36), "#e6dac6", 0, 0, 0.03, spotG);
+  piso(uvMundo(new THREE.CircleGeometry(11, 36), TAM.laja), matLaja, 0, 0, 0.03, spotG);
   caja(10, 0.6, 4.5, C.madera, 0, 0.3, -5.2, { padre: spotG });
   caja(8.4, 4.8, 0.4, C.barro, 0, 2.4, -7.6, { padre: spotG });
   const arcoSpot = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.32, 8, 28, Math.PI), mat(C.barro)); arcoSpot.position.set(0, 4.8, -7.6); arcoSpot.castShadow = sombras; spotG.add(arcoSpot);
@@ -680,7 +707,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const ls = spotG.localToWorld(new THREE.Vector3(0, 8.6, -6)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
 
   // ---------- playa (sur): camino desde la puerta, camastros, sombrillas, juegos y el muelle de llegada ----------
-  franja(0, R.seto + 0.5, 0, MUELLE.z0 + 1, 5, C.piedra);
+  franja(0, R.seto + 0.5, 0, MUELLE.z0 + 1, 5, "sascab");
   letrero("🏖️  Playa y muelle", 0, 3.6, 100, 6);
   [-1, 1].forEach((s) => [14, 24, 34].forEach((x, k) => {
     const z = 122 + (k % 2) * 6, y = orilla(s * x, z);
@@ -702,7 +729,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   placa("Wellness City  ·  Vórtice VR", scene, 0, MUELLE.y + 5.6, AZ - 0.42, 8.6, { color: "#ffffff", tam: 76 }).rotation.y = Math.PI;
   placa("Wellness City  ·  Vórtice VR", scene, 0, MUELLE.y + 5.6, AZ + 0.42, 8.6, { color: "#ffffff", tam: 76 });
   // juegos, junto a la playa (próximamente)
-  piso(plano(44, 16), C.juegos, -40, 100, 0.03); piso(plano(44, 16), C.juegos, 40, 100, 0.03);
+  piso(uvMundo(plano(44, 16), TAM.laja), matLaja, -40, 100, 0.03); piso(uvMundo(plano(44, 16), TAM.laja), matLaja, 40, 100, 0.03);
   const pedestal = new THREE.CylinderGeometry(2.2, 2.4, 0.6, 24);
   [["🧠 Trivia en grupo", -50], ["🗺️ Búsqueda del tesoro", -30], ["🌬️ Respira", 30], ["🏁 Carrera", 50]].forEach(([t, x]) => {
     const p = new THREE.Mesh(pedestal, mat("#e8f4f1")); p.position.set(x, 0.3, 100); p.receiveShadow = sombras; p.userData.est = true; scene.add(p);
