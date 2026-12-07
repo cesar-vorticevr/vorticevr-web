@@ -1,6 +1,14 @@
 // Wellness City (bloqueo): 20 marcas y productos de EJEMPLO. Ninguna es real; los contactos son ficticios.
 // pro: ocupa uno de los 8 locales Pro (los 2 de en medio de cada lado).
 // arreglo: qué va en cada pared (lo elige el expositor). vitrina: "repetir" llena los lugares; "solo" muestra los que hay, más grandes.
+// Eventos programados de EJEMPLO (todos los días, hora de México). Las anfitrionas los anuncian.
+export const EVENTOS = [
+  { h: 10, titulo: "Meditación guiada", lugar: "Escenario chico" },
+  { h: 13, titulo: "Charla: rituales de bienestar", lugar: "Auditorio" },
+  { h: 18, titulo: "Sound bath al atardecer", lugar: "Escenario chico" },
+  { h: 20.5, titulo: "Concierto bajo las estrellas", lugar: "Auditorio" },
+];
+
 export const ARREGLOS = {
   tienda: { nombre: "Tienda", izq: "vitrina", der: "galeria", desc: "Vitrina de productos y galería de imágenes" },
   videos: { nombre: "Vitrina y videos", izq: "vitrina", der: "videos", desc: "Vitrina de productos y una pared de videos" },

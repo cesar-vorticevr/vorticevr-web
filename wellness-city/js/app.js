@@ -1,6 +1,6 @@
 // Wellness City (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
-import { MARCAS, ARREGLOS } from "./datos.js";
+import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
 import { crearMundo, dibujarProducto, dibujarCartel, texTexto } from "./mundo.js";
 import { crearJugador, crearVisitantes, crearAnfitrionas } from "./gente.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
@@ -52,7 +52,7 @@ const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
 const reloj = crearReloj(params);
 const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, +(params.get("venados") ?? (tactil ? 4 : 6)))), ligero, sombras });
 const nParam = (n, def) => Math.max(0, Math.min(12, +(params.get(n) ?? def)));
-const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 4), { sombras, personajes, texTexto });
+const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texTexto, reloj, eventos: EVENTOS, milagro: () => milagro });
 const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 3 : 5), tortugas: nParam("tortugas", tactil ? 2 : 4) });
 const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
 const mariposas = crearMariposas(scene, { yo, gente, ligero, camara: camera });
@@ -263,7 +263,6 @@ function tocar(cx, cy) {
       return enLocal(L, L.ante(u.lado), () => verCartel(L, k));
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
-    if (u.tipo === "robot") return enLocal(L, L.anteRobot, () => robotInfo(L));
     if (u.tipo === "evento") return aviso("📺 Eventos en vivo: se transmiten en el auditorio y en el escenario chico");
   }
   // el suelo tiene desniveles (gradas, playa): se busca el punto en dos pasos
@@ -359,10 +358,7 @@ function cambiarZona(z) {
   $("#mirador").hidden = z.id !== "isla" && !mirador;
   if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: sube al mirador para ver todo Wellness City desde arriba", 3600); }
   const L = z.L;
-  if (L && L.robot) {
-    L.robot.saluda = 2.2;
-    if (!saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`🤖 ¡Bienvenido a ${L.m.nombre}! Soy el asistente de Vórtice VR, tócame si necesitas algo.`, 3600); }
-  }
+  if (L && !saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`¡Bienvenido a ${L.m.nombre}! Si necesitas algo, toca «Información» abajo.`, 3600); }
 }
 function barraLocal() {
   const L = zona?.L, b = $("#local-barra");
@@ -378,7 +374,7 @@ function barraLocal() {
 }
 $("#lb-sonido").onclick = () => zona?.L && alternarSilencio(zona.L);
 $("#lb-catalogo").onclick = () => zona?.L && catalogo(zona.L.m);
-$("#lb-info").onclick = () => zona?.L && enLocal(zona.L, zona.L.anteRobot, () => robotInfo(zona.L));
+$("#lb-info").onclick = () => zona?.L && enLocal(zona.L, zona.L.anteInfo, () => robotInfo(zona.L));
 $("#lb-arreglo").onclick = () => zona?.L && editorArreglo(zona.L);
 
 function sonarMilagro() {
@@ -501,13 +497,12 @@ function catalogo(m) {
   pintar(); $("#c-buscar", caja).oninput = (e) => pintar(e.target.value);
 }
 
-// Robot de Vórtice VR: siempre da la información del local
+// Información del local (de Vórtice VR)
 function robotInfo(L) {
   const m = L.m, a = ARREGLOS[L.arreglo];
-  if (L.robot) L.robot.saluda = 1.6;
   const caja = modal(`
     <div class="robot" style="--c:${m.color}">
-      <div class="robot-cab"><span class="robot-cara">🤖</span><div><small>Asistente de Vórtice VR</small><h2>¡Hola! Te ayudo en ${esc(m.nombre)}</h2></div></div>
+      <div class="robot-cab"><div><small>Información · Vórtice VR</small><h2>${esc(m.nombre)}</h2></div></div>
       <p class="globo">${esc(m.nombre)} es una marca de <b>${esc(m.giro.toLowerCase())}</b>. ${esc(m.lema)}. ${L.pro ? "Es un <b>local Pro</b>: tiene pantalla en la fachada y un pequeño escenario para demostraciones." : ""}</p>
       <div class="robot-opciones">
         <button class="opcion" data-r="aqui"><b>🧭 ¿Qué hay en este local?</b><small>${esc(a.desc)}</small></button>
@@ -525,7 +520,7 @@ function robotInfo(L) {
     if (r === "info") return contacto(m);
     if (r === "aqui") {
       const pared = { vitrina: "la vitrina con sus productos (toca uno para verlo en grande)", vitrina2: "otra vitrina con más productos", galeria: "una galería de imágenes (tócala para verla en grande)", videos: `una pared con ${L.T.videos} videos` };
-      decir(`A tu izquierda está ${pared[a.izq]}; a tu derecha, ${pared[a.der]}. Al fondo, la pantalla principal. Aquí conmigo puedes pedir informes cuando quieras.`);
+      decir(`A tu izquierda está ${pared[a.izq]}; a tu derecha, ${pared[a.der]}. Al fondo, la pantalla principal. En «Información» puedes pedir informes cuando quieras.`);
     }
     if (r === "como") decir("Toca el suelo para caminar o usa el control (WASD en compu). Arrastra para girar la vista. Solo suena una pantalla a la vez: la que tienes más cerca o enfrente. Toca una pantalla para escucharla, y tócala otra vez o usa 🔊 para silenciar el local.");
   }));
@@ -578,7 +573,7 @@ function editorArreglo(L) {
   const caja = modal(`
     <div class="arreglo" style="--c:${m.color}">
       <h2>⚙️ Arreglar ${esc(m.nombre)}</h2>
-      <p class="suave">Elige qué va en cada pared. Al fondo siempre está la pantalla principal y en la entrada el robot de información.</p>
+      <p class="suave">Elige qué va en cada pared. Al fondo siempre está la pantalla principal.</p>
       <div class="arr-opciones">${Object.entries(ARREGLOS).map(([id, a]) => `
         <button class="opcion${id === L.arreglo ? " sel" : ""}" data-a="${id}"><b>${esc(a.nombre)}</b><small>${esc(a.desc)}</small>
           <span class="mini"><i class="${a.izq}"></i><i class="fondo"></i><i class="${a.der}"></i></span></button>`).join("")}

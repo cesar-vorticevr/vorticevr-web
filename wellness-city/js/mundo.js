@@ -439,8 +439,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     L.aLocal = (wx, wz) => { const dx = wx - sl.x, dz = wz - sl.z; return { x: dx * L.cos - dz * L.sin, z: dx * L.sin + dz * L.cos }; };
     L.dentro = (wx, wz) => { const p = L.aLocal(wx, wz); return Math.abs(p.x) < W / 2 - 0.2 && Math.abs(p.z) < D / 2 - 0.2; };
     L.puertaFuera = L.aMundo(0, D / 2 + 2.2); L.puertaDentro = L.aMundo(0, D / 2 - 2.5);
-    L.robotPos = L.pro ? { x: 5.6, z: 4.4 } : { x: 3.3, z: 2.4 };
-    L.anteRobot = L.aMundo(L.robotPos.x - 1.2, L.robotPos.z + 1.8);
+    L.anteInfo = L.aMundo(L.pro ? 4.4 : 2.1, L.pro ? 6.2 : 4.2);   // donde te paras para pedir información
     L.antePantalla = L.aMundo(0, L.pro ? 1.6 : -1);
     L.ante = (lado) => L.aMundo(lado * (W / 2 - 2.8), 0);
     // su rama (o raíz): sale del puente más cercano de su mitad, se abre y llega a su puerta
@@ -467,7 +466,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     madera: mat(C.madera), vidrio: new THREE.MeshStandardMaterial({ color: "#dff3f5", transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide }),
     blanco: new THREE.MeshStandardMaterial({ color: "#f4f6f8", roughness: 0.35, metalness: 0.1 }), cian: new THREE.MeshBasicMaterial({ color: "#46d9e6" }),
   };
-  const geoRobot = { cuerpo: new THREE.CapsuleGeometry(0.32, 0.5, 4, 12), cabeza: new THREE.SphereGeometry(0.3, 18, 12), visor: new THREE.BoxGeometry(0.42, 0.11, 0.05), brazo: new THREE.CapsuleGeometry(0.08, 0.34, 3, 8), aro: new THREE.TorusGeometry(0.4, 0.035, 8, 32), antena: new THREE.CylinderGeometry(0.02, 0.02, 0.26, 6), bola: new THREE.SphereGeometry(0.06, 10, 8) };
   const matsFijos = new Set(Object.values(mats));
 
   function paredDe(L, lado) {
@@ -478,7 +476,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     o.traverse((x) => {
       if (x.isMesh || x.isSprite) {
         const k = clic.indexOf(x); if (k >= 0) clic.splice(k, 1);
-        if (x.geometry && !Object.values(geoRobot).includes(x.geometry)) x.geometry.dispose();
+        if (x.geometry) x.geometry.dispose();
         if (x.material?.map) x.material.map.dispose();
         if (x.material && !matsFijos.has(x.material) && ![...cacheMat.values()].includes(x.material)) x.material.dispose();
       }
@@ -533,23 +531,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       L.pantallas.push(pantalla(p, ancho, x, y, 0.2, { L, variante: 1 + (k % 2), nombre: `Video ${k + 2}`, nota: L.i * 3 + 2 + k, enPared: true, lado }));
     }
   }
-  function robot(L) {
-    const r = new THREE.Group(), { x, z } = L.robotPos; r.position.set(x, 0, z); L.g.add(r); L.piezas.push(r);
-    const mostr = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.55), mat(L.m.color)); mostr.position.set(x, 0.5, z + 0.75); L.g.add(mostr); L.piezas.push(mostr);
-    const cuerpo = new THREE.Mesh(geoRobot.cuerpo, mats.blanco); cuerpo.position.y = 1.15;
-    const cabeza = new THREE.Mesh(geoRobot.cabeza, mats.blanco); cabeza.scale.set(1.15, 0.92, 1); cabeza.position.y = 1.85;
-    const visor = new THREE.Mesh(geoRobot.visor, mats.cian); visor.position.set(0, 1.87, 0.29);
-    const antena = new THREE.Mesh(geoRobot.antena, mats.blanco); antena.position.y = 2.25;
-    const bola = new THREE.Mesh(geoRobot.bola, mats.cian); bola.position.y = 2.4;
-    const aro = new THREE.Mesh(geoRobot.aro, mats.cian); aro.rotation.x = Math.PI / 2; aro.position.y = 0.55;
-    const b1 = new THREE.Mesh(geoRobot.brazo, mats.blanco); b1.position.set(-0.45, 1.15, 0); b1.rotation.z = 0.25;
-    const b2 = new THREE.Mesh(geoRobot.brazo, mats.blanco); b2.position.set(0.45, 1.15, 0); b2.rotation.z = -0.25;
-    const cuerpoG = new THREE.Group(); cuerpoG.add(cuerpo, cabeza, visor, antena, bola, b1, b2); r.add(cuerpoG, aro);
-    [cuerpo, cabeza, visor].forEach((o) => { o.userData = { tipo: "robot", L }; clic.push(o); });
-    const t = texTexto("🤖 Vórtice VR · Información", { fondo: "rgba(20,30,40,.85)", color: "#bff6fb", tam: 64, h: 120 });
-    const et = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); et.scale.set(2.6, 0.3, 1); et.position.y = 2.85; r.add(et);
-    L.robot = { r, cuerpoG, b2 };
-  }
   function construir(L) {
     L.piezas = [];
     const a = ARREGLOS[L.arreglo] || ARREGLOS.tienda, todos = L.m.productos;
@@ -559,13 +540,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       else if (tipo === "galeria") galeria(L, lado);
       else if (tipo === "videos") videos(L, lado);
     }
-    robot(L);
     L.listo = true;
   }
   function liberar(L) {
     L.piezas.forEach(liberarObj); L.piezas = [];
     L.pantallas = L.pantallas.filter((pt) => { if (!pt.enPared) return true; pantallas.splice(pantallas.indexOf(pt), 1); return false; });
-    L.robot = null; L.listo = false;
+    L.listo = false;
   }
   function rearreglar(L, arreglo, modo) { if (L.listo) liberar(L); L.arreglo = arreglo; L.modo = modo; construir(L); }
 
@@ -897,7 +877,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     return { x: 0, z: MUELLE.z0 + 4 + r() * (MUELLE.z1 - MUELLE.z0 - 8) };
   }
 
-  // ---------- animación de pantallas y robots ----------
+  // ---------- animación de pantallas ----------
   function pintarPantalla(pt, t) {
     const g = pt.g, w = 512, h = 288, m = pt.L.m, v = pt.variante;
     const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, v === 2 ? hexMix(m.color, "#1b1612", 0.4) : m.color); gr.addColorStop(1, hexMix(m.color, "#1b1612", v === 2 ? 0.75 : 0.55));
@@ -942,12 +922,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       relojCarga = 0;
       let n = 0;   // hasta 2 por vez para que no se trabe
       for (const L of locales) { const d = Math.hypot(yo.x - L.x, yo.z - L.z); if (!L.listo && d < 55 && n < 2) { construir(L); n++; } else if (L.listo && d > 85) liberar(L); }
-    }
-    for (const L of locales) if (L.robot && Math.hypot(yo.x - L.x, yo.z - L.z) < 30) {
-      const rb = L.robot; rb.cuerpoG.position.y = Math.sin(t * 2 + L.i) * 0.06;
-      const lp = L.aLocal(yo.x, yo.z), dx = lp.x - L.robotPos.x, dz = lp.z - L.robotPos.z;
-      const meta = Math.hypot(dx, dz) < 9 ? Math.atan2(dx, dz) : 0; let d = meta - rb.r.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); rb.r.rotation.y += d * Math.min(1, dt * 4);
-      rb.b2.rotation.z = rb.saluda > 0 ? -2.4 + Math.sin(t * 10) * 0.4 : -0.25; if (rb.saluda > 0) rb.saluda -= dt;
     }
     pantAud.visible = Math.hypot(yo.x, yo.z - PZ) < 115;
     pantSpot.visible = Math.hypot(yo.x - spotMira.x, yo.z - spotMira.z) < 50;

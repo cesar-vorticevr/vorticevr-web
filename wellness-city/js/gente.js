@@ -287,29 +287,55 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
 // Anfitrionas de Vórtice VR (personaje "anfitriona": uniforme morado y blanco con el logo). Recorren el paseo de local en
 // local; en cada puerta se paran mirando hacia el paseo y te invitan a pasar con un letrero sobre la cabeza.
 // Si llegas cerca te saludan. Su personaje no está en PERSONAJES: nadie más lo usa y tú no lo puedes escoger.
-const INVITAR = ["✨ ¡Pasa a conocer %!", "💜 Te invito a % ", "🌿 Entra a %, te va a encantar", "👋 Bienvenida, bienvenido a %"];
-export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texTexto }) {
+const INVITAR = ["✨ ¡Pasa a conocer %!", "💜 Te invito a %", "🌿 Entra a %, te va a encantar", "👋 Bienvenida, bienvenido a %"];
+// Anfitrionas de Vórtice VR: una recorre los locales del oeste, otra los del este y otra anda junto al árbol.
+// Su letrero invita a pasar al local de junto, a ver el milagro de las 4:20 y a los eventos que siguen.
+export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texTexto, reloj, eventos = [], milagro = () => null }) {
   const hostas = [], L = mundo.locales;
+  const textoHora = (h) => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60), h12 = ((hh + 11) % 12) + 1; return `${h12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "a. m." : "p. m."}`; };
+  function msgMilagro() {
+    let m = null; try { m = milagro(); } catch { /* el milagro aún no existe al arrancar */ }
+    if (m?.activo) return "✨ ¡Mira el árbol! Está pasando el milagro";
+    const h = reloj.ahora(), falta = Math.round(((((4 + 20 / 60) - (h % 12)) % 12) + 12) % 12 * 60);   // minutos
+    if (falta <= 15) return `✨ En ${Math.max(1, falta)} min, el milagro del árbol de la vida`;
+    return "🌳 Ven a las 4:20 a ver el milagro del árbol";
+  }
+  function msgEvento() {
+    if (!eventos.length) return msgMilagro();
+    const h = reloj.ahora(), e = eventos.find((x) => x.h > h - 0.25);
+    if (e && e.h <= h) return `🎶 Ya empezó: ${e.titulo} · ${e.lugar}`;
+    return e ? `🎶 ${textoHora(e.h)} · ${e.titulo} · ${e.lugar}` : `🎶 Mañana ${textoHora(eventos[0].h)} · ${eventos[0].titulo}`;
+  }
   function letrero(h, txt) {
     if (h.texto === txt) return; h.texto = txt;
-    const t = texTexto(txt, { w: 1024, h: 150, fondo: "rgba(107,42,155,.92)", color: "#ffffff", tam: 62 });
+    const t = texTexto(txt, { w: 1536, h: 150, fondo: "rgba(107,42,155,.92)", color: "#ffffff", tam: 62 });
     if (h.cartel) { h.cartel.material.map.dispose(); h.cartel.material.map = t; h.cartel.material.needsUpdate = true; return; }
     h.cartel = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
-    h.cartel.scale.set(3.4, 0.5, 1); h.cartel.position.y = 2.45; h.cartel.renderOrder = 5; h.g.add(h.cartel);
+    h.cartel.scale.set(5, 0.49, 1); h.cartel.position.y = 2.45; h.cartel.renderOrder = 5; h.g.add(h.cartel);
   }
+  // paradas de cada una: los locales de su lado (de sur a norte) o puntos alrededor del árbol
+  const lado = (s) => L.map((Lc, i) => ({ i, p: Lc.puertaFuera, a: Math.atan2(Lc.x * s, Lc.z) })).filter((q) => Math.sign(L[q.i].x) === s).sort((x, y) => x.a - y.a);
+  const centro = [90, 30, -30, -90, -150, 150].map((g) => { const r = (g * Math.PI) / 180; return { i: -1, p: { x: Math.cos(r) * 12.5, z: Math.sin(r) * 12.5 } }; });
+  const RONDAS = [lado(-1), lado(1), centro];
   for (let k = 0; k < n; k++) {
-    const g = figura("#6b2a9b", sombras), i0 = Math.floor((k * L.length) / n), Lc = L[i0], p = Lc.puertaFuera;
+    const paradas = RONDAS[k % 3], j = k % 3 === 2 ? 0 : Math.floor(paradas.length / 2), p = paradas[j].p;   // la del árbol empieza del lado del muelle
+    const g = figura("#6b2a9b", sombras);
     g.position.set(p.x, mundo.altura(p.x, p.z), p.z); scene.add(g);
-    const h = { g, i: i0, paso: k % 2 ? -1 : 1, camino: [], espera: 1 + Math.random() * 4, anim: null, acum: 0, fase: k * 7, atorado: 0, saludo: 0 };
-    letrero(h, INVITAR[k % INVITAR.length].replace("%", Lc.m.nombre));
-    hostas.push(h);
+    const h = { g, paradas, j, paso: k % 2 ? -1 : 1, centro: k % 3 === 2, camino: [], espera: 1 + Math.random() * 4, anim: null, acum: 0, fase: k * 7, atorado: 0, saludo: 0, msg: 0, cambio: 0 };
+    hostas.push(h); mensaje(h);
     if (personajes) personajes.vestir(g, "anfitriona").then((a) => { h.anim = a; a.poner("Respirar", { fundido: 0 }); a.mezcla.setTime(Math.random() * 4); });
   }
+  // cada rato cambia el letrero: el local de junto, el milagro y el siguiente evento
+  function mensaje(h) {
+    const q = h.paradas[h.j], Lc = q.i >= 0 ? L[q.i] : null;
+    const op = h.centro ? [msgMilagro, msgEvento, () => "🌳 Bienvenida, bienvenido a Wellness City"] : [() => INVITAR[(q.i + h.fase) % INVITAR.length].replace("%", Lc.m.nombre), msgMilagro, msgEvento];
+    letrero(h, op[h.msg % op.length]()); h.msg++; h.cambio = 6;
+  }
   function llegar(h) {
-    const Lc = L[h.i], p = h.g.position, f = Lc.aMundo(0, Lc.T.D / 2 + 6);
-    girarHacia(h.g, f.x - p.x, f.z - p.z, 1);                    // de espaldas a la puerta, mirando al paseo
-    letrero(h, INVITAR[(h.i + h.fase) % INVITAR.length].replace("%", Lc.m.nombre));
-    h.espera = 9 + Math.random() * 8;
+    const p = h.g.position, q = h.paradas[h.j], f = q.i >= 0 ? L[q.i].aMundo(0, L[q.i].T.D / 2 + 6) : { x: p.x * 2, z: p.z * 2 };
+    girarHacia(h.g, f.x - p.x, f.z - p.z, 1);                    // mira al paseo (o hacia afuera, junto al árbol)
+    h.msg = 0; mensaje(h);
+    h.espera = 12 + Math.random() * 8;
     h.anim && h.anim.poner("Respirar", { fundido: 0.4 });
   }
   return {
@@ -327,8 +353,20 @@ export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texText
         if (h.espera > 0) {
           h.espera -= d0;
           // si llegas cerca, te mira y te saluda (una vez cada rato)
-          if (dYo < 7 && h.saludo <= 0 && h.anim) { h.saludo = 20; girarHacia(h.g, yo.x - p.x, yo.z - p.z, 1); h.anim.poner("Saludar", { fundido: 0.3, alTerminar: () => h.anim.poner("Hablar", { fundido: 0.4 }) }); h.espera = Math.max(h.espera, 5); }
-          if (h.espera <= 0) { h.i = (h.i + h.paso + L.length) % L.length; h.camino = ruta(p, L[h.i].puertaFuera, mundo); }
+          // si llegas cerca, te mira, te saluda y te cuenta del milagro o del siguiente evento
+          if (dYo < 7 && h.saludo <= 0 && h.anim) {
+            h.saludo = 20; girarHacia(h.g, yo.x - p.x, yo.z - p.z, 1); h.espera = Math.max(h.espera, 7);
+            letrero(h, (h.fase + Math.floor(t / 20)) % 2 ? msgEvento() : msgMilagro()); h.cambio = 7;
+            h.anim.poner("Saludar", { fundido: 0.3, alTerminar: () => h.anim.poner("Hablar", { fundido: 0.4 }) });
+          }
+          h.cambio -= d0; if (h.cambio <= 0) mensaje(h);
+          if (h.espera <= 0) {
+            // va y viene por sus paradas (las del árbol son una vuelta)
+            const N = h.paradas.length;
+            if (h.centro) h.j = (h.j + 1) % N;
+            else { if (h.j + h.paso < 0 || h.j + h.paso >= N) h.paso *= -1; h.j += h.paso; }
+            h.camino = ruta(p, h.paradas[h.j].p, mundo);
+          }
           continue;
         }
         if (!h.camino.length) { llegar(h); continue; }
