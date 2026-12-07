@@ -14,6 +14,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { ARREGLOS } from "./datos.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+import { crearInterior } from "./interior.js";
 import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta } from "./marca-evento.js";
 
 export const TIPOS = {
@@ -533,6 +534,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const texMural = foto("mural"); texMural.wrapS = texMural.wrapT = THREE.ClampToEdgeWrapping;
   const matMural = new THREE.MeshStandardMaterial({ map: texMural, roughness: 0.95, transparent: true, polygonOffset: true, polygonOffsetFactor: -2,
     alphaMap: (() => { const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 256, 128); g.filter = "blur(9px)"; g.fillStyle = "#fff"; g.fillRect(16, 14, 224, 100); return new THREE.CanvasTexture(c); })() });
+  // el interior de cada local (nichos, monolito, tragaluz, lámparas y plantas): js/interior.js
+  const interior = crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, matMadera, mat, caja, solidoInv, texMural, C,
+    logo: (g, x, y, z, w, i) => anuncio(atLogo, i, w, w, matLogo, g, x, y, z) });
   const trepadoras = [];
   function armarTrepadoras() {
     const lista = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), az = (a, b) => a + Math.random() * (b - a);
@@ -561,20 +565,23 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const g = new THREE.Group(); g.position.set(sl.x, 0, sl.z); g.rotation.y = sl.ry; scene.add(g);
     const L = { i: locales.length, m, g, T, pro: sl.tipo === "pro", x: sl.x, z: sl.z, ry: sl.ry, ang: sl.ang, cos: Math.cos(sl.ry), sin: Math.sin(sl.ry), pantallas: [], silencio: false };
     L.arreglo = arreglos[m.id]?.arreglo || m.arreglo; L.modo = arreglos[m.id]?.vitrina || m.vitrina;
-    const claro = hexMix(m.color, "#ffffff", 0.6);
     // estilo Tulum: muros de chukum con esquinas suaves, piso de travertino, arco de barro pintado con flores de Metepec al
     // frente, techo con faldón de palma y vigas de madera adentro
     piso(planoTex(W, D, 2.4), matPisoLocal, 0, 0, 0.05, g);
-    piso(plano(W * 0.42, D * 0.55), claro, 0, 0.6, 0.06, g);
     caja(W, H, 0.3, matMuro, 0, H / 2, -D / 2, { padre: g, tam: 3 });
     caja(0.3, H, D, matMuro, -W / 2, H / 2, 0, { padre: g, tam: 3 }); caja(0.3, H, D, matMuro, W / 2, H / 2, 0, { padre: g, tam: 3 });
     fachada(g, T);
     [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => esquina(g, sx * W / 2, sz * D / 2, H, L.pro ? 0.55 : 0.45)));
     caja(W + 0.4, 0.3, D + 0.4, matMuro, 0, H + 0.15, 0, { padre: g, solido: false, muro: false, tam: 3 });   // losa (el cielo de adentro)
-    const nVigas = L.pro ? 6 : 4;
-    for (let k = 0; k < nVigas; k++) caja(W - 0.3, 0.32, 0.3, C.madera, 0, H - 0.16, -D / 2 + ((k + 0.5) * D) / nVigas, { padre: g, solido: false, muro: false });
-    // viga larga: no llega a la pared del fondo, para no cruzarse con la pantalla
-    caja(0.3, 0.3, D - 2, C.madera, 0, H - 0.47, 1, { padre: g, solido: false, muro: false });
+    // vigas: no cruzan el tragaluz (normal) ni la cúpula (Pro) que cuelgan al centro
+    const nVigas = L.pro ? 6 : 4, hueco = L.pro ? [-3.95, 2.95] : [-1.05, 1.05];
+    for (let k = 0; k < nVigas; k++) {
+      const zv = -D / 2 + ((k + 0.5) * D) / nVigas;
+      if (zv + 0.15 > hueco[0] && zv - 0.15 < hueco[1]) continue;
+      caja(W - 0.3, 0.32, 0.3, C.madera, 0, H - 0.16, zv, { padre: g, solido: false, muro: false });
+    }
+    // viga larga (no llega a la pared del fondo, para no cruzarse con la pantalla), partida donde va el tragaluz o la cúpula
+    [[2 - D / 2, hueco[0]], [hueco[1], D / 2]].forEach(([za, zb]) => caja(0.3, 0.3, zb - za, C.madera, 0, H - 0.47, (za + zb) / 2, { padre: g, solido: false, muro: false }));
     // techo de palma encima de la losa (si baja más, su panza se ve desde adentro)
     pon("techo", g, 0, H + 0.05, 0, { a: W + 2.4, h: L.pro ? 1.9 : 1.6, f: D + 2.4 });
     // arco pegado al muro: de 0.5 m de fondo (en proporción salía de más de 1 m y se despegaba de la fachada)
@@ -586,7 +593,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const altoLetr = letr.geometry.parameters.height;
     caja(anchoLetrero + 0.2, altoLetr + 0.2, 0.08, C.madera, 0, yLetrero, frenteArco - 0.07, { padre: g, solido: false, muro: false });
     [-1, 1].forEach((s) => caja(0.04, T.arco[1] * 0.76 - yLetrero - altoLetr / 2 + 0.1, 0.04, "#5b4a3c", s * anchoLetrero * 0.4, (T.arco[1] * 0.76 + 0.1 + yLetrero + altoLetr / 2) / 2, frenteArco - 0.07, { padre: g, solido: false, muro: false }));
-    caja(T.pant + 0.5, (T.pant * 9) / 16 + 0.5, 0.2, C.oscuro, 0, T.pantY, -D / 2 + 0.26, { padre: g, solido: false, muro: false });
+    // bisel delgado: alrededor se ve la luz escondida del nicho (interior.js)
+    caja(T.pant + 0.14, (T.pant * 9) / 16 + 0.14, 0.2, C.oscuro, 0, T.pantY, -D / 2 + 0.26, { padre: g, solido: false, muro: false });
     L.pantallas.push(pantalla(g, T.pant, 0, T.pantY, -D / 2 + 0.37, { L, variante: 0, nombre: "Pantalla principal", nota: L.i * 3 }));
     // jardineras de piedra con lavanda y buganvilia: a los lados del arco y junto a los muros
     const xJ = (T.arco[0] / 2 + W / 2) / 2;
@@ -626,12 +634,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       cup.position.set(0, H + 0.6, -0.5); cup.castShadow = sombras; cup.userData.est = true; g.add(cup);
       pon("farol", g, 0, H + 0.55 + rC, -0.5, { h: 1.5 });
     }
+    interior.decorar(L, im);
     L.aMundo = (lx, lz) => ({ x: sl.x + lx * L.cos + lz * L.sin, z: sl.z - lx * L.sin + lz * L.cos });
     L.aLocal = (wx, wz) => { const dx = wx - sl.x, dz = wz - sl.z; return { x: dx * L.cos - dz * L.sin, z: dx * L.sin + dz * L.cos }; };
     L.dentro = (wx, wz) => { const p = L.aLocal(wx, wz); return Math.abs(p.x) < W / 2 - 0.2 && Math.abs(p.z) < D / 2 - 0.2; };
     L.puertaFuera = L.aMundo(0, D / 2 + 2.2); L.puertaDentro = L.aMundo(0, D / 2 - 2.5);
     L.anteInfo = L.aMundo(L.pro ? 4.4 : 2.1, L.pro ? 6.2 : 4.2);   // donde te paras para pedir información
-    L.antePantalla = L.aMundo(0, L.pro ? 1.6 : -1);
+    L.antePantalla = L.aMundo(0, L.pro ? -2.6 : -2.4);   // entre el monolito y la pantalla
     L.ante = (lado) => L.aMundo(lado * (W / 2 - 2.8), 0);
     // su rama (o raíz): sale del puente más cercano de su mitad, se abre y llega a su puerta
     const mitad = Math.sin(sl.ang) < 0 ? -1 : 1;
@@ -672,7 +681,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const plantasJardin = [];   // arbustos que rodean cada jardín (se instancian con la uva de mar)
   jardinesFuera();
   marcaEvento();
-  const piezasListas = cargarPiezas(); armarJardineras(); armarTrepadoras();
+  const piezasListas = cargarPiezas(); armarJardineras(); armarTrepadoras(); interior.armar();
   const caminos = new THREE.Mesh(gCintas, matSascab); matSascab.side = THREE.DoubleSide;
   caminos.receiveShadow = sombras; scene.add(caminos);
 
@@ -681,7 +690,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     madera: mat(C.madera), vidrio: new THREE.MeshStandardMaterial({ color: "#dff3f5", transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide }),
     blanco: new THREE.MeshStandardMaterial({ color: "#f4f6f8", roughness: 0.35, metalness: 0.1 }), cian: new THREE.MeshBasicMaterial({ color: "#46d9e6" }),
   };
-  const matsFijos = new Set(Object.values(mats));
+  const matsFijos = new Set([...Object.values(mats), ...interior.fijos]);
 
   function paredDe(L, lado) {
     const p = new THREE.Group(); p.position.set(lado * L.T.W / 2, 0, 0); p.rotation.y = -lado * Math.PI / 2;
@@ -692,29 +701,28 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if (x.isMesh || x.isSprite) {
         const k = clic.indexOf(x); if (k >= 0) clic.splice(k, 1);
         if (x.geometry) x.geometry.dispose();
-        if (x.material?.map) x.material.map.dispose();
-        if (x.material && !matsFijos.has(x.material) && ![...cacheMat.values()].includes(x.material)) x.material.dispose();
+        if (x.material && !matsFijos.has(x.material) && ![...cacheMat.values()].includes(x.material)) { x.material.map?.dispose(); x.material.dispose(); }
       }
     });
     o.parent?.remove(o);
   }
+  // vitrina: los productos en los nichos de medio punto del muro grueso (interior.nichos), parados en repisas de tzalam
   function vitrina(L, lado, lista) {
     const m = L.m, { largo, alto, y0 } = L.T.pared, n = lista.length, p = paredDe(L, lado);
-    const a = acomodo(n, L.modo, largo, alto), altoFila = alto / a.filas, anchoCol = largo / a.cols, s = a.s;
-    const piezas = [new THREE.BoxGeometry(largo + 0.6, 0.5, 0.8).translate(0, 0.25, 0.55), new THREE.BoxGeometry(largo + 0.6, 0.08, 0.9).translate(0, y0 + alto + 0.25, 0.55)];
-    for (let f = 0; f < a.filas; f++) piezas.push(new THREE.BoxGeometry(largo + 0.4, 0.05, 0.55).translate(0, y0 + alto - (f + 1) * altoFila, 0.45));
-    const mueble = new THREE.Mesh(mergeGeometries(piezas), mats.madera); piezas.forEach((x) => x.dispose()); p.add(mueble);
-    const fondo = new THREE.Mesh(new THREE.PlaneGeometry(largo + 0.6, alto + 0.6), new THREE.MeshStandardMaterial({ color: hexMix(m.color, "#ffffff", 0.85), roughness: 0.9 }));
-    fondo.position.set(0, y0 + alto / 2 + 0.1, 0.2); p.add(fondo);
-    const vid = new THREE.Mesh(new THREE.PlaneGeometry(largo + 0.6, alto + 0.2), mats.vidrio); vid.position.set(0, y0 + alto / 2, 0.98); p.add(vid);
+    const a = acomodo(n, L.modo, largo, alto), altoFila = alto / a.filas;
+    const { bahias, z: zq } = interior.nichos(L, p, L.T.pared, a.filas);
+    const nb = bahias.length, bw = bahias[0].x1 - bahias[0].x0, usadas = Math.min(nb, a.cols), cpb = Math.ceil(a.cols / usadas), ini = Math.floor((nb - usadas) / 2);
+    const s = Math.min(a.s, (bw / cpb) * 0.9, altoFila * 0.86);
     const celda = L.T.celda, colsT = Math.min(10, n), filasT = Math.ceil(n / colsT);
     const cv = document.createElement("canvas"); cv.width = colsT * celda; cv.height = filasT * celda;
     const g = cv.getContext("2d"); lista.forEach((pr, k) => dibujarProducto(g, pr, m, (k % colsT) * celda, Math.floor(k / colsT) * celda, celda));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const pos = [], uv = [], cual = [], zq = 0.32;
+    const pos = [], uv = [], cual = [];
     for (let k = 0; k < a.total; k++) {
       const fila = Math.floor(k / a.cols), col = k % a.cols, enFila = fila === a.filas - 1 ? a.total - fila * a.cols : a.cols;
-      const xc = (col - (enFila - 1) / 2) * anchoCol, yc = y0 + alto - (fila + 0.5) * altoFila + (s / 2) * 0.08;
+      // las columnas de la fila se reparten entre las bahías, centradas; cada producto parado en su repisa
+      const nbF = Math.ceil(enFila / cpb), bi = Math.floor(col / cpb), enBahia = Math.min(cpb, enFila - bi * cpb), b = bahias[ini + Math.floor((usadas - nbF) / 2) + bi];
+      const xc = (b.x0 + b.x1) / 2 + ((col % cpb) - (enBahia - 1) / 2) * (bw / cpb), yc = y0 + alto - (fila + 1) * altoFila + s / 2 + 0.005;
       const q = k % n, u0 = (q % colsT) / colsT, u1 = u0 + 1 / colsT, v1 = 1 - Math.floor(q / colsT) / filasT, v0 = v1 - 1 / filasT, h = s / 2;
       pos.push(xc - h, yc - h, zq, xc + h, yc - h, zq, xc + h, yc + h, zq, xc - h, yc - h, zq, xc + h, yc + h, zq, xc - h, yc + h, zq);
       uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
@@ -728,6 +736,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function galeria(L, lado) {
     const m = L.m, { largo, alto, y0 } = L.T.pared, [cols, filas] = L.T.cartel, p = paredDe(L, lado);
     const items = m.galeria.slice(0, cols * filas);
+    interior.vano(L, p, L.T.pared);
     const cv = document.createElement("canvas"); cv.width = 1024; cv.height = Math.round((1024 * (alto + 0.4)) / largo);
     const g = cv.getContext("2d"), cw = cv.width / cols, ch = cv.height / filas;
     items.forEach((it, k) => dibujarCartel(g, it, m, (k % cols) * cw, Math.floor(k / cols) * ch, cw, ch));
@@ -740,6 +749,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function videos(L, lado) {
     const { largo, alto, y0 } = L.T.pared, n = L.T.videos, p = paredDe(L, lado);
     const ancho = Math.min(largo / n - 0.4, (alto * 16) / 9);
+    interior.vano(L, p, L.T.pared);
     for (let k = 0; k < n; k++) {
       const x = (k - (n - 1) / 2) * (largo / n), y = y0 + alto / 2 + 0.3;
       const marco = new THREE.Mesh(new THREE.BoxGeometry(ancho + 0.3, (ancho * 9) / 16 + 0.3, 0.12), mats.madera); marco.position.set(x, y, 0.12); p.add(marco);
@@ -1522,7 +1532,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const k = r();
     if (k < 0.2) return enAng(6.5 + r() * 10, r() * Math.PI * 2);
     if (k < 0.42) return enAng(34 + r() * 26, r() * Math.PI * 2);
-    if (k < 0.7) { const L = locales[Math.floor(r() * locales.length)]; return L.aMundo((r() - 0.5) * (L.T.W - 6), (r() - 0.5) * (L.T.D - 6)); }
+    // dentro de un local: a un lado del monolito
+    if (k < 0.7) { const L = locales[Math.floor(r() * locales.length)]; return L.aMundo((r() < 0.5 ? -1 : 1) * (L.mono.w / 2 + 0.7 + r() * 1.1), (r() - 0.5) * (L.T.D - 6)); }
     if (k < 0.8) { const d = AUD.r0 + AUD.huella * (Math.floor(r() * 9) + 0.5), t = (0.08 + r() * 0.84) * Math.PI; return { x: AUD.x - Math.cos(t) * d, z: AUD.z + Math.sin(t) * d }; }
     if (k < 0.87) { for (let i = 0; i < 8; i++) { const x = (r() - 0.5) * 90, z = 114 + r() * 40, a = Math.atan2(z, x); if (Math.hypot(x, z) < COSTA(a) + VADO(a) - 1 && !enMuelle(x, z)) return { x, z }; } return { x: 12, z: 118 }; }
     if (k < 0.92) { const c = spotCojines[Math.floor(r() * spotCojines.length)]; return { x: c.x, z: c.z }; }
@@ -1601,5 +1612,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { destinos, arbol, piezasListas, cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { interior, destinos, arbol, piezasListas, cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }

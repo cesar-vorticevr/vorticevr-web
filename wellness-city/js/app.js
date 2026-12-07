@@ -743,6 +743,7 @@ function cuadro(ahora) {
   recorrido.update(dt, t);
   if (mirador && !recorrido.activo) enRecorrido(false);
   if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
+  mundo.interior.alumbrar(zona?.L || null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás
   revisarAsiento();
   colocarCamara(dt);
   mundo.animar(t, dt, yo.g.position);
