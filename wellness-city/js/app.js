@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
 import { crearMundo, dibujarProducto, dibujarCartel, texTexto, MUELLE } from "./mundo.js";
-import { crearJugador, crearVisitantes, crearAnfitrionas } from "./gente.js";
+import { crearJugador, crearVisitantes, crearAnfitrionas, crearBienvenida } from "./gente.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
 import { crearVenados } from "./animales.js";
 import { crearFauna } from "./fauna.js";
@@ -81,7 +81,7 @@ function volarEnMilagro() {
 }
 
 // ---------- cámara en tercera persona (cerca del personaje) ----------
-const cam = { yaw: 0, pitch: 0.38, dist: tactil ? 5 : 4.4, distAhora: 4.6, arrastre: false };
+const cam = { yaw: 0, pitch: 0.06, dist: tactil ? 5 : 4.4, distAhora: 4.6, arrastre: false };
 const objetivo = new THREE.Vector3(), rayCam = new THREE.Raycaster(), dirCam = new THREE.Vector3();
 // Mirador del árbol: la cámara sube y gira despacio sobre el plano completo
 let mirador = null;
@@ -635,6 +635,53 @@ function calidadAuto(dt) {
   if (tLento >= 6 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); tLento = 0; }
 }
 
+// ---------- bienvenida: Aurora, la anfitriona de la llegada, y el botón «🧭 Ir a» para transportarte ----------
+const bienvenida = crearBienvenida(scene, mundo, { sombras, personajes, texTexto, pos: { x: 2.4, z: MUELLE.z0 + 2 }, mira: MUELLE.inicio });
+function transportar(d) {
+  cerrarModal(); panelGestos.hidden = true;
+  if (mirador) alternarMirador();
+  const f = $("#destello"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
+  setTimeout(() => {
+    yo.parar(); yo.expresion = null; viendo = null; aro.visible = false;
+    yo.g.position.set(d.x, mundo.altura(d.x, d.z), d.z); yo.g.rotation.y = d.yaw + Math.PI;
+    cam.yaw = d.yaw; cam.pitch = 0.3;
+    if (d.aviso) aviso(d.aviso, 4600); else aviso(`${d.icono} ${d.nombre}`);
+  }, 380);
+}
+const botonesDestino = () => `<div class="destinos">${mundo.destinos.map((d, i) => `<button data-ir="${i}"><span>${d.icono}</span>${d.nombre}</button>`).join("")}</div>`;
+function conDestinos(caja) { caja.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => transportar(mundo.destinos[+b.dataset.ir]))); return caja; }
+$("#ir").onclick = () => { activarAudio(); conDestinos(modal(`<h2>🧭 ¿A dónde quieres ir?</h2><p class="nota">Te llevo en un instante, con un destello de luz.</p>${botonesDestino()}`)); };
+
+const PREGUNTAS = [
+  ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro jardines.</p>`],
+  ["¿Para qué son los botones?", () => `<ul class="anf-botones">
+    <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los jardines o al muelle.</li>
+    <li><b>💃</b>: bailes, gestos y cambiar de personaje. Si bailas, la gente se acerca a bailar contigo.</li>
+    <li><b>✨ Probar milagro</b>: el espectáculo del árbol, cuando quieras.</li>
+    <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
+    <li>En el árbol salen <b>📜 Historia de Yaxché</b> y <b>🌳 Subir al mirador</b>.</li>
+    <li>En el auditorio y el escenario chico, <b>🪑 Sentarse a ver</b>.</li>
+    <li>Dentro de un local: <b>Catálogo</b>, <b>Información</b> y 🔊 para el sonido. Toca un producto para ver su ficha.</li></ul>`],
+  ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
+  ["¿Qué hay hoy?", () => `<p>Eventos de hoy (hora de México):</p><ul>${EVENTOS.map((e) => `<li><b>${textoHora(e.h)}</b> · ${e.titulo} · ${e.lugar}</li>`).join("")}</ul><p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>`],
+  ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio. Si no quieres esperar, toca <b>✨ Probar milagro</b>.</p>`],
+  ["¿A dónde puedo ir?", () => `<p>Toca un lugar y te llevo:</p>${botonesDestino()}`],
+];
+function hablarAurora(i = -1) {
+  activarAudio(); bienvenida.hablar();
+  const resp = i < 0 ? `<p>¡Hola! Soy <b>Aurora</b>, anfitriona de Vórtice VR. Bienvenida, bienvenido al <b>Wellness Business Summit</b> en la Isla Yaxché. ¿En qué te ayudo?</p>` : PREGUNTAS[i][1]();
+  const caja = modal(`<div class="anf"><div class="anf-cab"><span class="anf-cara">👋</span><div><b>Aurora</b><small>Anfitriona · Vórtice VR</small></div></div>
+    <div class="anf-globo">${resp}</div>
+    <div class="anf-chips">${PREGUNTAS.map(([q], k) => `<button data-q="${k}" class="${k === i ? "activa" : ""}">${q}</button>`).join("")}</div></div>`);
+  caja.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => hablarAurora(+b.dataset.q)));
+  conDestinos(caja);
+}
+$("#preguntar").onclick = () => hablarAurora();
+function revisarAurora() {
+  const ver = !mirador && bienvenida.distancia(yo.g.position) < 13;
+  if ($("#preguntar").hidden === ver) $("#preguntar").hidden = !ver;
+}
+
 // ---------- ciclo ----------
 let previo = performance.now();
 function cuadro(ahora) {
@@ -653,6 +700,8 @@ function cuadro(ahora) {
   pintarReloj();
   gente.update(dt, t, yo.g.position, milagro.levita);
   anfitrionas.update(dt, t, yo.g.position);
+  bienvenida.update(dt, yo.g.position);
+  revisarAurora();
   venados.update(dt, yo.g.position, milagro.levita);
   fauna.update(dt, yo.g.position, milagro.levita);
   cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
@@ -694,4 +743,4 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };

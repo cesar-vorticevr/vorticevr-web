@@ -229,3 +229,66 @@ export function texLetrero(ligero, titulo, sub) {
     [W / 2 - 560 * k, W / 2 + 560 * k].forEach((x, i) => flor(g, x, H * 0.74, 18 * k, i ? METEPEC.turquesa : METEPEC.rosa));
   });
 }
+
+// Viga de tzalam de la portada con «WELLNESS BUSINESS SUMMIT» en letras doradas (proporción 14:1)
+export function texViga(ligero) {
+  const W = ligero ? 1024 : 2048, H = Math.round(W / 14);
+  return texCanvas(W, H, (g) => {
+    const k = W / 2048, r = rnd(5);
+    const fondo = g.createLinearGradient(0, 0, 0, H); fondo.addColorStop(0, "#7a4e2e"); fondo.addColorStop(0.5, "#5e3a22"); fondo.addColorStop(1, "#4a2c19");
+    g.fillStyle = fondo; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? "30,15,5" : "150,100,60"},${0.15 + r() * 0.2})`; g.lineWidth = 1 + r() * 2 * k; const y = r() * H; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.3, y + (r() - 0.5) * 8, W * 0.6, y + (r() - 0.5) * 8, W, y + (r() - 0.5) * 6); g.stroke(); }
+    g.strokeStyle = "#d8b25a"; g.lineWidth = 4 * k; g.strokeRect(14 * k, 12 * k, W - 28 * k, H - 24 * k);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${H * 0.56}px Cinzel, Georgia, serif`;
+    const oro = g.createLinearGradient(0, H * 0.25, 0, H * 0.8); oro.addColorStop(0, "#fff0b8"); oro.addColorStop(0.5, "#e2b54e"); oro.addColorStop(1, "#a8792a");
+    g.fillStyle = "rgba(20,10,0,.55)"; espaciado(g, "WELLNESS BUSINESS SUMMIT", W / 2 + 3 * k, H * 0.54 + 3 * k, 16 * k);
+    g.fillStyle = oro; espaciado(g, "WELLNESS BUSINESS SUMMIT", W / 2, H * 0.54, 16 * k);
+    [90 * k, W - 90 * k].forEach((x) => ceiba(g, x, H * 0.86, H * 0.72, "#e2b54e"));
+  });
+}
+
+// Medallón del logo (círculo): crema, aro de oro, ceiba en flor y el nombre
+export function texMedallon(ligero) {
+  const S = ligero ? 512 : 1024;
+  return texCanvas(S, S, (g) => {
+    const k = S / 1024, c = S / 2;
+    g.fillStyle = "#f6ecd9"; g.beginPath(); g.arc(c, c, c, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#c9a24a"; g.lineWidth = 18 * k; g.beginPath(); g.arc(c, c, c - 30 * k, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = METEPEC.barro; g.lineWidth = 6 * k; g.beginPath(); g.arc(c, c, c - 58 * k, 0, Math.PI * 2); g.stroke();
+    const cols = [METEPEC.rosa, METEPEC.amarillo, METEPEC.turquesa, METEPEC.naranja];
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; flor(g, c + Math.cos(a) * (c - 30 * k), c + Math.sin(a) * (c - 30 * k), 16 * k, cols[i % 4], "#fff3d6"); }
+    ceiba(g, c, c + 150 * k, 520 * k, "#2f5a3a", { flores: true });
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#5a3420";
+    g.font = `700 ${62 * k}px Cinzel, Georgia, serif`; espaciado(g, "WELLNESS", c, c + 230 * k, 6 * k);
+    g.font = `600 ${44 * k}px Cinzel, Georgia, serif`; espaciado(g, "BUSINESS SUMMIT", c, c + 300 * k, 6 * k);
+  });
+}
+
+// Remate de barro pintado para lo alto de las torres: flores de Metepec y dos palomas (con transparencia)
+export function texCresta(ligero) {
+  const W = ligero ? 512 : 1024, H = Math.round(W * 0.62);
+  return texCanvas(W, H, (g) => {
+    const k = W / 1024, cx = W / 2, base = H - 10 * k;
+    const paloma = (x, y, s, dir) => {
+      g.save(); g.translate(x, y); g.scale(dir * s, s);
+      g.fillStyle = "#fbf5ea"; g.beginPath(); g.ellipse(0, 0, 60, 30, -0.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(52, -24, 20, 0, Math.PI * 2); g.fill();
+      g.fillStyle = METEPEC.naranja; g.beginPath(); g.moveTo(70, -26); g.lineTo(88, -20); g.lineTo(70, -16); g.fill();
+      g.fillStyle = "#2a1a10"; g.beginPath(); g.arc(58, -28, 3.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#efe2cc"; g.beginPath(); g.moveTo(-10, -10); g.quadraticCurveTo(-40, -90, -90, -70); g.quadraticCurveTo(-50, -30, -30, 0); g.fill();
+      g.fillStyle = "#fbf5ea"; g.beginPath(); g.moveTo(-50, 5); g.lineTo(-100, 20); g.lineTo(-90, -10); g.fill();
+      [[0, 0], [12, 8]].forEach(([dx, dy]) => flor(g, -10 + dx, 5 + dy, 9, dx ? METEPEC.rosa : METEPEC.turquesa));
+      g.restore();
+    };
+    // base de barro (moldura)
+    g.fillStyle = METEPEC.barro; g.beginPath(); g.roundRect(W * 0.12, base - 70 * k, W * 0.76, 70 * k, 16 * k); g.fill();
+    g.strokeStyle = METEPEC.amarillo; g.lineWidth = 6 * k; g.beginPath(); g.moveTo(W * 0.15, base - 35 * k); g.lineTo(W * 0.85, base - 35 * k); g.stroke();
+    // hojas y flores en abanico
+    for (let i = 0; i < 9; i++) { const a = Math.PI + 0.25 + (i / 8) * (Math.PI - 0.5); hoja(g, cx, base - 70 * k, 260 * k, a, i % 2 ? METEPEC.verde : "#3f7a3a"); }
+    const cols = [METEPEC.rosa, METEPEC.amarillo, METEPEC.turquesa, METEPEC.naranja, METEPEC.morado];
+    for (let i = 0; i < 7; i++) { const a = Math.PI + 0.35 + (i / 6) * (Math.PI - 0.7); flor(g, cx + Math.cos(a) * 200 * k, base - 80 * k + Math.sin(a) * 200 * k, 46 * k, cols[i % 5], "#fff3d6", 8); }
+    flor(g, cx, base - 250 * k, 80 * k, METEPEC.rosa, METEPEC.amarillo, 10);
+    flor(g, cx, base - 250 * k, 40 * k, METEPEC.amarillo, METEPEC.naranja, 8);
+    paloma(cx - 290 * k, base - 150 * k, 1.25 * k, 1); paloma(cx + 290 * k, base - 150 * k, 1.25 * k, -1);
+  });
+}

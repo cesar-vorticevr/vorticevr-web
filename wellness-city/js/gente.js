@@ -382,3 +382,42 @@ export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texText
     },
   };
 }
+
+// Anfitriona de bienvenida: se queda en la llegada (donde el muelle toca la playa), te mira cuando estás cerca, te saluda
+// y en su letrero invita a preguntarle. Las preguntas se abren con el botón «💬 Preguntar a Aurora» (app.js).
+export function crearBienvenida(scene, mundo, { sombras, personajes, texTexto, pos, mira }) {
+  const g = figura("#6b2a9b", sombras);
+  g.position.set(pos.x, mundo.altura(pos.x, pos.z), pos.z); scene.add(g);
+  girarHacia(g, mira.x - pos.x, mira.z - pos.z, 1);
+  mundo.solidos.push({ tipo: "disco", cx: pos.x, cz: pos.z, r: 0.45 });
+  const h = { anim: null, volver: 0, saludo: 1.5, cartel: null, texto: "", msg: 0, cambio: 0 };
+  const MSG = ["👋 ¡Bienvenidos al Wellness Business Summit!", "💬 Soy Aurora: pregúntame lo que quieras", "🧭 Toca «Ir a» para transportarte"];
+  function letrero(txt) {
+    if (h.texto === txt) return; h.texto = txt;
+    const t = texTexto(txt, { w: 1536, h: 150, fondo: "rgba(107,42,155,.92)", color: "#ffffff", tam: 62 });
+    if (h.cartel) { h.cartel.material.map.dispose(); h.cartel.material.map = t; h.cartel.material.needsUpdate = true; return; }
+    h.cartel = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
+    h.cartel.scale.set(5, 0.49, 1); h.cartel.position.y = 2.45; h.cartel.renderOrder = 5; g.add(h.cartel);
+  }
+  letrero(MSG[0]);
+  if (personajes) personajes.vestir(g, "anfitriona").then((a) => { h.anim = a; a.poner("Respirar", { fundido: 0 }); });
+  return {
+    g, pos,
+    distancia: (yo) => Math.hypot(yo.x - pos.x, yo.z - pos.z),
+    update(dt, yo) {
+      const d = Math.hypot(yo.x - pos.x, yo.z - pos.z);
+      if (h.cartel) h.cartel.visible = d < 45;
+      if (d > 60) return;
+      if (h.anim) h.anim.update(dt);
+      h.cambio -= dt; if (h.cambio <= 0) { letrero(MSG[h.msg++ % MSG.length]); h.cambio = 5; }
+      if (d < 12) girarHacia(g, yo.x - pos.x, yo.z - pos.z, Math.min(1, dt * 3));
+      if (h.volver > 0 && (h.volver -= dt) <= 0 && h.anim) h.anim.poner("Respirar", { fundido: 0.5 });
+      h.saludo -= dt;
+      if (d < 12 && h.saludo <= 0 && h.anim) {
+        h.saludo = 25;
+        h.anim.poner("Saludar", { fundido: 0.3, alTerminar: () => { h.anim.poner("Hablar", { fundido: 0.4 }); h.volver = 4; } });
+      }
+    },
+    hablar() { if (h.anim) { h.anim.poner("Hablar", { fundido: 0.3 }); h.volver = 5; } },
+  };
+}

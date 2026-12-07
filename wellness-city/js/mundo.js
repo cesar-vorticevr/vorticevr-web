@@ -14,7 +14,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { ARREGLOS } from "./datos.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
-import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texLetrero } from "./marca-evento.js";
+import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta } from "./marca-evento.js";
 
 export const TIPOS = {
   normal: { W: 12, D: 12, H: 6, P: 5.2, arco: [7.4, 5.1], pant: 8.4, pantY: 3.2, pared: { largo: 10, alto: 3.1, y0: 0.6 }, videos: 2, cartel: [3, 2], celda: 128 },
@@ -39,7 +39,8 @@ export const AUD = { x: 0, z: -138, r0: 10, r1: 36, huella: 2.6, alto: 0.4, piso
 // Muelle de llegada al sur: sale de la playa al mar
 // pasarela (z0 → pabellón), pabellón circular de llegada (centro pz, radio rp) y escalinata que baja al mar
 export const MUELLE = { y: -0.45, ancho: 2.4, z0: 128, pz: 178, rp: 7.5, z1: 185.5, esc: { ang: 25 * RAD, n: 5, paso: 0.55, baja: 0.2, ancho: 3.2 } };
-MUELLE.inicio = { x: 0, z: MUELLE.pz - 4.4 };   // donde llegas: en el pabellón, mirando a la isla
+MUELLE.inicio = { x: 0, z: MUELLE.z0 + 9 };   // donde llegas: donde el muelle toca la playa, mirando a la isla (antes, en el pabellón)
+MUELLE.pabellon = { x: 0, z: MUELLE.pz - 4.4 };
 // escalón de la escalinata en (x, z): su altura, o null si no estás en ella
 function escalon(x, z) {
   const E = MUELLE.esc, c = Math.cos(E.ang), s = Math.sin(E.ang), dz = z - MUELLE.pz;
@@ -166,6 +167,7 @@ const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, ligero = false } = {}) {
   const pendientes = [], solidos = [], muros = [], clic = [], locales = [], pantallas = [], sprites = [];
+  let portadaMedallon = null;   // el medallón de la portada se mece tantito con el viento (animar)
   const cacheMat = new Map();
   const mat = (color, extra) => {
     const k = color + (extra ? JSON.stringify(extra) : "");
@@ -446,7 +448,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     armar(new THREE.IcosahedronGeometry(1, 1), matas, 0.9);
     armar(new THREE.ConeGeometry(0.045, 1, 4).translate(0, 0.5, 0), espigas, 0.9);
   }
-  const PIEZAS = ["arco", "techo", "banca", "limonero", "farol"], colocar = Object.fromEntries(PIEZAS.map((n) => [n, []]));
+  // sin limonero: su maceta se veía rota y el modelo de Meshy truena Blender al arreglarlo
+  const PIEZAS = ["arco", "techo", "banca", "farol"], colocar = Object.fromEntries(PIEZAS.map((n) => [n, []]));
   function pon(nombre, g, x, y, z, { a = 0, h = 0, f = 0, ry = 0 } = {}) { colocar[nombre].push({ g, x, y, z, a, h, f, ry }); }
   function cargarPiezas() {
     const m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), q = new THREE.Quaternion(), eje = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -604,7 +607,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (L.pro) pendon(g, im, (T.arco[0] / 2 + 0.2 + W / 2 - 0.65) / 2 - 0.15, D / 2 + 0.45, 1.75, 5.3, 1);
     else [-1, 1].forEach((s) => pendon(g, im, s * (T.arco[0] / 2 + 0.95), D / 2 + 0.42, 1.2, 3.9, s));
     if (L.pro) {
-      // fachada: pantalla a la izquierda del arco; al frente, un escenario de media luna de madera con bancas y limoneros
+      // fachada: pantalla a la izquierda del arco; al frente, un escenario de media luna de madera con bancas
       // centrada entre el pilar de la esquina y el arco, con aire a los lados
       const izq = -W / 2 + 0.65, der = -T.arco[0] / 2 - 0.2, xF = (izq + der) / 2, anchoF = der - izq - 0.3, yF = T.arco[1] * 0.5;
       caja(anchoF + 0.3, (anchoF * 9) / 16 + 0.3, 0.2, C.oscuro, xF, yF, D / 2 + 0.25, { padre: g, solido: false, muro: false });
@@ -616,8 +619,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       [-1, 1].forEach((s) => {
         pon("banca", g, s * (T.arco[0] / 2 + 1.9), 0, D / 2 + 1.7, { a: 2.6, ry: s * -0.35 });
         solidoInv(g, 2.4, 0.8, s * (T.arco[0] / 2 + 1.9), D / 2 + 1.7, s * -0.35);
-        pon("limonero", g, s * (T.P / 2 - 0.4), 0.14, D / 2 + 0.9, { h: 2.6 });
-        solidoInv(g, 0.8, 0.8, s * (T.P / 2 - 0.4), D / 2 + 0.9);
       });
       // cúpula de chukum sobre el techo con un farol de barro calado en la punta
       const rC = 3.6, cup = new THREE.Mesh(new THREE.SphereGeometry(rC, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), matMuro);
@@ -936,9 +937,10 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       geo.translate(0, 0, -0.275); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.6, uv.getY(i) / 1.6);
       return geo;
     };
-    const ZP = [], NP = 7;
+    const ZP = [], NP = 7, NP_VISIBLES = 4;
     for (let i = 0; i < NP; i++) {
       const z = zFin - 4.2 - i * 5.6, H = 4.9 - i * 0.2; ZP.push(z);
+      if (i >= NP_VISIBLES) continue;   // los portales junto a la playa tapaban la primera vista: solo quedan los de mar adentro
       const m = new THREE.Mesh(portal(H), matMuro); m.position.set(0, Y, z); m.castShadow = m.receiveShadow = sombras; m.userData.est = true; scene.add(m);
       [-1, 1].forEach((sd) => solidoInv(scene, 0.5, 0.6, sd * 2.37, z));
       if (i === 0) {   // el portal de llegada lleva el nombre, de los dos lados
@@ -1299,7 +1301,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // (se llama antes de armarTrepadoras para que la buganvilia suba por el arco)
   function marcaEvento() {
     // letras de chukum con la cara pintada de flores de Metepec, sobre un zócalo en la arena, mirando a quien llega por el muelle
-    const LX = -12.5, LZ = 118, L = new THREE.Group();
+    const LX = -15.5, LZ = 119, L = new THREE.Group();
     L.position.set(LX, altura(LX, LZ), LZ); L.rotation.y = 0.42; scene.add(L);
     caja(8.6, 0.36, 1.5, matMuro, 0, 0.18, 0.15, { padre: L, tam: 1.6 });
     caja(8.8, 0.06, 1.62, mat(C.barro), 0, 0.39, 0.15, { padre: L, solido: false, muro: false });
@@ -1314,20 +1316,42 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         const m = new THREE.Mesh(geo, [matCara, matLado]); m.position.y = y; m.castShadow = m.receiveShadow = sombras; L.add(m);
       });
     }).catch(() => placa("ISLA YAXCHÉ", L, 0, 1.4, 0.4, 7, { color: "#5a3420", peso: 700, tam: 120 }));
-    // arco de bienvenida donde el muelle llega a la arena: postes de tzalam sobre dados de chukum, dos vigas y el letrero de manta
-    const AZ = 121, AX = 2.75, A = new THREE.Group(); A.position.set(0, altura(0, AZ), AZ); scene.add(A);
+    // portada monumental del Wellness Business Summit donde el muelle llega a la arena (concepto en
+    // docs/meshy/mundo-wc/marca-evento/concepto-2-portada.jpg): dos torres de chukum en talud con remate de barro pintado,
+    // viga de tzalam con el nombre en oro, el medallón del logo colgando y pendones altos. Abierta: a través se ve el árbol.
+    const PZ0 = 115.5, PX = 6.8, HT = 9, Y0 = 0.7, P = new THREE.Group(); P.position.set(0, altura(0, PZ0), PZ0); scene.add(P);
+    const fuste = new THREE.CylinderGeometry(1.42, 1.84, HT, 4, 1); fuste.rotateY(Math.PI / 4);
+    { const uv = fuste.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 9.2 / 1.6, uv.getY(i) * HT / 1.6); }
+    const tCresta = texCresta(ligero), matCresta = new THREE.MeshStandardMaterial({ map: tCresta, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, emissive: "#ffffff", emissiveMap: tCresta, emissiveIntensity: 0.12 });
+    const tPendon = texBanderola(ligero), matPendon = new THREE.MeshStandardMaterial({ map: tPendon, alphaMap: alfaBanderola(), alphaTest: 0.5, roughness: 0.95, emissive: "#ffffff", emissiveMap: tPendon, emissiveIntensity: 0.15 });
     [-1, 1].forEach((s) => {
-      caja(0.86, 0.9, 0.86, matMuro, s * AX, 0.45, 0, { padre: A, tam: 1.6 });
-      caja(0.42, 4.5, 0.42, matMadera, s * AX, 3.1, 0, { padre: A });
-      caja(0.95, 0.08, 0.95, mat(C.barro), s * AX, 0.93, 0, { padre: A, solido: false, muro: false });
+      caja(3.3, Y0, 3.3, matMuro, s * PX, Y0 / 2, 0, { padre: P, tam: 1.6 });
+      caja(3.4, 0.08, 3.4, mat(C.barro), s * PX, Y0 + 0.04, 0, { padre: P, solido: false, muro: false });
+      const f = new THREE.Mesh(fuste, matMuro); f.position.set(s * PX, Y0 + HT / 2, 0); f.castShadow = f.receiveShadow = sombras; P.add(f);
+      solidoInv(P, 2.7, 2.7, s * PX, 0);
+      caja(2.55, 0.36, 2.55, mat(C.barro), s * PX, Y0 + HT + 0.18, 0, { padre: P, solido: false, muro: false });
+      caja(2.2, 0.22, 2.2, matMuro, s * PX, Y0 + HT + 0.47, 0, { padre: P, solido: false, muro: false, tam: 1.6 });
+      [0, Math.PI / 2].forEach((ry) => { const c = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2 * 0.62), matCresta); c.position.set(s * PX, Y0 + HT + 0.58 + 1.0, 0); c.rotation.y = ry; P.add(c); });
+      [1, -1].forEach((lado) => {   // pendones altos por delante y por detrás
+        const z = lado * 1.13, m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 3.0), matPendon); m.position.set(s * PX, Y0 + HT - 3.6, z); if (lado < 0) m.rotation.y = Math.PI; P.add(m);
+        caja(1.75, 0.07, 0.07, matMadera, s * PX, Y0 + HT - 2.08, z, { padre: P, solido: false, muro: false });
+      });
     });
-    caja(7.3, 0.34, 0.5, matMadera, 0, 5.5, 0, { padre: A, solido: false });
-    caja(6.6, 0.2, 0.34, matMadera, 0, 5.05, 0, { padre: A, solido: false });
-    [-1, 1].forEach((s) => caja(0.16, 0.7, 0.16, matMadera, s * (AX - 0.45), 4.75, 0, { padre: A, solido: false, muro: false, ry: s * 0.6 }));   // tornapuntas
-    const letrero = (tex, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6 / 7.5), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.15 })); m.position.set(0, 4.45, z); m.rotation.y = ry; A.add(m); };
-    letrero(texLetrero(ligero, "WELLNESS BUSINESS SUMMIT", "Bienvenidos a la Isla Yaxché · Vórtice VR"), 0.03, 0);
-    letrero(texLetrero(ligero, "WELLNESS BUSINESS SUMMIT", "Gracias por venir a la Isla Yaxché · Vórtice VR"), -0.03, Math.PI);
-    const cuerdas = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.03, 0.03), mat(C.oscuro)); cuerdas.position.set(0, 4.82, 0); A.add(cuerdas);
+    // viga de tzalam con el nombre en oro (por los dos lados) y una tapa encima
+    const YV = Y0 + HT - 1.45;
+    caja(2 * PX + 1.2, 1.05, 0.85, matMadera, 0, YV, 0, { padre: P, solido: false });
+    caja(2 * PX + 2.2, 0.26, 1.05, matMadera, 0, YV + 0.66, 0, { padre: P, solido: false, muro: false });
+    const tViga = texViga(ligero), matViga = new THREE.MeshStandardMaterial({ map: tViga, roughness: 0.6, emissive: "#ffffff", emissiveMap: tViga, emissiveIntensity: 0.18 });
+    [1, -1].forEach((lado) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * PX - 2.6, (2 * PX - 2.6) / 14), matViga); m.position.set(0, YV, lado * 0.44); if (lado < 0) m.rotation.y = Math.PI; P.add(m); });
+    // medallón del logo colgando de la viga
+    const YM = YV - 1.72, RM = 1.0, M = new THREE.Group(); M.position.set(0, YM, 0); P.add(M);
+    const disco = new THREE.Mesh(new THREE.CylinderGeometry(RM + 0.08, RM + 0.08, 0.2, 48), matMadera); disco.rotation.x = Math.PI / 2; M.add(disco);
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(RM + 0.1, 0.09, 10, 64), mat(C.barro)); M.add(aro);
+    const tMed = texMedallon(ligero), matMed = new THREE.MeshStandardMaterial({ map: tMed, roughness: 0.7, emissive: "#ffffff", emissiveMap: tMed, emissiveIntensity: 0.18 });
+    [1, -1].forEach((lado) => { const c = new THREE.Mesh(new THREE.CircleGeometry(RM, 48), matMed); c.position.z = lado * 0.105; if (lado < 0) c.rotation.y = Math.PI; M.add(c); });
+    [-0.7, 0.7].forEach((x) => caja(0.04, YV - 0.52 - (YM + RM * 0.7), 0.04, C.oscuro, x, (YV - 0.52 + YM + RM * 0.7) / 2, 0, { padre: P, solido: false, muro: false }));
+    P.userData.medallon = M;
+    portadaMedallon = M;
   }
 
   // ---------- papel picado y banderolas del Wellness Business Summit ----------
@@ -1542,6 +1566,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   let reloj = 0, relojCarga = 1;
   function animar(t, dt, yo) {
     tiempoAgua.value = t;
+    if (portadaMedallon) portadaMedallon.rotation.y = Math.sin(t * 0.6) * 0.05;
     reloj += dt; relojCarga += dt;
     if (relojCarga > 0.5) {
       relojCarga = 0;
@@ -1557,5 +1582,19 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   pintarEvento(0); pantallas.forEach((pt) => pintarPantalla(pt, 0));
 
-  return { arbol, piezasListas, cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  // ---------- destinos del botón «🧭 Ir a»: dónde apareces y hacia dónde miras ----------
+  const destinos = (() => {
+    const d = (icono, nombre, x, z, tx, tz, extra = {}) => ({ icono, nombre, x, z, yaw: Math.atan2(-(tx - x), -(tz - z)), ...extra });
+    const spotVer = spotG.localToWorld(new THREE.Vector3(0, 0, 7));
+    return [
+      d("👋", "Llegada · Bienvenida", MUELLE.inicio.x, MUELLE.inicio.z, 0, 0),
+      d("🌳", "Árbol de la vida", 0, R.isla - 3, 0, 0),
+      d("🎤", "Auditorio · escenario principal", AUD.x + 4.5, AUD.z + AUD.r1 + 2.5, AUD.x, AUD.fondo),
+      d("🎶", "Escenario chico", spotVer.x, spotVer.z, spotMira.x, spotMira.z),
+      ...JARDINES.map((J) => { const p = enAng(J.r - J.rj - 5, J.a), c = enAng(J.r, J.a); return d(J.nombre.split(" ")[0], J.nombre.split(" ").filter(Boolean).slice(1).join(" "), p.x, p.z, c.x, c.z); }),
+      d("⛵", "Muelle · otras islas", MUELLE.pabellon.x, MUELLE.pabellon.z, 0, 400, { aviso: "⛵ Desde este muelle saldrán los viajes a otras islas de Vórtice VR. ¡Muy pronto!" }),
+    ];
+  })();
+
+  return { destinos, arbol, piezasListas, cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }
