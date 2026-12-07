@@ -34,9 +34,18 @@ export const MAR = -1.2;
 // Auditorio hundido al norte: gradas en media luna que bajan hacia el escenario y la pantalla gigante (mira al sur)
 export const AUD = { x: 0, z: -138, r0: 10, r1: 36, huella: 2.6, alto: 0.4, piso: -4, foso: 12, fondo: -150 };
 // Muelle de llegada al sur: sale de la playa al mar
-export const MUELLE = { y: -0.45, ancho: 2.4, z0: 128, z1: 182, punta: 170, anchoPunta: 5 };
+// pasarela (z0 → pabellón), pabellón circular de llegada (centro pz, radio rp) y escalinata que baja al mar
+export const MUELLE = { y: -0.45, ancho: 2.4, z0: 128, pz: 178, rp: 7.5, z1: 185.5, esc: { ang: 25 * RAD, n: 5, paso: 0.55, baja: 0.2, ancho: 3.2 } };
+MUELLE.inicio = { x: 0, z: MUELLE.pz - 4.4 };   // donde llegas: en el pabellón, mirando a la isla
+// escalón de la escalinata en (x, z): su altura, o null si no estás en ella
+function escalon(x, z) {
+  const E = MUELLE.esc, c = Math.cos(E.ang), s = Math.sin(E.ang), dz = z - MUELLE.pz;
+  const lx = x * c + dz * s - (MUELLE.rp - 0.4), lz = -x * s + dz * c;
+  if (lx < 0 || lx >= E.n * E.paso || Math.abs(lz) > E.ancho / 2) return null;
+  return MUELLE.y - E.baja * (Math.floor(lx / E.paso) + 1);
+}
 export const SPOT = { r: 107, ang: 20 * RAD };     // escenario chico al este, junto al seto
-const enMuelle = (x, z) => (Math.abs(x) < MUELLE.ancho && z > MUELLE.z0 && z < MUELLE.z1) || (Math.abs(x) < MUELLE.anchoPunta && z > MUELLE.punta && z < MUELLE.z1);
+const enMuelle = (x, z) => (Math.abs(x) < MUELLE.ancho && z > MUELLE.z0 && z < MUELLE.pz) || Math.hypot(x, z - MUELLE.pz) < MUELLE.rp || escalon(x, z) !== null;
 const enHueco = (x, z) => (z > AUD.z && Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1) || (Math.abs(x) < AUD.foso && z > AUD.fondo && z < AUD.z);
 export function orilla(x, z) {
   const r = Math.hypot(x, z), a = Math.atan2(z, x), c = COSTA(a), w = PLAYA(a);
@@ -45,7 +54,7 @@ export function orilla(x, z) {
   return Math.max(-4, MAR - (r - c) * 0.1);
 }
 export function altura(x, z) {
-  if (enMuelle(x, z)) return MUELLE.y;
+  if (enMuelle(x, z)) return escalon(x, z) ?? MUELLE.y;
   const yp = enPuente(x, z); if (yp !== null) return yp;
   const d = Math.hypot(x - AUD.x, z - AUD.z);
   if (z >= AUD.z && d < AUD.r1) return d < AUD.r0 ? AUD.piso : AUD.piso + (Math.floor((d - AUD.r0) / AUD.huella) + 1) * AUD.alto;
@@ -779,19 +788,135 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(0.12, 2.6, 0.12, "#f6efe3", s * x + s * 1.2, y + 1.3, z - 0.6, { solido: false, muro: false });
     const somb = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.7, 10), mat(k % 2 ? "#e2557a" : "#f2b632")); somb.position.set(s * x + s * 1.2, y + 2.8, z - 0.6); somb.castShadow = sombras; somb.userData.est = true; scene.add(somb);
   }));
-  // muelle: tablas sobre postes, barandal y el arco de llegada en la punta
-  caja(MUELLE.ancho * 2, 0.3, MUELLE.z1 - MUELLE.z0, C.madera, 0, MUELLE.y - 0.15, (MUELLE.z0 + MUELLE.z1) / 2, { solido: false, muro: false });
-  caja(MUELLE.anchoPunta * 2, 0.3, MUELLE.z1 - MUELLE.punta, C.madera, 0, MUELLE.y - 0.15, (MUELLE.punta + MUELLE.z1) / 2, { solido: false, muro: false });
-  for (let z = MUELLE.z0 + 6; z < MUELLE.z1; z += 6) [-1, 1].forEach((s) => caja(0.35, 4, 0.35, "#7d6247", s * (z > MUELLE.punta ? MUELLE.anchoPunta : MUELLE.ancho) * 0.95, MUELLE.y - 2.2, z, { solido: false, muro: false }));
-  [-1, 1].forEach((s) => {
-    caja(0.1, 0.1, MUELLE.punta - 140, C.madera, s * (MUELLE.ancho - 0.1), MUELLE.y + 0.95, (140 + MUELLE.punta) / 2, { solido: false, muro: false });
-    for (let z = 140; z <= MUELLE.punta; z += 3) caja(0.12, 0.95, 0.12, C.madera, s * (MUELLE.ancho - 0.1), MUELLE.y + 0.47, z, { solido: false, muro: false });
-  });
-  const AZ = MUELLE.z1 - 3;
-  caja(0.8, 5.5, 0.8, "#c9a25a", -4, MUELLE.y + 2.75, AZ); caja(0.8, 5.5, 0.8, "#c9a25a", 4, MUELLE.y + 2.75, AZ);
-  caja(9.6, 1.2, 0.8, "#c9a25a", 0, MUELLE.y + 5.6, AZ, { solido: false });
-  placa("Wellness City  ·  Vórtice VR", scene, 0, MUELLE.y + 5.6, AZ - 0.42, 8.6, { color: "#ffffff", tam: 76 }).rotation.y = Math.PI;
-  placa("Wellness City  ·  Vórtice VR", scene, 0, MUELLE.y + 5.6, AZ + 0.42, 8.6, { color: "#ffffff", tam: 76 });
+  // ---------- muelle de llegada (concepto aprobado: docs/meshy/mundo-wc/muelle/concepto-1.jpg) ----------
+  // Pasarela de tablones de tzalam sobre pilotes, procesión de 7 portales de chukum (más altos hacia el mar) que enmarcan la isla,
+  // bancas corridas y faroles bajos; al final, mar adentro, un pabellón redondo con palapa ligera, óculo de luz y espejo de agua,
+  // y una escalinata que baja al mar.
+  {
+    const M = MUELLE, Y = M.y, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), esc1 = new THREE.Vector3(1, 1, 1), eje = new THREE.Vector3(0, 1, 0);
+    const desat = (m, k) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l), " + k.toFixed(2) + "); }"); }; return m; };
+    const matTzalam = desat(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#f2dcc2", roughness: 0.75 }), 0.6);
+    const matPilote = desat(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#a8927c", roughness: 0.85 }), 0.55);
+    const inst = (geo, mat, mats) => { const im = new THREE.InstancedMesh(geo, mat, mats.length); mats.forEach((mm, k) => im.setMatrixAt(k, mm)); im.castShadow = im.receiveShadow = sombras; im.computeBoundingSphere(); scene.add(im); return im; };
+    const mat4 = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(v.set(x, y, z), q.setFromAxisAngle(eje, ry), esc1.clone().set(sx, sy, sz));
+    // pasarela: tablones atravesados y pilotes redondos
+    const zFin = M.pz - M.rp + 0.6, NT = Math.round((zFin - M.z0) / 0.42), pasoT = (zFin - M.z0) / NT, tablas = [], pilotes = [];
+    for (let i = 0; i < NT; i++) tablas.push(mat4(0, Y - 0.06, M.z0 + pasoT * (i + 0.5)));
+    for (let z = M.z0 + 2; z < zFin; z += 3.2) [-1, 1].forEach((sd) => pilotes.push(mat4(sd * (M.ancho - 0.15), Y - 1.6, z)));
+    const geoTabla = uvCajaMundo(new THREE.BoxGeometry(M.ancho * 2, 0.12, pasoT - 0.035), M.ancho * 2, 0.12, pasoT, 1.4);
+    inst(geoTabla, matTzalam, tablas);
+    inst(new THREE.BoxGeometry(0.22, 0.24, zFin - M.z0), matPilote, [-1, 1].map((sd) => mat4(sd * (M.ancho - 0.35), Y - 0.24, (M.z0 + zFin) / 2)));   // vigas
+    // portales de chukum: marco con esquinas redondeadas por dentro, cada uno un poco más alto hacia el mar
+    const portal = (H) => {
+      const W = 2.62, wi = 2.12, ri = 0.55, sh = new THREE.Shape();
+      sh.moveTo(-W, 0); sh.lineTo(-W, H - 0.2); sh.quadraticCurveTo(-W, H, -W + 0.2, H); sh.lineTo(W - 0.2, H); sh.quadraticCurveTo(W, H, W, H - 0.2); sh.lineTo(W, 0);
+      sh.lineTo(wi, 0); sh.lineTo(wi, H - 0.5 - ri); sh.quadraticCurveTo(wi, H - 0.5, wi - ri, H - 0.5); sh.lineTo(-wi + ri, H - 0.5); sh.quadraticCurveTo(-wi, H - 0.5, -wi, H - 0.5 - ri); sh.lineTo(-wi, 0); sh.lineTo(-W, 0);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.55, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 8 });
+      geo.translate(0, 0, -0.275); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.6, uv.getY(i) / 1.6);
+      return geo;
+    };
+    const ZP = [], NP = 7;
+    for (let i = 0; i < NP; i++) {
+      const z = zFin - 4.2 - i * 5.6, H = 4.9 - i * 0.2; ZP.push(z);
+      const m = new THREE.Mesh(portal(H), matMuro); m.position.set(0, Y, z); m.castShadow = m.receiveShadow = sombras; m.userData.est = true; scene.add(m);
+      [-1, 1].forEach((sd) => solidoInv(scene, 0.5, 0.6, sd * 2.37, z));
+      if (i === 0) {   // el portal de llegada lleva el nombre, de los dos lados
+        placa("Wellness City  ·  Vórtice VR", scene, 0, Y + H - 0.25, z + 0.31, 3.9, { color: "#7a5a3c", tam: 70 });
+        placa("Wellness City  ·  Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
+      }
+    }
+    // bancas corridas (base de chukum, asiento de tzalam) y faroles bajos entre portales
+    const bancasBase = [], bancasAsiento = [];
+    M.luces = [];
+    for (let i = 0; i < NP - 1; i++) {
+      const zc = (ZP[i] + ZP[i + 1]) / 2;
+      [-1, 1].forEach((sd) => {
+        bancasBase.push(mat4(sd * 1.98, Y + 0.19, zc - 0.5)); bancasAsiento.push(mat4(sd * 1.98, Y + 0.42, zc - 0.5));
+        solidoInv(scene, 0.55, 2.6, sd * 1.98, zc - 0.5);
+        M.luces.push({ x: sd * 2.0, z: zc + 1.65, alto: 0.95 });
+      });
+    }
+    inst(uvCajaMundo(new THREE.BoxGeometry(0.5, 0.38, 2.5), 0.5, 0.38, 2.5, 1.6), matMuro, bancasBase);
+    inst(new THREE.BoxGeometry(0.58, 0.08, 2.6), matTzalam, bancasAsiento);
+
+    // ---------- pabellón de llegada ----------
+    const P = new THREE.Group(); P.position.set(0, Y, M.pz); scene.add(P);
+    const tapa = new THREE.Mesh(uvMundo(new THREE.CircleGeometry(M.rp, 72), 1.4), matTzalam); tapa.rotation.x = -Math.PI / 2; tapa.position.y = 0.0; tapa.receiveShadow = sombras; P.add(tapa);
+    const canto = new THREE.Mesh(new THREE.CylinderGeometry(M.rp, M.rp, 0.36, 72, 1, true), matPilote); canto.position.y = -0.18; P.add(canto);
+    const pilP = []; for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; pilP.push(mat4(Math.sin(a) * (M.rp - 0.4), Y - 1.6, M.pz + Math.cos(a) * (M.rp - 0.4))); }
+    pilP.push(mat4(0, Y - 1.6, M.pz)); [0, 1, 2, 3].forEach((k) => { const a = (k / 4) * Math.PI * 2 + 0.4; pilP.push(mat4(Math.sin(a) * 3.6, Y - 1.6, M.pz + Math.cos(a) * 3.6)); });
+    pilotes.push(...pilP);
+    inst(new THREE.CylinderGeometry(0.17, 0.2, 2.6, 10), matPilote, pilotes);
+    // espejo de agua al centro, con borde de chukum
+    const borde = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(2.25, 0), new THREE.Vector2(2.6, 0), new THREE.Vector2(2.6, 0.32), new THREE.Vector2(2.25, 0.32), new THREE.Vector2(2.25, 0)], 64), matMuro);
+    borde.castShadow = borde.receiveShadow = sombras; P.add(borde);
+    const espejo = new THREE.Mesh(new THREE.CircleGeometry(2.26, 64), aguaViva(new THREE.MeshStandardMaterial({ color: "#7fd6d8" }), 1.4, 1.1)); espejo.rotation.x = -Math.PI / 2; espejo.position.y = 0.24; P.add(espejo);
+    solidos.push({ tipo: "disco", cx: 0, cz: M.pz, r: 2.6 });
+    // palapa ligera: anillo de palma (textura dibujada) con óculo, vigas radiales y 8 columnas esbeltas de madera
+    const palma = (() => {
+      const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d");
+      g.fillStyle = "#a9864f"; g.fillRect(0, 0, 512, 512);
+      const az = ((s0) => () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296))(7);
+      for (let i = 0; i < 2600; i++) {
+        const x = az() * 512, y = az() * 512, l = 40 + az() * 110, t = az();
+        g.strokeStyle = `rgba(${Math.round(150 + t * 70)},${Math.round(118 + t * 58)},${Math.round(66 + t * 40)},${0.35 + az() * 0.5})`;
+        g.lineWidth = 1 + az() * 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (az() - 0.5) * 10, y + l); g.stroke();
+      }
+      for (let y = 0; y < 512; y += 64) { g.fillStyle = "rgba(70,50,28,.25)"; g.fillRect(0, y, 512, 3); }   // hiladas de la palma
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 2); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+    })();
+    const R0 = 1.35, R1 = M.rp + 0.9, Y0 = 5.6, Y1 = 3.25, GR = 0.16;   // óculo, alero, alturas y grosor
+    const perfil = []; for (let i = 0; i <= 10; i++) { const k = i / 10, r = R0 + (R1 - R0) * k; perfil.push(new THREE.Vector2(r, Y0 + (Y1 - Y0) * (k * 0.75 + k * k * 0.25))); }
+    for (let i = 10; i >= 0; i--) { const k = i / 10, r = R0 + (R1 - R0) * k; perfil.push(new THREE.Vector2(r, Y0 - GR + (Y1 - Y0) * (k * 0.75 + k * k * 0.25))); }
+    const techoP = new THREE.Mesh(new THREE.LatheGeometry(perfil, 72), new THREE.MeshStandardMaterial({ map: palma, color: "#f3e2c4", roughness: 1, side: THREE.DoubleSide }));
+    techoP.castShadow = sombras; techoP.receiveShadow = sombras; P.add(techoP);
+    const yTecho = (r) => { const k = (r - R0) / (R1 - R0); return Y0 - GR + (Y1 - Y0) * (k * 0.75 + k * k * 0.25); };
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(R0, 0.11, 10, 48), matPilote); aro.rotation.x = Math.PI / 2; aro.position.y = Y0 - 0.05; P.add(aro);
+    const vigasP = [], colP = [];
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, rm = (R0 + R1 - 0.6) / 2, ang = Math.atan2(yTecho(R0) - yTecho(R1 - 0.6), R1 - 0.6 - R0);
+      const yc = (yTecho(R0) + yTecho(R1 - 0.6)) / 2 - 0.12;   // a la mitad de la cuerda, bajo la palma
+      const mm = new THREE.Matrix4().compose(v.set(Math.sin(a) * rm, Y + yc, M.pz + Math.cos(a) * rm), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a - Math.PI / 2, -ang, "YXZ")), esc1.clone());
+      vigasP.push(mm);
+    }
+    inst(new THREE.BoxGeometry(R1 - 0.6 - R0, 0.14, 0.12), matPilote, vigasP);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8, r = 6.2, h = yTecho(r);
+      colP.push(mat4(Math.sin(a) * r, Y + h / 2, M.pz + Math.cos(a) * r, 0, 1, h, 1));
+      solidos.push({ tipo: "disco", cx: Math.sin(a) * r, cz: M.pz + Math.cos(a) * r, r: 0.16 });
+    }
+    inst(new THREE.CylinderGeometry(0.11, 0.13, 1, 10), matPilote, colP);
+    // haz de luz que entra por el óculo hasta el espejo de agua
+    const cv = document.createElement("canvas"); cv.width = 4; cv.height = 128; const gc = cv.getContext("2d"), gr = gc.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, "rgba(255,236,200,0.55)"); gr.addColorStop(1, "rgba(255,236,200,0)"); gc.fillStyle = gr; gc.fillRect(0, 0, 4, 128);
+    const haz = new THREE.Mesh(new THREE.CylinderGeometry(R0 * 0.95, 2.1, Y0 - 0.3, 32, 1, true), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    haz.position.y = (Y0 - 0.3) / 2 + 0.25; P.add(haz);
+    // bancas curvas en la orilla del pabellón (abiertas al norte, a la pasarela, y en la escalinata)
+    const abre = [[Math.PI, 0.42], [Math.atan2(Math.cos(M.esc.ang), Math.sin(M.esc.ang)), 0.33]];
+    const tramos = [[abre[1][0] + abre[1][1], abre[0][0] - abre[0][1]], [abre[0][0] + abre[0][1], abre[1][0] - abre[1][1] + Math.PI * 2]];
+    tramos.forEach(([a0, a1]) => {
+      const base = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(6.75, 0), new THREE.Vector2(7.25, 0), new THREE.Vector2(7.25, 0.4), new THREE.Vector2(6.75, 0.4), new THREE.Vector2(6.75, 0)], 40, a0, a1 - a0), matMuro);
+      const asiento = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(6.7, 0.4), new THREE.Vector2(7.3, 0.4), new THREE.Vector2(7.3, 0.47), new THREE.Vector2(6.7, 0.47), new THREE.Vector2(6.7, 0.4)], 40, a0, a1 - a0), matTzalam);
+      base.castShadow = base.receiveShadow = asiento.castShadow = sombras; P.add(base, asiento);
+      for (let a = a0 + 0.12; a < a1 - 0.05; a += 0.16) solidoInv(scene, 0.55, 1.2, Math.sin(a) * 7, M.pz + Math.cos(a) * 7, a);
+      // faroles bajos en las puntas de cada banca
+      [a0 + 0.04, a1 - 0.04].forEach((a) => M.luces.push({ x: Math.sin(a) * 6.95, z: M.pz + Math.cos(a) * 6.95, alto: 0.95 }));
+    });
+    // escalinata al mar, con muretes de chukum a los lados
+    const E = M.esc, ce = Math.cos(E.ang), se = Math.sin(E.ang), escs = [];
+    for (let k = 0; k < E.n; k++) {
+      const lx = M.rp - 0.4 + E.paso * (k + 0.5), y = Y - E.baja * (k + 1);
+      escs.push(new THREE.Matrix4().compose(v.set(lx * ce, y - 0.09, M.pz + lx * se), q.setFromAxisAngle(eje, -E.ang), esc1.clone()));
+    }
+    inst(new THREE.BoxGeometry(E.paso + 0.02, 0.18, E.ancho), matTzalam, escs);
+    [-1, 1].forEach((sd) => {
+      const lx = M.rp - 0.4 + (E.n * E.paso) / 2, lz = sd * (E.ancho / 2 + 0.18);
+      const x = lx * ce - lz * se, z = M.pz + lx * se + lz * ce;
+      const mur = new THREE.Mesh(uvCajaMundo(new THREE.BoxGeometry(E.n * E.paso, 0.9, 0.3), E.n * E.paso, 0.9, 0.3, 1.6), matMuro);
+      mur.position.set(x, Y - 0.45, z); mur.rotation.y = -E.ang; mur.castShadow = mur.receiveShadow = sombras; scene.add(mur);
+      solidoInv(scene, E.n * E.paso, 0.3, x, z, -E.ang);
+    });
+  }
   // juegos, junto a la playa (próximamente)
   piso(uvMundo(plano(44, 16), TAM.laja), matLaja, -40, 100, 0.03); piso(uvMundo(plano(44, 16), TAM.laja), matLaja, 40, 100, 0.03);
   const pedestal = new THREE.CylinderGeometry(2.2, 2.4, 0.6, 24);
@@ -820,7 +945,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     for (let i = 0; i < 18; i++) pos.push(enAng(52, (i * 20 + 10) * RAD));                       // paseo
     PUENTES.forEach((b) => [R.agua + 1.2, R.isla - 1.1].forEach((r) => { const p = enAng(r, b), u = { x: -Math.sin(b), z: Math.cos(b) }; [-1, 1].forEach((s) => pos.push({ x: p.x + u.x * 2.9 * s, z: p.z + u.z * 2.9 * s })); }));   // en las dos entradas de cada puente
     for (let z = 96; z <= 126; z += 10) [-1, 1].forEach((s) => pos.push({ x: s * 3.6, z }));       // camino a la playa
-    for (let z = 138; z <= 176; z += 9.5) [-1, 1].forEach((s) => pos.push({ x: s * 2.15, z }));    // muelle
+    pos.push(...MUELLE.luces);                                                                    // muelle: faroles bajos
     for (let i = 0; i <= 8; i++) { const t = (i / 8) * Math.PI; pos.push({ x: AUD.x + Math.cos(t) * (AUD.r1 + 1.8), z: AUD.z + Math.sin(t) * (AUD.r1 + 1.8) }); }
     for (let i = 0; i < 24; i++) {                                                                 // jardines, por fuera del círculo
       const p = enAng(100, i * 15 * RAD);
@@ -838,13 +963,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const focos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 8), focoMat, n);
     const halo = new Float32Array(n * 3);
     pos.forEach((p, k) => {
-      const y = altura(p.x, p.z), ry = Math.atan2(p.x, p.z);
+      const y = altura(p.x, p.z), ry = Math.atan2(p.x, p.z), al = p.alto || ALTO, fa = p.alto ? 0.75 : FAROL;   // los del muelle son bajos
       m4.makeRotationY(ry).setPosition(p.x, y + 0.16, p.z); bases.setMatrixAt(k, m4);
-      m4.makeRotationY(ry).setPosition(p.x, y + 0.32 + (ALTO - 0.42) / 2, p.z); fustes.setMatrixAt(k, m4);
-      m4.makeRotationY(ry).setPosition(p.x, y + ALTO - 0.05, p.z); remates.setMatrixAt(k, m4);
-      m4.makeTranslation(p.x, y + ALTO + FAROL * 0.42, p.z); focos.setMatrixAt(k, m4);
-      pon("farol", scene, p.x, y + ALTO, p.z, { h: FAROL, ry });
-      halo.set([p.x, y + ALTO + FAROL * 0.42, p.z], k * 3);
+      m4.makeRotationY(ry).scale(new THREE.Vector3(1, (al - 0.42) / (ALTO - 0.42), 1)).setPosition(p.x, y + 0.32 + (al - 0.42) / 2, p.z); fustes.setMatrixAt(k, m4);
+      m4.makeRotationY(ry).setPosition(p.x, y + al - 0.05, p.z); remates.setMatrixAt(k, m4);
+      m4.makeTranslation(p.x, y + al + fa * 0.42, p.z); focos.setMatrixAt(k, m4);
+      pon("farol", scene, p.x, y + al, p.z, { h: fa, ry });
+      halo.set([p.x, y + al + fa * 0.42, p.z], k * 3);
     });
     [bases, fustes, remates].forEach((im) => { im.castShadow = sombras; im.receiveShadow = sombras; });
     scene.add(bases, fustes, remates, focos);
@@ -966,7 +1091,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (k < 0.87) { for (let i = 0; i < 8; i++) { const x = (r() - 0.5) * 90, z = 114 + r() * 40, a = Math.atan2(z, x); if (Math.hypot(x, z) < COSTA(a) + VADO(a) - 1 && !enMuelle(x, z)) return { x, z }; } return { x: 12, z: 118 }; }
     if (k < 0.92) { const c = spotCojines[Math.floor(r() * spotCojines.length)]; return { x: c.x, z: c.z }; }
     if (k < 0.96) return { x: (r() < 0.5 ? -1 : 1) * (22 + r() * 40), z: 94 + r() * 12 };
-    return { x: 0, z: MUELLE.z0 + 4 + r() * (MUELLE.z1 - MUELLE.z0 - 8) };
+    return { x: 0, z: MUELLE.z0 + 4 + r() * (MUELLE.pz - MUELLE.rp - MUELLE.z0 - 6) };
   }
 
   // ---------- animación de pantallas ----------

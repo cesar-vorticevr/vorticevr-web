@@ -1,7 +1,7 @@
 // Wellness City (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
-import { crearMundo, dibujarProducto, dibujarCartel, texTexto } from "./mundo.js";
+import { crearMundo, dibujarProducto, dibujarCartel, texTexto, MUELLE } from "./mundo.js";
 import { crearJugador, crearVisitantes, crearAnfitrionas } from "./gente.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
 import { crearVenados } from "./animales.js";
@@ -45,7 +45,7 @@ const mundo = crearMundo(scene, MARCAS, { sombras, arreglos, ligero });
 const silencio = leer(K.silencio, {});
 mundo.locales.forEach((L) => { L.silencio = !!silencio[L.m.id]; });
 const personajes = crearPersonajes({ ligero, sombras });
-const yo = crearJugador(scene, mundo, { sombras, inicio: { x: 0, z: 177 }, personajes });
+const yo = crearJugador(scene, mundo, { sombras, inicio: MUELLE.inicio, personajes });
 const miPersonaje = leer(K.personaje, null);
 const vestido = yo.vestir(miPersonaje || PERSONAJES[0].id);
 const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
