@@ -118,7 +118,7 @@ const texCharco = () => lienzo(128, 128, (g, w, h) => { const gr = g.createRadia
 
 // ---------- geometrías ----------
 // rectángulo con esquinas redondas en un Shape o Path
-function rectRedondo(p, x0, y0, x1, y1, r) {
+export function rectRedondo(p, x0, y0, x1, y1, r) {
   p.moveTo(x0 + r, y0); p.lineTo(x1 - r, y0); p.quadraticCurveTo(x1, y0, x1, y0 + r); p.lineTo(x1, y1 - r); p.quadraticCurveTo(x1, y1, x1 - r, y1);
   p.lineTo(x0 + r, y1); p.quadraticCurveTo(x0, y1, x0, y1 - r); p.lineTo(x0, y0 + r); p.quadraticCurveTo(x0, y0, x0 + r, y0); return p;
 }
@@ -457,5 +457,5 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
     m.tejido.emissiveIntensity = 0.45 + n * 0.9; m.calado.emissiveIntensity = 0.4 + n * 0.9; m.celosia.emissiveIntensity = 0.18 + n * 0.5;
   }
 
-  return { decorar, armar, nichos, vano, noche, alumbrar, fijos };
+  return { decorar, armar, nichos, vano, noche, alumbrar, fijos, mats: m };
 }

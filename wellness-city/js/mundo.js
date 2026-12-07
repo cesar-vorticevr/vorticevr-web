@@ -14,8 +14,8 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { ARREGLOS } from "./datos.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
-import { crearInterior } from "./interior.js";
-import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta } from "./marca-evento.js";
+import { crearInterior, rectRedondo } from "./interior.js";
+import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta, texFriso } from "./marca-evento.js";
 
 export const TIPOS = {
   normal: { W: 12, D: 12, H: 6, P: 5.2, arco: [7.4, 5.1], pant: 8.4, pantY: 3.2, pared: { largo: 10, alto: 3.1, y0: 0.6 }, videos: 2, cartel: [3, 2], celda: 128 },
@@ -50,6 +50,17 @@ function escalon(x, z) {
   return MUELLE.y - E.baja * (Math.floor(lx / E.paso) + 1);
 }
 export const SPOT = { r: 107, ang: 20 * RAD };     // escenario chico al este, junto al seto
+const SPOT_RY = Math.atan2(-Math.cos(SPOT.ang), -Math.sin(SPOT.ang)), SPOT_X = SPOT.r * Math.cos(SPOT.ang), SPOT_Z = SPOT.r * Math.sin(SPOT.ang);
+// medidas del escenario chico (en su grupo; -z hacia la pantalla): concha (a, ys, b, zf, fondo), pantalla (pw, py), tarima en media luna (tx, tz)
+// y gradas de chukum en arco alrededor de (0, gz): radios, medio ángulo, medio fondo y alto
+const ESC = { a: 5.7, ys: 5.3, b: 2.6, zf: -6.75, fondo: 1.0, pw: 6.8, py: 3.2, tx: 6.3, tz: 3.65, gz: -4, filas: [5.4, 7.4, 9.4], t: 0.85, medio: 0.45, alto: 0.4 };
+// si (x, z) cae sobre una grada del escenario chico, su altura; si no, null
+function enGrada(x, z) {
+  const dx = x - SPOT_X, dz = z - SPOT_Z; if (dx * dx + dz * dz > 144) return null;
+  const c = Math.cos(SPOT_RY), s = Math.sin(SPOT_RY), lx = dx * c - dz * s, lz = dx * s + dz * c - ESC.gz;
+  if (Math.abs(Math.atan2(lx, lz)) > ESC.t) return null;
+  const d = Math.hypot(lx, lz); return ESC.filas.some((r) => Math.abs(d - r) < ESC.medio) ? ESC.alto : null;
+}
 // Jardines de afuera (concepto aprobado en docs/meshy/mundo-wc/jardines/): uno por cuadrante, entre el seto y la orilla.
 // a: ángulo (atan2(z, x); el norte es -z), r: radio del centro, rj: radio del jardín (sin árboles adentro)
 export const JARDINES = [
@@ -72,6 +83,7 @@ export function altura(x, z) {
   const d = Math.hypot(x - AUD.x, z - AUD.z);
   if (z >= AUD.z && d < AUD.r1) return d < AUD.r0 ? AUD.piso : AUD.piso + (Math.floor((d - AUD.r0) / AUD.huella) + 1) * AUD.alto;
   if (Math.abs(x) < AUD.foso && z > AUD.fondo && z < AUD.z) return AUD.piso;
+  const yg = enGrada(x, z); if (yg !== null) return yg;
   return orilla(x, z);
 }
 const dentroIsla = (x, z) => enMuelle(x, z) || Math.hypot(x, z) < COSTA(Math.atan2(z, x)) + VADO(Math.atan2(z, x));
@@ -681,6 +693,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const plantasJardin = [];   // arbustos que rodean cada jardín (se instancian con la uva de mar)
   jardinesFuera();
   marcaEvento();
+  const { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal } = escenarioChico();
   const piezasListas = cargarPiezas(); armarJardineras(); armarTrepadoras(); interior.armar();
   const caminos = new THREE.Mesh(gCintas, matSascab); matSascab.side = THREE.DoubleSide;
   caminos.receiveShadow = sombras; scene.add(caminos);
@@ -888,28 +901,121 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const pantAud = pantallaEvento(scene, PW, 0, PY, PZ + 0.15);
   letrero("🎤  Auditorio · eventos en vivo", 0, 4.2, -95, 10);
 
-  // ---------- escenario chico (este): un rincón para sentarse y ver los eventos ----------
-  const spotG = new THREE.Group(), sp = enAng(SPOT.r, SPOT.ang);
-  spotG.position.set(sp.x, 0, sp.z); spotG.rotation.y = Math.atan2(-Math.cos(SPOT.ang), -Math.sin(SPOT.ang)); scene.add(spotG);
-  piso(uvMundo(new THREE.CircleGeometry(11, 36), TAM.laja), matLaja, 0, 0, 0.03, spotG);
-  caja(10, 0.6, 4.5, C.madera, 0, 0.3, -5.2, { padre: spotG });
-  caja(8.4, 4.8, 0.4, C.barro, 0, 2.4, -7.6, { padre: spotG });
-  const arcoSpot = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.32, 8, 28, Math.PI), mat(C.barro)); arcoSpot.position.set(0, 4.8, -7.6); arcoSpot.castShadow = sombras; spotG.add(arcoSpot);
-  const pantSpot = pantallaEvento(spotG, 6.8, 0, 2.9, -7.25);
-  const COJINES = ["#e2557a", "#f2b632", "#3fb8af", "#ef7d3c", "#8f6bd1", "#f5e6c8"], cojines = [];
-  [[4.5, 5], [7.2, 7]].forEach(([r, n]) => { for (let k = 0; k < n; k++) {
-    const t = (k / (n - 1) - 0.5) * 1.7, x = r * Math.sin(t), z = -3 + r * Math.cos(t);
-    caja(1.15, 0.35, 1.15, COJINES[(k + n) % COJINES.length], x, 0.175, z, { padre: spotG, solido: false, muro: false, ry: t }); cojines.push({ x, z });
-  } });
-  [-1, 1].forEach((s) => {
-    caja(0.3, 2.8, 0.3, C.madera, s * 8.6, 1.4, 1.5, { padre: spotG });
-    const techo = new THREE.Mesh(new THREE.ConeGeometry(3, 1.4, 10), mat("#c9a46a")); techo.position.set(s * 8.6, 3.4, 1.5); techo.castShadow = sombras; techo.userData.est = true; spotG.add(techo);
-  });
-  scene.updateMatrixWorld(true);
-  const spotCentro = spotG.localToWorld(new THREE.Vector3(0, 0, -5));
-  const spotCojines = cojines.map((c) => spotG.localToWorld(new THREE.Vector3(c.x, 0, c.z)));
-  const spotMira = spotG.localToWorld(new THREE.Vector3(0, 2.9, -7.25)), spotNormal = spotG.localToWorld(new THREE.Vector3(0, 2.9, -6.25)).sub(spotMira).normalize();
-  const ls = spotG.localToWorld(new THREE.Vector3(0, 8.6, -6)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
+  // ---------- escenario chico (este): concha de chukum con friso de Metepec (concepto en docs/meshy/mundo-wc/escenario-chico/concepto-1.png) ----------
+  // La pantalla queda libre: todo el adorno va en el marco y la tarima queda abajo de su borde. +z mira al público.
+  // paja de palma dibujada (palapas del muelle y del escenario chico)
+  function texPalmaTecho() {
+    if (texPalmaTecho.t) return texPalmaTecho.t;
+      const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d");
+      g.fillStyle = "#a9864f"; g.fillRect(0, 0, 512, 512);
+      const az = ((s0) => () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296))(7);
+      for (let i = 0; i < 2600; i++) {
+        const x = az() * 512, y = az() * 512, l = 40 + az() * 110, t = az();
+        g.strokeStyle = `rgba(${Math.round(150 + t * 70)},${Math.round(118 + t * 58)},${Math.round(66 + t * 40)},${0.35 + az() * 0.5})`;
+        g.lineWidth = 1 + az() * 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (az() - 0.5) * 10, y + l); g.stroke();
+      }
+      for (let y = 0; y < 512; y += 64) { g.fillStyle = "rgba(70,50,28,.25)"; g.fillRect(0, y, 512, 3); }   // hiladas de la palma
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return (texPalmaTecho.t = t);
+  }
+  function escenarioChico() {
+    const spotG = new THREE.Group(), sp = enAng(SPOT.r, SPOT.ang);
+    spotG.position.set(sp.x, 0, sp.z); spotG.rotation.y = SPOT_RY; scene.add(spotG);
+    const E = ESC, mI = interior.mats;
+    const est = (geo, mt, x, y, z, sombra = true) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; spotG.add(o); return o; };
+    const escalaUV = (geo, tam) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
+    piso(uvMundo(new THREE.CircleGeometry(11, 36), TAM.laja), matLaja, 0, 0, 0.03, spotG);
+
+    // concha: muro grueso de chukum con remate en arco y un hueco de esquinas redondas para la pantalla
+    const zB = E.zf - E.fondo, hx = E.pw / 2 + 0.45, ph = (E.pw * 9) / 16, hy0 = E.py - ph / 2 - 0.34, hy1 = E.py + ph / 2 + 0.49;
+    const concha = new THREE.Shape(); concha.moveTo(-E.a, 0); concha.lineTo(E.a, 0); concha.lineTo(E.a, E.ys); concha.absellipse(0, E.ys, E.a, E.b, 0, Math.PI, false); concha.lineTo(-E.a, 0);
+    concha.holes.push(rectRedondo(new THREE.Path(), -hx, hy0, hx, hy1, 0.55));
+    est(escalaUV(new THREE.ExtrudeGeometry(concha, { depth: E.fondo, bevelEnabled: false, curveSegments: 24 }), 1.6), matMuro, 0, 0, zB);
+    caja(2 * hx + 0.4, hy1 - hy0 + 0.4, 0.12, matMuro, 0, (hy0 + hy1) / 2, zB - 0.06, { padre: spotG, solido: false, muro: false, tam: 1.6 });
+    est(new THREE.PlaneGeometry(2 * hx, hy1 - hy0), mI.marcoLuz, 0, (hy0 + hy1) / 2, zB + 0.03, false);              // luz cálida escondida
+    const aro = new THREE.Shape(); rectRedondo(aro, -hx, hy0, hx, hy1, 0.55); aro.holes.push(rectRedondo(new THREE.Path(), -hx + 0.1, hy0 + 0.1, hx - 0.1, hy1 - 0.1, 0.46));
+    est(new THREE.ShapeGeometry(aro, 12), mI.tira, 0, 0, zB + 0.2, false);                                               // tira de luz alrededor
+    caja(E.pw + 0.12, ph + 0.12, 0.06, C.oscuro, 0, E.py, -7.31 + 0.0, { padre: spotG, solido: false, muro: false });     // bisel delgado
+    const pantSpot = pantallaEvento(spotG, E.pw, 0, E.py, -7.25);
+    solidoInv(spotG, 2 * E.a, E.fondo, 0, zB + E.fondo / 2);
+
+    // friso de barro pintado (flores de Metepec y dos pajaritos) que sube por los lados y recorre el arco
+    {
+      const a = E.a - 0.5, b = E.b - 0.5, alto = 0.85, pts = [];
+      for (let y = 3.9; y < E.ys; y += 0.35) pts.push([-a, y, -1, 0]);
+      for (let i = 0; i <= 48; i++) { const t = Math.PI - (i / 48) * Math.PI, c = Math.cos(t), s = Math.sin(t), nx = c / a, ny = s / b, l = Math.hypot(nx, ny); pts.push([a * c, E.ys + b * s, nx / l, ny / l]); }
+      for (let y = E.ys - 0.35; y >= 3.9; y -= 0.35) pts.push([a, y, 1, 0]);
+      const largo = [0]; for (let i = 1; i < pts.length; i++) largo.push(largo[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const pos = [], uv = [], idx = [], L = largo[largo.length - 1];
+      pts.forEach(([x, y, nx, ny], i) => { pos.push(x - (nx * alto) / 2, y - (ny * alto) / 2, 0, x + (nx * alto) / 2, y + (ny * alto) / 2, 0); uv.push(largo[i] / L, 0, largo[i] / L, 1); });
+      for (let i = 0; i < pts.length - 1; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const tF = texFriso(ligero);
+      est(geo, new THREE.MeshStandardMaterial({ map: tF, roughness: 0.85, emissive: "#ffffff", emissiveMap: tF, emissiveIntensity: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, E.zf + 0.02, false);
+    }
+
+    // celosías de barro calado a los lados, enmarcadas en chukum, con buganvilia que trepa
+    const cw = 1.5, ch = 4.6, cx = E.a + 0.95;
+    const geoCel = new THREE.PlaneGeometry(cw, ch), uvC = geoCel.attributes.uv;
+    for (let i = 0; i < uvC.count; i++) uvC.setXY(i, (uvC.getX(i) * cw) / 0.9, (uvC.getY(i) * ch) / 1.8);
+    [-1, 1].forEach((s) => {
+      const x = s * cx, z = zB + E.fondo / 2;
+      est(geoCel, mI.celosia, x, 0.35 + ch / 2, z);
+      caja(cw + 0.3, 0.35, 0.6, matMuro, x, 0.175, z, { padre: spotG, tam: 1.6 });
+      caja(cw + 0.3, 0.16, 0.6, matMuro, x, 0.35 + ch + 0.08, z, { padre: spotG, solido: false, muro: false, tam: 1.6 });
+      caja(0.16, ch, 0.34, matMuro, x + s * (cw / 2 + 0.08), 0.35 + ch / 2, z, { padre: spotG, solido: false, muro: false, tam: 1.6 });
+      trepadoras.push({ g: spotG, x: x + s * (cw / 2 + 0.1), z: z + 0.32, h: ch + 0.3, lado: s });
+    });
+
+    // tarima de tzalam en media luna, sobre un zócalo remetido con una tira de luz (parece que flota)
+    const media = (rx, rz, z0) => { const f = new THREE.Shape(); f.moveTo(-rx, -z0); f.lineTo(rx, -z0); f.absellipse(0, -z0, rx, rz, 0, Math.PI, true); return f; };
+    const losa = (forma, alto, y, mt) => { const g = escalaUV(new THREE.ExtrudeGeometry(forma, { depth: alto, bevelEnabled: false, curveSegments: 32 }), 1.6); g.rotateX(-Math.PI / 2); return est(g, mt, 0, y, 0); };
+    losa(media(E.tx, E.tz, E.zf), 0.4, 0.25, [matMadera, matMadera]);
+    losa(media(E.tx - 0.18, E.tz - 0.18, E.zf), 0.25, 0, matMuro);
+    {
+      const curva = new THREE.EllipseCurve(0, 0, E.tx - 0.2, E.tz - 0.2, Math.PI, 2 * Math.PI, false), p3 = curva.getPoints(40).map((p) => new THREE.Vector3(p.x, 0.22, E.zf - p.y));
+      est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p3), 60, 0.035, 5), mI.tira, 0, 0, 0, false);
+    }
+    [[12.0, 1.5, 0.75], [9.0, 1.3, 2.15], [5.5, 0.85, 3.2]].forEach(([w, d, dz]) => solidoInv(spotG, w, d, 0, E.zf + dz));
+    // jarrones de barro calado con luz adentro (los faroles de Meshy), a los lados de la pantalla, nunca enfrente
+    [[-1, 1.05, 4.75, -6.25], [-1, 0.6, 4.95, -5.55], [1, 1.05, 4.75, -6.25], [1, 0.6, 4.95, -5.55]].forEach(([s, h, x, z]) => {
+      pon("farol", spotG, s * x, 0.65, z, { h });
+      est(new THREE.SphereGeometry(h * 0.13, 10, 8), mI.foco, s * x, 0.65 + h * 0.4, z, false);
+    });
+
+    // gradas bajas de chukum en media luna, con cojines de lino (asiento y respaldo) en tonos de la isla
+    const LINO = ["#ad624b", "#b86a7c", "#9a88ab", "#ece2d2", "#c99c6c", "#dccaae"], cojines = [];
+    E.filas.forEach((r, f) => {
+      const t0 = E.t, sec = new THREE.Shape(), ro = r + E.medio, ri = r - E.medio;
+      for (let i = 0; i <= 24; i++) { const t = -t0 + (i / 24) * 2 * t0; const p = [ro * Math.sin(t), -(E.gz + ro * Math.cos(t))]; i ? sec.lineTo(...p) : sec.moveTo(...p); }
+      for (let i = 24; i >= 0; i--) { const t = -t0 + (i / 24) * 2 * t0; sec.lineTo(ri * Math.sin(t), -(E.gz + ri * Math.cos(t))); }
+      const g = escalaUV(new THREE.ExtrudeGeometry(sec, { depth: E.alto, bevelEnabled: false, curveSegments: 4 }), 1.6); g.rotateX(-Math.PI / 2); est(g, matMuro, 0, 0, 0);
+      const n = [7, 9, 11][f];
+      for (let k = 0; k < n; k++) {
+        const t = ((k + 0.5) / n - 0.5) * 2 * t0 * 0.96, x = r * Math.sin(t), z = E.gz + r * Math.cos(t), c = LINO[(k * 2 + f) % LINO.length];
+        caja(0.8, 0.1, 0.68, c, x, E.alto + 0.05, z, { padre: spotG, solido: false, muro: false, ry: t });
+        caja(0.7, 0.34, 0.18, LINO[(k * 2 + f + 3) % LINO.length], (r + 0.3) * Math.sin(t), E.alto + 0.27, E.gz + (r + 0.3) * Math.cos(t), { padre: spotG, solido: false, muro: false, ry: t });
+        cojines.push({ x, z });
+      }
+    });
+    // jardineras de buganvilia y lavanda a los lados de la tarima
+    [-1, 1].forEach((s) => jardinera(spotG, s * 8.1, -2.9, 2.6, s * 0.65));
+    // palapas ligeras de palma a los costados
+    const palma = texPalmaTecho().clone(); palma.repeat.set(10, 1.5); palma.needsUpdate = true;
+    const matP = new THREE.MeshStandardMaterial({ map: palma, color: "#f3e2c4", roughness: 1, side: THREE.DoubleSide });
+    const perfil = []; for (let i = 0; i <= 8; i++) { const k = i / 8; perfil.push(new THREE.Vector2(0.12 + 3.1 * k, 4.4 - 1.7 * (k * 0.7 + k * k * 0.3))); }
+    for (let i = 8; i >= 0; i--) { const k = i / 8; perfil.push(new THREE.Vector2(0.12 + 3.1 * k, 4.26 - 1.7 * (k * 0.7 + k * k * 0.3))); }
+    const geoP = new THREE.LatheGeometry(perfil, 40);
+    [-1, 1].forEach((s) => {
+      caja(0.26, 4.4, 0.26, matMadera, s * 9.3, 2.2, -0.6, { padre: spotG });
+      est(geoP, matP, s * 9.3, 0, -0.6);
+    });
+    scene.updateMatrixWorld(true);
+    const spotCentro = spotG.localToWorld(new THREE.Vector3(0, 0, -5));
+    const spotCojines = cojines.map((c) => spotG.localToWorld(new THREE.Vector3(c.x, 0, c.z)));
+    const spotMira = spotG.localToWorld(new THREE.Vector3(0, E.py, -7.25)), spotNormal = spotG.localToWorld(new THREE.Vector3(0, E.py, -6.25)).sub(spotMira).normalize();
+    const ls = spotG.localToWorld(new THREE.Vector3(0, E.ys + E.b + 1.3, -7)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
+    return { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal };
+  }
 
   // ---------- playa (sur): camino desde la puerta, camastros, sombrillas, juegos y el muelle de llegada ----------
   franja(0, R.seto + 0.5, 0, MUELLE.z0 + 1, 5, "sascab");
@@ -994,18 +1100,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const espejo = new THREE.Mesh(new THREE.CircleGeometry(2.26, 64), aguaViva(new THREE.MeshStandardMaterial({ color: "#7fd6d8" }), 1.4, 1.1)); espejo.rotation.x = -Math.PI / 2; espejo.position.y = 0.24; P.add(espejo);
     solidos.push({ tipo: "disco", cx: 0, cz: M.pz, r: 2.6 });
     // palapa ligera: anillo de palma (textura dibujada) con óculo, vigas radiales y 8 columnas esbeltas de madera
-    const palma = (() => {
-      const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d");
-      g.fillStyle = "#a9864f"; g.fillRect(0, 0, 512, 512);
-      const az = ((s0) => () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296))(7);
-      for (let i = 0; i < 2600; i++) {
-        const x = az() * 512, y = az() * 512, l = 40 + az() * 110, t = az();
-        g.strokeStyle = `rgba(${Math.round(150 + t * 70)},${Math.round(118 + t * 58)},${Math.round(66 + t * 40)},${0.35 + az() * 0.5})`;
-        g.lineWidth = 1 + az() * 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (az() - 0.5) * 10, y + l); g.stroke();
-      }
-      for (let y = 0; y < 512; y += 64) { g.fillStyle = "rgba(70,50,28,.25)"; g.fillRect(0, y, 512, 3); }   // hiladas de la palma
-      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 2); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-    })();
+    const palma = texPalmaTecho(); palma.repeat.set(14, 2);
+
     const R0 = 1.35, R1 = M.rp + 0.9, Y0 = 5.6, Y1 = 3.25, GR = 0.16;   // óculo, alero, alturas y grosor
     const perfil = []; for (let i = 0; i <= 10; i++) { const k = i / 10, r = R0 + (R1 - R0) * k; perfil.push(new THREE.Vector2(r, Y0 + (Y1 - Y0) * (k * 0.75 + k * k * 0.25))); }
     for (let i = 10; i >= 0; i--) { const k = i / 10, r = R0 + (R1 - R0) * k; perfil.push(new THREE.Vector2(r, Y0 - GR + (Y1 - Y0) * (k * 0.75 + k * k * 0.25))); }
@@ -1280,7 +1376,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if (JARDINES.some((j) => Math.abs(difAng(j.a, i * 15 * RAD)) < 3 * RAD)) continue;   // no en medio de la entrada de un jardín
       pos.push(p);
     }
-    [-1, 1].forEach((s) => pos.push(spotG.localToWorld(new THREE.Vector3(s * 5.6, 0, -6))));     // escenario chico
+    [-1, 1].forEach((s) => pos.push(spotG.localToWorld(new THREE.Vector3(s * 8.3, 0, -6))));     // escenario chico
     // pilar de chukum (base ancha, fuste y remate de madera) con el farol de barro calado encima; el foco va dentro del farol
     const n = pos.length, m4 = new THREE.Matrix4(), ALTO = 2.3, FAROL = 0.95;
     const geoBase = new THREE.BoxGeometry(0.62, 0.32, 0.62), geoFuste = new THREE.BoxGeometry(0.4, ALTO - 0.32 - 0.1, 0.4), geoRemate = new THREE.BoxGeometry(0.58, 0.1, 0.58);

@@ -303,3 +303,45 @@ export function texCresta(ligero) {
     paloma(cx - 290 * k, base - 150 * k, 1.25 * k, 1); paloma(cx + 290 * k, base - 150 * k, 1.25 * k, -1);
   });
 }
+
+// Friso de barro pintado para la concha del escenario chico: guía de flores de Metepec con hojas y, al centro,
+// una flor grande entre dos pajaritos. Una tira larga (16:1) que recorre el arco de la concha.
+export function texFriso(ligero) {
+  const W = ligero ? 1536 : 3072, H = W / 16;
+  return texCanvas(W, H, (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#d07a4e"); gr.addColorStop(1, "#b85f3a");
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#f3dcc0"; g.fillRect(0, 0, W, H * 0.06); g.fillRect(0, H * 0.94, W, H * 0.06);
+    g.fillStyle = METEPEC.amarillo; g.fillRect(0, H * 0.09, W, H * 0.025); g.fillRect(0, H * 0.885, W, H * 0.025);
+    const cx = W / 2, cy = H / 2, hueco = H * 1.5, per = H * 2.2, amp = H * 0.16;
+    const yv = (x) => cy + Math.sin((x / per) * Math.PI * 2) * amp;
+    // guía (tallo) de lado a lado, sin pasar por el medallón del centro
+    g.strokeStyle = "#3f7a3a"; g.lineWidth = H * 0.045; g.lineCap = "round";
+    [[0, cx - hueco], [cx + hueco, W]].forEach(([a, b]) => { g.beginPath(); for (let x = a; x <= b; x += 6) (x === a ? g.moveTo(x, yv(x)) : g.lineTo(x, yv(x))); g.stroke(); });
+    const cols = [METEPEC.rosa, METEPEC.naranja, METEPEC.morado, METEPEC.turquesa, METEPEC.amarillo];
+    let i = 0;
+    for (let x = H * 0.55; x < W; x += H * 1.1, i++) {
+      if (Math.abs(x - cx) < hueco + H * 0.2) continue;
+      const y = yv(x), arriba = i % 2 ? 1 : -1;
+      hoja(g, x - H * 0.25, y, H * 0.34, arriba * -0.9 + Math.PI, i % 3 ? METEPEC.verde : "#3f7a3a");
+      hoja(g, x + H * 0.25, y, H * 0.34, arriba * 0.9, i % 3 ? "#3f7a3a" : METEPEC.verde);
+      flor(g, x, y, H * 0.36, cols[i % 5], i % 5 === 4 ? METEPEC.naranja : METEPEC.amarillo, 8);
+      flor(g, x + H * 0.55, yv(x + H * 0.55) - arriba * H * 0.2, H * 0.12, cols[(i + 2) % 5], "#fff3d6", 6);
+    }
+    // centro: flor grande con dos pajaritos que la miran
+    const pajaro = (x, dir) => {
+      g.save(); g.translate(x, cy + H * 0.04); g.scale(dir, 1); const s = H / 192;
+      g.fillStyle = "#3d74b8"; g.beginPath(); g.ellipse(0, 0, 34 * s, 20 * s, -0.25, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(28 * s, -16 * s, 13 * s, 0, Math.PI * 2); g.fill();
+      g.fillStyle = METEPEC.amarillo; g.beginPath(); g.ellipse(-4 * s, 2 * s, 18 * s, 10 * s, -0.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = METEPEC.naranja; g.beginPath(); g.moveTo(40 * s, -18 * s); g.lineTo(54 * s, -13 * s); g.lineTo(40 * s, -10 * s); g.fill();
+      g.fillStyle = "#2a1a10"; g.beginPath(); g.arc(32 * s, -19 * s, 2.6 * s, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#2f5a8f"; g.beginPath(); g.moveTo(-28 * s, -4 * s); g.lineTo(-58 * s, -16 * s); g.lineTo(-50 * s, 6 * s); g.fill();
+      g.restore();
+    };
+    hoja(g, cx - H * 0.3, cy + H * 0.1, H * 0.5, Math.PI + 0.3, METEPEC.verde); hoja(g, cx + H * 0.3, cy + H * 0.1, H * 0.5, -0.3, METEPEC.verde);
+    flor(g, cx, cy, H * 0.4, METEPEC.rosa, METEPEC.amarillo, 10);
+    flor(g, cx, cy, H * 0.2, METEPEC.amarillo, METEPEC.naranja, 8);
+    pajaro(cx - H * 0.95, 1); pajaro(cx + H * 0.95, -1);
+  });
+}
