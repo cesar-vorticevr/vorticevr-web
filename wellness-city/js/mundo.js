@@ -15,6 +15,7 @@ import { ARREGLOS } from "./datos.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { crearInterior, rectRedondo } from "./interior.js";
+import { crearPalmas } from "./palmas.js";
 import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta, texFriso } from "./marca-evento.js";
 
 export const TIPOS = {
@@ -100,7 +101,11 @@ function enPuente(x, z) {
   }
   return null;
 }
+// techo de palapa de los locales: alto sobre la losa, radio del remate y su centro en z (en el Pro, el tambor de la cúpula)
+const PALAPA = { normal: { alto: 3.4, rTop: 0.3, cz: 0 }, pro: { alto: 2.5, rTop: 3.1, cz: -0.5 } };
 const PRO_K = [1, 21, 5, 6, 16, 17, 10, 12];
+// pendones altos del Wellness Business Summit en la playa y el camino (nunca entre el muelle y las letras «ISLA YAXCHÉ»)
+const PENDONES = [[-5, 99], [5, 99], [-5, 108], [5, 108], [-4.6, 126.5], [4.6, 126.5], [12, 121], [19, 123.5], [26, 122.5], [33, 119.5], [40, 115], [46, 109.5]];
 export const SLOTS = 50, FILAS_MAX = 5;
 const C = { muro: "#ece5d8", pisoLocal: "#efe8dc", piedra: "#e3d7c2", isla: "#e9dfcd", pasto: "#a9bd92", pastoDentro: "#b7c99c", agua: "#5cbccb", juegos: "#a8d5cd", convivir: "#bccb9f", oscuro: "#2b2622", madera: "#9a7a58", hoja: "#6f9a5c", seto: "#7f9c68", tronco: "#9a5634", barro: "#c8693e" };
 
@@ -549,6 +554,69 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // el interior de cada local (nichos, monolito, tragaluz, lámparas y plantas): js/interior.js
   const interior = crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, matMadera, mat, caja, solidoInv, texMural, C,
     logo: (g, x, y, z, w, i) => anuncio(atLogo, i, w, w, matLogo, g, x, y, z) });
+  // ---------- techo de palapa de los locales (reemplazó al de Meshy, que se veía como una orilla de pelo café) ----------
+  // Paja (la textura dibujada del muelle) que pasa del rectángulo del local, con 1 m de alero, a un remate redondo; doble fleco
+  // colgando en el alero; olla de barro en la punta del normal, y en el Pro la cúpula sale de un tambor. Instanciado por tipo.
+  const techos = [];
+  function armarTechos() {
+    const paja = texPalmaTecho().clone(); paja.repeat.set(1, 1); paja.needsUpdate = true;
+    const fleco = (() => {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d");
+      const az = ((s0) => () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296))(5);
+      g.fillStyle = "#a9864f"; g.fillRect(0, 0, 256, 34);
+      for (let i = 0; i < 900; i++) {
+        const x = az() * 256, l = 60 + az() * 66, t = az();
+        g.strokeStyle = `rgb(${Math.round(150 + t * 70)},${Math.round(118 + t * 58)},${Math.round(66 + t * 40)})`;
+        g.lineWidth = 1.2 + az() * 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (az() - 0.5) * 8, l); g.stroke();
+      }
+      const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    })();
+    const matPaja = new THREE.MeshStandardMaterial({ map: paja, color: "#f2dfbd", roughness: 1, side: THREE.DoubleSide });
+    const matFleco = new THREE.MeshStandardMaterial({ map: fleco, color: "#f2dfbd", alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide });
+    const borde = (ax, az, f) => { const c = Math.cos(f), sn = Math.sin(f); return [ax * Math.sign(c) * Math.abs(c) ** 0.22, az * Math.sign(sn) * Math.abs(sn) ** 0.22]; };
+    const altoEn = (P, k) => P.alto * (1 - (1 - k) ** 1.15);
+    const punto = (P, ax, az, k, f) => { const [bx, bz] = borde(ax, az, f); return [bx + (P.rTop * Math.cos(f) - bx) * k, altoEn(P, k), bz + (P.rTop * Math.sin(f) + P.cz - bz) * k]; };
+    const malla = (pos, uv, idx) => { const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo; };
+    const N = 60;
+    function geoPaja(P, ax, az) {
+      const F = 9, pos = [], uv = [], idx = [], v = new Array(N + 1).fill(0); let prev = null;
+      for (let i = 0; i <= F; i++) {
+        const ring = []; for (let j = 0; j <= N; j++) ring.push(punto(P, ax, az, i / F, (j / N) * Math.PI * 2));
+        let u = 0;
+        ring.forEach((p, j) => { if (j) u += Math.hypot(p[0] - ring[j - 1][0], p[2] - ring[j - 1][2]); if (prev) v[j] += Math.hypot(p[0] - prev[j][0], p[1] - prev[j][1], p[2] - prev[j][2]); pos.push(...p); uv.push(u / 2.2, v[j] / 1.3); });
+        prev = ring;
+      }
+      for (let i = 0; i < F; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + N + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      return malla(pos, uv, idx);
+    }
+    // fleco: banda que cuelga del anillo k del techo, cae `caida` y se abre `sale` metros
+    function geoFleco(P, ax, az, k, caida, sale) {
+      const pos = [], uv = [], idx = []; let u = 0, ant = null;
+      for (let j = 0; j <= N; j++) {
+        const f = (j / N) * Math.PI * 2, p = punto(P, ax + 0.03, az + 0.03, k, f), r = Math.hypot(p[0], p[2] - P.cz * k) || 1;
+        if (ant) u += Math.hypot(p[0] - ant[0], p[2] - ant[2]); ant = p;
+        pos.push(p[0], p[1] + 0.04, p[2], p[0] + (p[0] / r) * sale, p[1] - caida, p[2] + ((p[2] - P.cz * k) / r) * sale);
+        uv.push(u / 0.9, 1, u / 0.9, 0);
+      }
+      for (let j = 0; j < N; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+      return malla(pos, uv, idx);
+    }
+    const m4 = new THREE.Matrix4();
+    ["normal", "pro"].forEach((tipo) => {
+      const lista = techos.filter((t) => t.pro === (tipo === "pro")); if (!lista.length) return;
+      const P = PALAPA[tipo], { W, D } = TIPOS[tipo], ax = W / 2 + 1, az = D / 2 + 1;
+      const piezas = [[geoPaja(P, ax, az), matPaja], [mergeGeometries([geoFleco(P, ax, az, 0, 0.62, 0.14), geoFleco(P, ax, az, 0.1, 0.5, 0.12)]), matFleco]];
+      if (tipo === "normal") {   // olla de barro en la punta
+        const perfil = [[0, 0], [0.34, 0.04], [0.46, 0.3], [0.34, 0.58], [0.13, 0.66], [0.16, 0.8], [0, 0.82]].map(([x, y]) => new THREE.Vector2(x, y));
+        piezas.push([new THREE.LatheGeometry(perfil, 16).translate(0, P.alto - 0.12, P.cz), mat(C.barro)]);
+      }
+      piezas.forEach(([geo, mt]) => {
+        const im = new THREE.InstancedMesh(geo, mt, lista.length);
+        lista.forEach((t, k) => { t.g.updateMatrixWorld(); im.setMatrixAt(k, m4.copy(t.g.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, t.y, 0))); });
+        im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); scene.add(im);
+      });
+    });
+  }
   const trepadoras = [];
   function armarTrepadoras() {
     const lista = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), az = (a, b) => a + Math.random() * (b - a);
@@ -595,7 +663,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     // viga larga (no llega a la pared del fondo, para no cruzarse con la pantalla), partida donde va el tragaluz o la cúpula
     [[2 - D / 2, hueco[0]], [hueco[1], D / 2]].forEach(([za, zb]) => caja(0.3, 0.3, zb - za, C.madera, 0, H - 0.47, (za + zb) / 2, { padre: g, solido: false, muro: false }));
     // techo de palma encima de la losa (si baja más, su panza se ve desde adentro)
-    pon("techo", g, 0, H + 0.05, 0, { a: W + 2.4, h: L.pro ? 1.9 : 1.6, f: D + 2.4 });
+    techos.push({ g, pro: L.pro, y: H + 0.3 });   // palapa de paja con fleco (armarTechos)
     // arco pegado al muro: de 0.5 m de fondo (en proporción salía de más de 1 m y se despegaba de la fachada)
     const ARCO_F = 0.5, frenteArco = D / 2 + 0.15 + ARCO_F;
     pon("arco", g, 0, 0, D / 2 + 0.15 + ARCO_F / 2, { a: T.arco[0], h: T.arco[1], f: ARCO_F });
@@ -641,10 +709,16 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         solidoInv(g, 2.4, 0.8, s * (T.arco[0] / 2 + 1.9), D / 2 + 1.7, s * -0.35);
       });
       // cúpula de chukum sobre el techo con un farol de barro calado en la punta
-      const rC = 3.6, cup = new THREE.Mesh(new THREE.SphereGeometry(rC, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), matMuro);
+      // sale de un tambor de chukum que atraviesa la palapa
+      const rC = PALAPA.pro.rTop - 0.05, yC = H + 0.3 + PALAPA.pro.alto + 0.5, cz = PALAPA.pro.cz;
+      const tambor = new THREE.Mesh(new THREE.CylinderGeometry(rC, rC, yC - H, 32, 1, true), matMuro);
+      { const uv = tambor.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * (yC - H) / 2.7); }
+      tambor.position.set(0, (yC + H) / 2, cz); tambor.castShadow = sombras; tambor.userData.est = true; g.add(tambor);
+      const cornisa = new THREE.Mesh(new THREE.TorusGeometry(rC + 0.08, 0.12, 6, 40), mat(C.barro)); cornisa.rotation.x = Math.PI / 2; cornisa.position.set(0, yC, cz); cornisa.userData.est = true; g.add(cornisa);
+      const cup = new THREE.Mesh(new THREE.SphereGeometry(rC, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), matMuro);
       const uvC = cup.geometry.attributes.uv; for (let i = 0; i < uvC.count; i++) uvC.setXY(i, uvC.getX(i) * 7, uvC.getY(i) * 2);
-      cup.position.set(0, H + 0.6, -0.5); cup.castShadow = sombras; cup.userData.est = true; g.add(cup);
-      pon("farol", g, 0, H + 0.55 + rC, -0.5, { h: 1.5 });
+      cup.position.set(0, yC, cz); cup.castShadow = sombras; cup.userData.est = true; g.add(cup);
+      pon("farol", g, 0, yC - 0.05 + rC, cz, { h: 1.5 });
     }
     interior.decorar(L, im);
     L.aMundo = (lx, lz) => ({ x: sl.x + lx * L.cos + lz * L.sin, z: sl.z - lx * L.sin + lz * L.cos });
@@ -694,7 +768,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   jardinesFuera();
   marcaEvento();
   const { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal } = escenarioChico();
-  const piezasListas = cargarPiezas(); armarJardineras(); armarTrepadoras(); interior.armar();
+  const piezasListas = cargarPiezas(); armarJardineras(); armarTrepadoras(); armarTechos(); interior.armar();
   const caminos = new THREE.Mesh(gCintas, matSascab); matSascab.side = THREE.DoubleSide;
   caminos.receiveShadow = sombras; scene.add(caminos);
 
@@ -1017,15 +1091,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     return { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal };
   }
 
-  // ---------- playa (sur): camino desde la puerta, camastros, sombrillas, juegos y el muelle de llegada ----------
+  // ---------- playa (sur): camino desde la puerta, juegos y el muelle de llegada (pendones y palmas en marcaEvento y la selva) ----------
   franja(0, R.seto + 0.5, 0, MUELLE.z0 + 1, 5, "sascab");
   letrero("🏖️  Playa y muelle", 0, 3.6, 100, 6);
-  [-1, 1].forEach((s) => [14, 24, 34].forEach((x, k) => {
-    const z = 122 + (k % 2) * 6, y = orilla(s * x, z);
-    caja(0.9, 0.3, 2.1, "#f6efe3", s * x, y + 0.2, z, { solido: false, muro: false });
-    caja(0.12, 2.6, 0.12, "#f6efe3", s * x + s * 1.2, y + 1.3, z - 0.6, { solido: false, muro: false });
-    const somb = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.7, 10), mat(k % 2 ? "#e2557a" : "#f2b632")); somb.position.set(s * x + s * 1.2, y + 2.8, z - 0.6); somb.castShadow = sombras; somb.userData.est = true; scene.add(somb);
-  }));
   // ---------- muelle de llegada (concepto aprobado: docs/meshy/mundo-wc/muelle/concepto-1.jpg) ----------
   // Pasarela de tablones de tzalam sobre pilotes, procesión de 7 portales de chukum (más altos hacia el mar) que enmarcan la isla,
   // bancas corridas y faroles bajos; al final, mar adentro, un pabellón redondo con palapa ligera, óculo de luz y espejo de agua,
@@ -1300,17 +1368,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   {
     const pintar = (geo, color) => { const c = new THREE.Color(color), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); geo.setAttribute("color", new THREE.BufferAttribute(a, 3)); return geo.index ? geo.toNonIndexed() : geo; };
     const sinUv = (geo) => { geo.deleteAttribute("uv"); return geo; };
-    // palma: tronco delgado y 9 pencas que se arquean hacia abajo
-    const palma = (() => {
-      const partes = [pintar(sinUv(new THREE.CylinderGeometry(0.14, 0.22, 6.2, 7).translate(0, 3.1, 0)), "#8a7056")];
-      for (let k = 0; k < 9; k++) {
-        const p = new THREE.PlaneGeometry(0.75, 3.4, 1, 6), pos = p.attributes.position;
-        for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) + 1.7) / 3.4; pos.setXYZ(i, pos.getX(i) * (1 - t * 0.7), 0.9 * Math.sin(t * 1.4) - 1.6 * t * t, t * 3.2); }
-        p.rotateY((k / 9) * Math.PI * 2 + k * 0.2).translate(0, 6.1, 0);
-        partes.push(pintar(sinUv(p), k % 2 ? "#4f7d3a" : "#5e8e43"));
-      }
-      return mergeGeometries(partes);
-    })();
+    // palmas cocoteras: js/palmas.js (tronco curvo, pencas en V con foliolos calados, cocos; se mecen)
+    const palmas = crearPalmas({ scene, sombras, ligero, tiempo: tiempoAgua });
     // ceiba: tronco ancho con contrafuertes y copa en sombrilla
     const ceiba = (() => {
       const partes = [pintar(sinUv(new THREE.CylinderGeometry(0.45, 0.9, 7, 9).translate(0, 3.5, 0)), "#9c9488")];
@@ -1334,12 +1393,27 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const cerca = r > arena - 9, tira = rnd(), tipo = cerca ? (tira < 0.55 ? "uva" : "palma") : tira < 0.22 ? "ceiba" : tira < 0.85 ? "palma" : "uva";
       const e = tipo === "ceiba" ? 0.8 + rnd() * 0.5 : 0.75 + rnd() * 0.5, y = altura(x, z);
       m4.compose(v.set(x, y - 0.05, z), q.setFromEuler(eu.set(tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0, rnd() * 6.28, tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0)), s.set(e, e, e));
-      especies[tipo].push(m4.clone());
+      if (tipo === "palma") palmas.poner(x, y, z, { e, variante: rnd() < 0.6 ? 0 : 1 }); else especies[tipo].push(m4.clone());
       if (tipo !== "uva") solidos.push({ tipo: "disco", cx: x, cz: z, r: tipo === "ceiba" ? 1.1 * e : 0.35 });
     }
     plantasJardin.forEach((p) => { const e = 0.5 + rnd() * 0.3; especies.uva.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, altura(p.x, p.z) - 0.05, p.z), q.setFromEuler(eu.set(0, rnd() * 6.28, 0)), new THREE.Vector3(e, e, e))); });
     const matSelva = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
-    [["palma", palma], ["ceiba", ceiba], ["uva", uva]].forEach(([n, geo]) => {
+    // palmas en la arena, inclinadas hacia el mar; nunca entre el muelle y las letras «ISLA YAXCHÉ»
+    const enPlaya = [];
+    for (let k = 0; k < 900 && enPlaya.length < (ligero ? 34 : 54); k++) {
+      const a = rnd() * Math.PI * 2, r0 = COSTA(a) - PLAYA(a), r = r0 + 1.5 + rnd() * Math.max(0.5, PLAYA(a) - 4.5), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (z > 0 && Math.abs(x) < 10) continue;
+      if (Math.hypot(x + 15.5, z - 119) < 24 || (x > -40 && x < 2 && z > 100)) continue;
+      if (z > 88 && z < 112 && Math.abs(x) > 14 && Math.abs(x) < 66) continue;
+      if (Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1 + 6 || Math.hypot(x - sp.x, z - sp.z) < 15) continue;
+      if (JARDINES.some((j) => Math.hypot(x - j.r * Math.cos(j.a), z - j.r * Math.sin(j.a)) < j.rj + 4)) continue;
+      if (PENDONES.some(([px, pz]) => Math.hypot(x - px, z - pz) < 4) || enPlaya.some((p) => Math.hypot(x - p.x, z - p.z) < 5.5)) continue;
+      enPlaya.push({ x, z });
+      palmas.poner(x, altura(x, z), z, { ry: -a + (rnd() - 0.5) * 0.6, variante: rnd() < 0.5 ? 1 : 2 });
+      solidos.push({ tipo: "disco", cx: x, cz: z, r: 0.35 });
+    }
+    palmas.armar();
+    [["ceiba", ceiba], ["uva", uva]].forEach(([n, geo]) => {
       const im = new THREE.InstancedMesh(geo, matSelva, especies[n].length); especies[n].forEach((mm, k) => im.setMatrixAt(k, mm));
       im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); scene.add(im);
     });
@@ -1460,6 +1534,22 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     portadaMedallon = M;
   }
 
+  // ---------- pendones altos del festival: mástil de tzalam, travesaño y manta con el logo por los dos lados, mirando al muelle ----------
+  {
+    const n = PENDONES.length, tex = texBanderola(ligero), alfa = alfaBanderola();
+    const mb = new THREE.MeshStandardMaterial({ map: tex, alphaMap: alfa, alphaTest: 0.5, roughness: 0.95, side: THREE.DoubleSide, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.15 });
+    mb.onBeforeCompile = (sh) => {   // la manta se mece desde el travesaño
+      sh.uniforms.uT = tiempoAgua;
+      sh.vertexShader = "uniform float uT;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat f = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.3, b = (5.3 - position.y) / 2.4;\ntransformed.z += (sin(uT * 1.6 + f) * 0.18 + sin(uT * 3.3 + f * 2.0) * 0.05) * b * b;");
+    };
+    const geoManta = new THREE.PlaneGeometry(1.2, 2.4, 1, 6);
+    const partes = [[new THREE.CylinderGeometry(0.06, 0.08, 5.8, 8).translate(0, 2.9, 0), matMadera], [new THREE.BoxGeometry(1.5, 0.07, 0.07).translate(0, 5.35, 0), matMadera],
+      [new THREE.SphereGeometry(0.13, 10, 8).translate(0, 5.9, 0), mat(C.barro)], [new THREE.BoxGeometry(0.55, 0.4, 0.55).translate(0, 0.2, 0), matMuro], [geoManta.clone().translate(0, 4.1, 0.07), mb]];
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), uno = new THREE.Vector3(1, 1, 1), eje = new THREE.Vector3(0, 1, 0);
+    const mats = PENDONES.map(([x, z]) => m4.compose(v.set(x, altura(x, z) - 0.05, z), q.setFromAxisAngle(eje, Math.atan2(-x, 150 - z)), uno).clone());
+    partes.forEach(([geo, mt]) => { const im = new THREE.InstancedMesh(geo, mt, n); mats.forEach((mm, k) => im.setMatrixAt(k, mm)); im.castShadow = sombras; im.computeBoundingSphere(); scene.add(im); });
+    PENDONES.forEach(([x, z]) => solidos.push({ tipo: "disco", cx: x, cz: z, r: 0.35 }));
+  }
   // ---------- papel picado y banderolas del Wellness Business Summit ----------
   // Papel picado: cuerdas que cruzan el camino a la playa. Cada hoja es una instancia con su celda del
   // atlas y se mece con el viento en el sombreador.

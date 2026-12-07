@@ -56,7 +56,7 @@ const reloj = crearReloj(params);
 const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, +(params.get("venados") ?? (tactil ? 4 : 6)))), ligero, sombras });
 const nParam = (n, def) => Math.max(0, Math.min(12, +(params.get(n) ?? def)));
 const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texTexto, reloj, eventos: EVENTOS, milagro: () => milagro });
-const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 3 : 5), tortugas: nParam("tortugas", tactil ? 2 : 4) });
+const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 6 : 10), tortugas: nParam("tortugas", tactil ? 2 : 4) });
 const palomas = crearPalomas(scene, mundo, { ligero, sombras, grupos: nParam("palomas", tactil ? 3 : 5) });   // grupos de palomas blancas en el centro
 const recorrido = crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar: (t, ms) => aviso(t, ms), alMagia: magiaRecorrido });   // recorrido aéreo con las palomas
 const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
