@@ -56,7 +56,7 @@ const dentroIsla = (x, z) => enMuelle(x, z) || Math.hypot(x, z) < COSTA(Math.ata
 const PUENTES = [-90, -40, -140, 90, 40, 140].map((g) => g * RAD);      // ángulo atan2(z, x): -90 = norte, 90 = sur
 const PRO_K = [1, 21, 5, 6, 16, 17, 10, 12];
 export const SLOTS = 50, FILAS_MAX = 5;
-const C = { muro: "#ece5d8", pisoLocal: "#efe8dc", piedra: "#e3d7c2", isla: "#e9dfcd", pasto: "#a9bd92", pastoDentro: "#b7c99c", agua: "#7fb6d9", juegos: "#a8d5cd", convivir: "#bccb9f", oscuro: "#2b2622", madera: "#9a7a58", hoja: "#6f9a5c", seto: "#7f9c68", tronco: "#9a5634", barro: "#c8693e" };
+const C = { muro: "#ece5d8", pisoLocal: "#efe8dc", piedra: "#e3d7c2", isla: "#e9dfcd", pasto: "#a9bd92", pastoDentro: "#b7c99c", agua: "#5cbccb", juegos: "#a8d5cd", convivir: "#bccb9f", oscuro: "#2b2622", madera: "#9a7a58", hoja: "#6f9a5c", seto: "#7f9c68", tronco: "#9a5634", barro: "#c8693e" };
 
 // Punto de luz suave (para halos, luciérnagas y chispas)
 const brillos = {};
@@ -209,11 +209,35 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // pisos donde caminas: paseo de laja de caliza, caminos de sascab, pasto y arena
   const matLaja = new THREE.MeshStandardMaterial({ map: foto("laja"), roughness: 0.85 });
   const matSascab = new THREE.MeshStandardMaterial({ map: foto("sascab"), roughness: 0.95 });
-  const TAM = { laja: 4.5, sascab: 3, pasto: 6, arena: 4 };   // metros que cubre cada foto
+  const TAM = { laja: 4.5, sascab: 3, pasto: 1.6, arena: 4 };   // metros que cubre cada foto
   // el pasto se mezcla consigo mismo a otra escala para que no se note la repetición, y se baja de tono
-  const PASTO_GLSL = "(mix(texture2D(map, vMapUv), texture2D(map, vMapUv * 0.29 + 0.37), 0.45) * vec4(0.86, 0.9, 0.78, 1.0))";
+  const PASTO_GLSL = "(mix(texture2D(map, vMapUv), texture2D(map, vMapUv * 0.23 + 0.37), 0.45) * vec4(0.86, 0.9, 0.78, 1.0))";
   const matPasto = new THREE.MeshStandardMaterial({ map: foto("pasto"), roughness: 1 });
   matPasto.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= " + PASTO_GLSL + ";"); };
+
+  // agua con ondas que se mueven y destellos de luz (sin textura: se calcula en el sombreador con la posición en el mundo)
+  const tiempoAgua = { value: 0 };
+  function aguaViva(m, escala, fuerza = 1) {
+    m.roughness = 0.18; m.metalness = 0.05;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = tiempoAgua; sh.uniforms.uEsc = { value: escala }; sh.uniforms.uF = { value: fuerza };
+      sh.vertexShader = "varying vec3 vMundo;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = "uniform float uT;\nuniform float uEsc;\nuniform float uF;\nvarying vec3 vMundo;\n" + sh.fragmentShader
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          vec2 pa = vMundo.xz * uEsc;
+          float w1 = sin(pa.x * 1.7 + uT * 0.9 + sin(pa.y * 1.3 + uT * 0.6) * 1.6);
+          float w2 = sin(pa.y * 1.9 - uT * 0.7 + sin(pa.x * 1.1 - uT * 0.5) * 1.6);
+          float ola = w1 * w2;
+          float luz = pow(1.0 - abs(ola), 7.0) + pow(1.0 - abs(sin(pa.x * 0.9 - pa.y * 1.2 + uT * 0.8)), 18.0) * 0.6;
+          diffuseColor.rgb *= 0.9 + 0.1 * ola;
+          diffuseColor.rgb += vec3(0.82, 0.96, 1.0) * luz * 0.22 * uF;`)
+        .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
+          vec2 pn = vMundo.xz * uEsc;
+          normal = normalize(normal + (viewMatrix * vec4(cos(pn.x * 2.1 + uT * 1.1) * 0.12 * uF, 0.0, sin(pn.y * 2.4 - uT * 0.9) * 0.12 * uF, 0.0)).xyz);`);
+    };
+    return m;
+  }
+  aguaViva(mat(C.agua), 0.9);
 
   // ---------- suelo y límites ----------
   piso(uvMundo(new THREE.CircleGeometry(R.seto, 96), TAM.pasto), matPasto, 0, 0, 0.008);
@@ -595,7 +619,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   for (let i = 0; i <= 96; i++) { const t = (i / 96) * Math.PI * 2; i ? formaMar.lineTo(420 * Math.cos(t), 420 * Math.sin(t)) : formaMar.moveTo(420, 0); }
   for (let i = 0; i <= 256; i++) { const t = (i / 256) * Math.PI * 2, r = COSTA(t) - 0.5, x = r * Math.cos(t), y = -r * Math.sin(t); i ? hueco.lineTo(x, y) : hueco.moveTo(x, y); }
   formaMar.holes.push(hueco);
-  const mar = new THREE.Mesh(new THREE.ShapeGeometry(formaMar), new THREE.MeshStandardMaterial({ color: "#6cc0cf", roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false }));
+  const mar = new THREE.Mesh(new THREE.ShapeGeometry(formaMar), aguaViva(new THREE.MeshStandardMaterial({ color: "#6cc0cf", transparent: true, opacity: 0.74, depthWrite: false }), 0.45, 1.2));
   mar.rotation.x = -Math.PI / 2; mar.position.y = MAR; mar.renderOrder = 1; scene.add(mar);
   // cielo de atardecer (rosa abajo, lila arriba) que sigue a la cámara, y un mar de nubes en el horizonte, como en Sky
   const cielo = new THREE.Mesh(new THREE.SphereGeometry(350, 32, 16), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
@@ -644,7 +668,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   piso(uvMundo(plano(AUD.foso * 2, AUD.z - AUD.fondo), TAM.laja), matLaja, 0, (AUD.z + AUD.fondo) / 2, AUD.piso);
   for (let i = 0; i < (AUD.r1 - AUD.r0) / AUD.huella; i++) {
     const r = AUD.r0 + AUD.huella * i, y = AUD.piso + (i + 1) * AUD.alto;
-    piso(uvMundo(new THREE.RingGeometry(r, r + AUD.huella, 48, 1, Math.PI, Math.PI), TAM.laja), matLaja, AUD.x, AUD.z, y);
+    piso(uvMundo(new THREE.RingGeometry(r, r + AUD.huella, 48, 1, Math.PI, Math.PI), TAM.laja), matLaja, AUD.x, AUD.z, y + 0.03);   // +3 cm: la de arriba queda al nivel del pasto y se asomaba
     const cont = new THREE.Mesh(new THREE.CylinderGeometry(r, r, AUD.alto, 48, 1, true, -Math.PI / 2, Math.PI), mat("#cdbb9c", { side: THREE.DoubleSide }));
     cont.position.set(AUD.x, y - AUD.alto / 2, AUD.z); cont.userData.est = true; scene.add(cont);
   }
@@ -744,18 +768,26 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       pos.push(p);
     }
     [-1, 1].forEach((s) => pos.push(spotG.localToWorld(new THREE.Vector3(s * 5.6, 0, -6))));     // escenario chico
-    const n = pos.length, m4 = new THREE.Matrix4();
-    const postes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.1, 3.2, 6), mat("#5b4a3c"), n);
+    // pilar de chukum (base ancha, fuste y remate de madera) con el farol de barro calado encima; el foco va dentro del farol
+    const n = pos.length, m4 = new THREE.Matrix4(), ALTO = 2.3, FAROL = 0.95;
+    const geoBase = new THREE.BoxGeometry(0.62, 0.32, 0.62), geoFuste = new THREE.BoxGeometry(0.4, ALTO - 0.32 - 0.1, 0.4), geoRemate = new THREE.BoxGeometry(0.58, 0.1, 0.58);
+    const uvCaja = (geo, w, h) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 1.6, uv.getY(i) * h / 1.6); return geo; };
+    uvCaja(geoFuste, 0.4, ALTO); uvCaja(geoBase, 0.62, 0.32);
+    const bases = new THREE.InstancedMesh(geoBase, matMuro, n), fustes = new THREE.InstancedMesh(geoFuste, matMuro, n), remates = new THREE.InstancedMesh(geoRemate, matMadera, n);
     const focoMat = new THREE.MeshStandardMaterial({ color: "#fff1d0", emissive: "#ffb45c", emissiveIntensity: 0, roughness: 0.4 });
-    const focos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 10, 8), focoMat, n);
+    const focos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 8), focoMat, n);
     const halo = new Float32Array(n * 3);
     pos.forEach((p, k) => {
-      const y = altura(p.x, p.z);
-      m4.makeTranslation(p.x, y + 1.6, p.z); postes.setMatrixAt(k, m4);
-      m4.makeTranslation(p.x, y + 3.3, p.z); focos.setMatrixAt(k, m4);
-      halo.set([p.x, y + 3.3, p.z], k * 3);
+      const y = altura(p.x, p.z), ry = Math.atan2(p.x, p.z);
+      m4.makeRotationY(ry).setPosition(p.x, y + 0.16, p.z); bases.setMatrixAt(k, m4);
+      m4.makeRotationY(ry).setPosition(p.x, y + 0.32 + (ALTO - 0.42) / 2, p.z); fustes.setMatrixAt(k, m4);
+      m4.makeRotationY(ry).setPosition(p.x, y + ALTO - 0.05, p.z); remates.setMatrixAt(k, m4);
+      m4.makeTranslation(p.x, y + ALTO + FAROL * 0.42, p.z); focos.setMatrixAt(k, m4);
+      pon("farol", scene, p.x, y + ALTO, p.z, { h: FAROL, ry });
+      halo.set([p.x, y + ALTO + FAROL * 0.42, p.z], k * 3);
     });
-    postes.castShadow = sombras; scene.add(postes, focos);
+    [bases, fustes, remates].forEach((im) => { im.castShadow = sombras; im.receiveShadow = sombras; });
+    scene.add(bases, fustes, remates, focos);
     const gHalo = new THREE.BufferGeometry(); gHalo.setAttribute("position", new THREE.BufferAttribute(halo, 3));
     const haloMat = new THREE.PointsMaterial({ map: texBrillo("#ffc77a"), size: 3.4, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     const halos = new THREE.Points(gHalo, haloMat); halos.visible = false; scene.add(halos);
@@ -917,6 +949,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   let reloj = 0, relojCarga = 1;
   function animar(t, dt, yo) {
+    tiempoAgua.value = t;
     reloj += dt; relojCarga += dt;
     if (relojCarga > 0.5) {
       relojCarga = 0;

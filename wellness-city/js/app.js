@@ -23,10 +23,10 @@ const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 // ---------- escena ----------
 const canvas = $("#escena");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, tactil ? 1.75 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, tactil ? 1.6 : 1.5));   // más no se nota y cuesta mucho
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const sombras = !tactil;                       // en compu con sombras; en celular sin ellas por ahora (rendimiento)
-renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = THREE.PCFShadowMap;   // la suave costaba el doble y casi no se nota
 const scene = new THREE.Scene();
 const CIELO = "#f2e4dc";
 scene.background = new THREE.Color(CIELO); scene.fog = new THREE.Fog(CIELO, 80, 240);
@@ -602,6 +602,36 @@ const medidor = prueba ? $("#medidor") : null;
 if (medidor) medidor.hidden = false;
 let cuadros = 0, tMed = 0;
 
+// ---------- personajes y animales lejanos: sin sombra y, muy lejos, sin dibujar (son lo que más pesa) ----------
+const animados = [], miosAnim = new Set(), vAnim = new THREE.Vector3();
+let tAnim = 0, tListaAnim = 0;
+function repartirAnimados(dt) {
+  tListaAnim -= dt; tAnim -= dt;
+  if (tListaAnim <= 0) {                     // los modelos llegan poco a poco: se vuelve a juntar la lista cada 3 s
+    tListaAnim = 3; animados.length = 0; miosAnim.clear();
+    yo.g.traverse((o) => o.isSkinnedMesh && miosAnim.add(o));
+    scene.traverse((o) => { if (o.isSkinnedMesh && !miosAnim.has(o)) animados.push(o); });
+  }
+  if (tAnim > 0) return; tAnim = 0.25;
+  const p = (mirador ? camera : yo.g).position;
+  for (const o of animados) {
+    o.getWorldPosition(vAnim);
+    const d = Math.hypot(vAnim.x - p.x, vAnim.z - p.z);
+    o.visible = d < (mirador ? 160 : 68); o.castShadow = sombras && d < 26;
+  }
+}
+
+// si va lento varios segundos seguidos, baja la resolución (una vez por paso, hasta 1)
+let tLento = 0, tMuestra = 0, cuadrosMuestra = 0;
+function calidadAuto(dt) {
+  tMuestra += dt; cuadrosMuestra++;
+  if (tMuestra < 2) return;
+  const fps = cuadrosMuestra / tMuestra; tMuestra = 0; cuadrosMuestra = 0;
+  tLento = fps < 32 && !document.hidden ? tLento + 2 : 0;
+  const pr = renderer.getPixelRatio();
+  if (tLento >= 6 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); tLento = 0; }
+}
+
 // ---------- ciclo ----------
 let previo = performance.now();
 function cuadro(ahora) {
@@ -626,6 +656,8 @@ function cuadro(ahora) {
   revisarAsiento();
   colocarCamara(dt);
   mundo.animar(t, dt, yo.g.position);
+  repartirAnimados(dt);
+  calidadAuto(dt);
   if (aro.visible) aro.rotation.z += dt * 2;
   sonidos(dt);
   renderer.render(scene, camera);
