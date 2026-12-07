@@ -10,6 +10,7 @@ import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
 import { crearMariposas } from "./mariposas.js";
 import { crearColibries } from "./colibries.js";
 import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
+import { HISTORIA } from "./historia.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -93,6 +94,7 @@ function alternarMirador() {
   if (mirador) { yo.parar(); aro.visible = false; }
 }
 $("#mirador").onclick = alternarMirador;
+$("#historia").onclick = () => modal(HISTORIA);
 // ---------- sentarse a ver una pantalla (auditorio y escenario chico) ----------
 // Caminas a la grada o cojín más cercano, te sientas y la cámara se pone detrás de ti con la pantalla centrada. Moverte te levanta.
 let viendo = null;
@@ -356,6 +358,7 @@ function cambiarZona(z) {
   if (zona && z.id === zona.id && z.L === zona.L) return;
   zona = z; $("#zona").textContent = z.nombre; barraLocal();
   $("#mirador").hidden = z.id !== "isla" && !mirador;
+  $("#historia").hidden = z.id !== "isla" || !!mirador;
   if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: sube al mirador para ver toda la Isla Yaxché desde arriba", 3600); }
   const L = z.L;
   if (L && !saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`¡Bienvenido a ${L.m.nombre}! Si necesitas algo, toca «Información» abajo.`, 3600); }

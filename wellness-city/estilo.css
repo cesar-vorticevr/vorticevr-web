@@ -144,6 +144,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .mirador { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); box-shadow: var(--sombra); background: #6f9a5c; }
 .mirador[hidden] { display: none; }
 .sentarse { background: #c8693e; }
+/* Historia de Yaxché: brilla tantito, como guiño para que la toquen */
+.btn-historia { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px); overflow: hidden; color: #fff8ea; border: 1px solid rgba(255,226,160,.75);
+  background: linear-gradient(135deg, #9a6440, #7a4a2c 55%, #a8703f); animation: hist-pulso 2.6s ease-in-out infinite; }
+.btn-historia::after { content: ""; position: absolute; inset: -40% auto -40% -60%; width: 40%; transform: skewX(-20deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,240,200,.75), transparent); animation: hist-brillo 3.4s ease-in-out infinite; }
+.btn-historia::before { content: "✦"; position: absolute; top: -2px; right: 8px; font-size: 11px; color: #ffe3a0; text-shadow: 0 0 6px #ffd47a; animation: hist-chispa 1.7s ease-in-out infinite; }
+@keyframes hist-pulso { 0%, 100% { box-shadow: var(--sombra), 0 0 0 0 rgba(255,205,120,0); } 50% { box-shadow: var(--sombra), 0 0 18px 4px rgba(255,205,120,.6); } }
+@keyframes hist-brillo { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+@keyframes hist-chispa { 0%, 100% { opacity: .2; transform: scale(.7) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { .btn-historia, .btn-historia::after, .btn-historia::before { animation: none; } }
+.historia p, .historia li { line-height: 1.55; margin: 6px 0; }
+.historia ul { padding-left: 18px; }
+.hist-cab { color: #8a5a3c; font-weight: 600; letter-spacing: .04em; }
 .enfocar { background: rgba(43, 38, 34, .78); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px); }
 .en-mirador .stick, .en-mirador .ayuda { display: none; }
 

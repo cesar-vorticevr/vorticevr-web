@@ -12,6 +12,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { ARREGLOS } from "./datos.js";
+import { FontLoader } from "three/addons/loaders/FontLoader.js";
+import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texLetrero } from "./marca-evento.js";
 
 export const TIPOS = {
   normal: { W: 12, D: 12, H: 6, P: 5.2, arco: [7.4, 5.1], pant: 8.4, pantY: 3.2, pared: { largo: 10, alto: 3.1, y0: 0.6 }, videos: 2, cartel: [3, 2], celda: 128 },
@@ -197,7 +200,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     scene.add(sp); sprites.push(sp); return sp;
   }
   function placa(txt, padre, x, y, z, ancho, opc = {}) {
-    const t = texTexto(txt, opc), m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, ancho * (t.image.height / t.image.width)), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
+    const t = texTexto(txt, opc), m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, ancho * (t.image.height / t.image.width)), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, transparent: !opc.fondo }));   // sin fondo: solo las letras
     m.position.set(x, y, z); padre.add(m); return m;
   }
   function pantalla(padre, ancho, x, y, z, datos) {
@@ -667,6 +670,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   const plantasJardin = [];   // arbustos que rodean cada jardín (se instancian con la uva de mar)
   jardinesFuera();
+  marcaEvento();
   const piezasListas = cargarPiezas(); armarJardineras(); armarTrepadoras();
   const caminos = new THREE.Mesh(gCintas, matSascab); matSascab.side = THREE.DoubleSide;
   caminos.receiveShadow = sombras; scene.add(caminos);
@@ -1233,6 +1237,23 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     });
   }
 
+  // ---------- estela de Yaxché: a un lado del árbol (entre el puente sur y el del sureste), con las dos caras talladas ----------
+  {
+    const a = 62 * RAD, rr = 7.9, p = enAng(rr, a), W = 2.0, H = W * 1.85, D = 0.34;
+    const E = new THREE.Group(); E.position.set(p.x, altura(p.x, p.z), p.z); E.rotation.y = Math.atan2(p.x, p.z); scene.add(E);
+    caja(2.7, 0.24, 1.15, matMuro, 0, 0.12, 0, { padre: E, tam: 1.6 });
+    caja(2.36, 0.2, 0.86, matMuro, 0, 0.34, 0, { padre: E, tam: 1.6 });
+    caja(2.4, 0.05, 0.9, mat(C.barro), 0, 0.465, 0, { padre: E, solido: false, muro: false });
+    const forma = new THREE.Shape(); forma.moveTo(-W / 2, 0); forma.lineTo(-W / 2, H - W / 2); forma.absarc(0, H - W / 2, W / 2, Math.PI, 0, true); forma.lineTo(W / 2, 0); forma.lineTo(-W / 2, 0);
+    const cuerpo = new THREE.ExtrudeGeometry(forma, { depth: D, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 28 });
+    cuerpo.translate(0, 0, -D / 2);
+    const mc = new THREE.Mesh(cuerpo, matMuro); mc.position.y = 0.49; mc.castShadow = mc.receiveShadow = sombras; E.add(mc);
+    const tEst = texEstela(ligero), cara = new THREE.ShapeGeometry(forma, 28), uv = cara.attributes.uv, ps = cara.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) + W / 2) / W, ps.getY(i) / H);
+    const matEst = new THREE.MeshStandardMaterial({ map: tEst, roughness: 0.9, emissive: "#ffffff", emissiveMap: tEst, emissiveIntensity: 0.16 });
+    [1, -1].forEach((s) => { const m = new THREE.Mesh(cara, matEst); m.position.set(0, 0.49, s * (D / 2 + 0.035)); if (s < 0) m.rotation.y = Math.PI; m.receiveShadow = sombras; E.add(m); });
+  }
+
   // ---------- faroles (se encienden de noche; los maneja ciclo.js) ----------
   const faroles = (() => {
     const pos = [];
@@ -1273,6 +1294,97 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const halos = new THREE.Points(gHalo, haloMat); halos.visible = false; scene.add(halos);
     return { focoMat, haloMat, halos, pos };
   })();
+
+  // ---------- marca del evento en la llegada: letras monumentales «ISLA YAXCHÉ» y arco de bienvenida de tzalam ----------
+  // (se llama antes de armarTrepadoras para que la buganvilia suba por el arco)
+  function marcaEvento() {
+    // letras de chukum con la cara pintada de flores de Metepec, sobre un zócalo en la arena, mirando a quien llega por el muelle
+    const LX = -12.5, LZ = 118, L = new THREE.Group();
+    L.position.set(LX, altura(LX, LZ), LZ); L.rotation.y = 0.42; scene.add(L);
+    caja(8.6, 0.36, 1.5, matMuro, 0, 0.18, 0.15, { padre: L, tam: 1.6 });
+    caja(8.8, 0.06, 1.62, mat(C.barro), 0, 0.39, 0.15, { padre: L, solido: false, muro: false });
+    new FontLoader().loadAsync("modelos/fuentes/optimer_bold.typeface.json").then((fuente) => {
+      const flores = texFlores(ligero); flores.repeat.set(0.55, 0.55);
+      const matCara = new THREE.MeshStandardMaterial({ map: flores, roughness: 0.75, emissive: "#ffffff", emissiveMap: flores, emissiveIntensity: 0.1 });
+      const matLado = new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#f6eedf", roughness: 0.9 });
+      [["YAXCHÉ", 1.5, 0.42], ["ISLA", 1.15, 2.02]].forEach(([txt, tam, y]) => {
+        const geo = new TextGeometry(txt, { font: fuente, size: tam, height: 0.5, curveSegments: ligero ? 3 : 6, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 2 });
+        geo.computeBoundingBox(); const bb = geo.boundingBox;
+        geo.translate(-(bb.max.x + bb.min.x) / 2, 0, -0.25);
+        const m = new THREE.Mesh(geo, [matCara, matLado]); m.position.y = y; m.castShadow = m.receiveShadow = sombras; L.add(m);
+      });
+    }).catch(() => placa("ISLA YAXCHÉ", L, 0, 1.4, 0.4, 7, { color: "#5a3420", peso: 700, tam: 120 }));
+    // arco de bienvenida donde el muelle llega a la arena: postes de tzalam sobre dados de chukum, dos vigas y el letrero de manta
+    const AZ = 121, AX = 2.75, A = new THREE.Group(); A.position.set(0, altura(0, AZ), AZ); scene.add(A);
+    [-1, 1].forEach((s) => {
+      caja(0.86, 0.9, 0.86, matMuro, s * AX, 0.45, 0, { padre: A, tam: 1.6 });
+      caja(0.42, 4.5, 0.42, matMadera, s * AX, 3.1, 0, { padre: A });
+      caja(0.95, 0.08, 0.95, mat(C.barro), s * AX, 0.93, 0, { padre: A, solido: false, muro: false });
+    });
+    caja(7.3, 0.34, 0.5, matMadera, 0, 5.5, 0, { padre: A, solido: false });
+    caja(6.6, 0.2, 0.34, matMadera, 0, 5.05, 0, { padre: A, solido: false });
+    [-1, 1].forEach((s) => caja(0.16, 0.7, 0.16, matMadera, s * (AX - 0.45), 4.75, 0, { padre: A, solido: false, muro: false, ry: s * 0.6 }));   // tornapuntas
+    const letrero = (tex, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6 / 7.5), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.15 })); m.position.set(0, 4.45, z); m.rotation.y = ry; A.add(m); };
+    letrero(texLetrero(ligero, "WELLNESS BUSINESS SUMMIT", "Bienvenidos a la Isla Yaxché · Vórtice VR"), 0.03, 0);
+    letrero(texLetrero(ligero, "WELLNESS BUSINESS SUMMIT", "Gracias por venir a la Isla Yaxché · Vórtice VR"), -0.03, Math.PI);
+    const cuerdas = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.03, 0.03), mat(C.oscuro)); cuerdas.position.set(0, 4.82, 0); A.add(cuerdas);
+  }
+
+  // ---------- papel picado y banderolas del Wellness Business Summit ----------
+  // Papel picado: cuerdas que cruzan el camino a la playa. Cada hoja es una instancia con su celda del
+  // atlas y se mece con el viento en el sombreador.
+  {
+    const cuerdas = [];   // [x0, z0, x1, z1, y]
+    for (let z = 96; z <= 126; z += 10) cuerdas.push([-3.6, z, 3.6, z, 3.5]);   // solo de lado a lado y altas: a lo largo tapaban la vista de la cámara
+    const HW = 0.34, HH = 0.42, hojas = [], lineas = [];
+    cuerdas.forEach(([x0, z0, x1, z1, y]) => {
+      const l = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(l / 0.46), ry = -Math.atan2(z1 - z0, x1 - x0), cae = Math.min(0.35, l * 0.05);
+      const y0 = Math.max(altura(x0, z0), altura(x1, z1)) + y, yb = (t) => y0 - cae * 4 * t * (1 - t);
+      for (let i = 0; i <= 16; i++) { const t0 = i / 16, t1 = (i + 1) / 16; if (i < 16) lineas.push(x0 + (x1 - x0) * t0, yb(t0), z0 + (z1 - z0) * t0, x0 + (x1 - x0) * t1, yb(t1), z0 + (z1 - z0) * t1); }
+      for (let i = 1; i < n; i++) { const t = i / n; hojas.push({ x: x0 + (x1 - x0) * t, y: yb(t), z: z0 + (z1 - z0) * t, ry, c: (hojas.length * 7 + i) % 6 }); }
+    });
+    const pp = texPapel(ligero), geo = new THREE.PlaneGeometry(HW, HH); geo.translate(0, -HH / 2, 0);
+    const celda = new Float32Array(hojas.length * 3);
+    hojas.forEach((h, k) => celda.set([(h.c % 3) / 3, h.c < 3 ? 0.5 : 0, k * 1.37], k * 3));
+    geo.setAttribute("iCelda", new THREE.InstancedBufferAttribute(celda, 3));
+    const mp = new THREE.MeshStandardMaterial({ map: pp.color, alphaMap: pp.alfa, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9, emissive: "#ffffff", emissiveMap: pp.color, emissiveIntensity: 0.2 });
+    mp.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = tiempoAgua;
+      sh.vertexShader = "attribute vec3 iCelda;\nuniform float uT;\n" + sh.vertexShader
+        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvMapUv = uv * vec2(1.0 / 3.0, 0.5) + iCelda.xy;\nvAlphaMapUv = vMapUv;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat mece = sin(uT * 1.7 + iCelda.z) * 0.32 + sin(uT * 3.1 + iCelda.z * 2.0) * 0.08;\ntransformed = vec3(transformed.x, transformed.y * cos(mece), -transformed.y * sin(mece));");
+    };
+    const im = new THREE.InstancedMesh(geo, mp, hojas.length), m4 = new THREE.Matrix4();
+    hojas.forEach((h, k) => { m4.makeRotationY(h.ry).setPosition(h.x, h.y, h.z); im.setMatrixAt(k, m4); });
+    im.computeBoundingSphere(); scene.add(im);
+    const gl = new THREE.BufferGeometry(); gl.setAttribute("position", new THREE.Float32BufferAttribute(lineas, 3));
+    scene.add(new THREE.LineSegments(gl, new THREE.LineBasicMaterial({ color: "#6b5440" })));
+  }
+  // Banderolas de manta en los faroles (no en los bajos del muelle): un brazo de madera y la manta con el logo, que se ve de los dos
+  // lados y queda de frente a quien camina.
+  {
+    const lista = faroles.pos.filter((p) => !p.alto), n = lista.length, W = 0.56, H = 1.12;
+    const tex = texBanderola(ligero), alfa = alfaBanderola();
+    const mb = new THREE.MeshStandardMaterial({ map: tex, alphaMap: alfa, alphaTest: 0.5, roughness: 0.95, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.15 });
+    const frente = new THREE.InstancedMesh(new THREE.PlaneGeometry(W, H), mb, n), atras = new THREE.InstancedMesh(new THREE.PlaneGeometry(W, H), mb, n);
+    const brazos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.78, 0.05, 0.05), matMadera, n * 2);
+    const m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4();
+    lista.forEach((p, k) => {
+      const r = Math.hypot(p.x, p.z);
+      let dx, dz;
+      if (Math.abs(p.x) < 5 && p.z > 90) { dx = Math.sign(p.x) || 1; dz = 0; }                       // camino a la playa: hacia afuera del camino
+      else if (r > R.isla - 3 && r < R.agua + 3) {                                                    // entradas de puente: hacia afuera del puente
+        const b = PUENTES.reduce((m, bb) => (Math.abs(difAng(bb, Math.atan2(p.z, p.x))) < Math.abs(difAng(m, Math.atan2(p.z, p.x))) ? bb : m));
+        const ax = Math.cos(b), az = Math.sin(b), d = p.x * ax + p.z * az; dx = p.x - ax * d; dz = p.z - az * d; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      } else { dx = p.x / r; dz = p.z / r; }
+      const y = altura(p.x, p.z), ry = -Math.atan2(dz, dx), cx = p.x + dx * 0.62, cz = p.z + dz * 0.62;
+      m4.makeRotationY(ry).setPosition(cx, y + 1.42, cz); frente.setMatrixAt(k, m4);
+      m5.makeRotationY(ry + Math.PI).setPosition(cx, y + 1.42, cz); atras.setMatrixAt(k, m5);
+      m4.makeRotationY(ry).setPosition(p.x + dx * 0.55, y + 2.0, p.z + dz * 0.55); brazos.setMatrixAt(k * 2, m4);
+      m4.makeRotationY(ry).setPosition(p.x + dx * 0.55, y + 0.88, p.z + dz * 0.55); brazos.setMatrixAt(k * 2 + 1, m4);
+    });
+    [frente, atras, brazos].forEach((im) => { im.castShadow = sombras; im.computeBoundingSphere(); scene.add(im); });
+  }
 
   // ---------- choques (cajas giradas) y unión de piezas fijas ----------
   scene.updateMatrixWorld(true);
