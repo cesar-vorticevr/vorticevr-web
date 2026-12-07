@@ -1,0 +1,667 @@
+// Wellness City (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
+import * as THREE from "three";
+import { MARCAS, ARREGLOS } from "./datos.js";
+import { crearMundo, dibujarProducto, dibujarCartel, texTexto } from "./mundo.js";
+import { crearJugador, crearVisitantes, crearAnfitrionas } from "./gente.js";
+import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
+import { crearVenados } from "./animales.js";
+import { crearFauna } from "./fauna.js";
+import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
+import { crearMariposas } from "./mariposas.js";
+import { crearColibries } from "./colibries.js";
+import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const params = new URLSearchParams(location.search);
+const tactil = matchMedia("(pointer: coarse)").matches;
+const prueba = params.has("prueba");
+const N_GENTE = Math.max(0, Math.min(60, +(params.get("gente") ?? 29)));   // 29 + tú = 30 personas
+const K = { silencio: "wcb-silencio", contactos: "wcb-contactos", arreglos: "wcb-arreglos", personaje: "wcb-personaje" };
+const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+
+// ---------- escena ----------
+const canvas = $("#escena");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, tactil ? 1.75 : 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const sombras = !tactil;                       // en compu con sombras; en celular sin ellas por ahora (rendimiento)
+renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const CIELO = "#f2e4dc";
+scene.background = new THREE.Color(CIELO); scene.fog = new THREE.Fog(CIELO, 80, 240);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+const hemi = new THREE.HemisphereLight("#fff4ea", "#b3a389", 1.25); scene.add(hemi);
+const sol = new THREE.DirectionalLight("#ffe2c4", 1.7); scene.add(sol, sol.target);
+if (sombras) {
+  sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
+  Object.assign(sol.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 10, far: 200 });
+  sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.03;
+}
+
+const arreglos = leer(K.arreglos, {});
+const ligero = tactil || innerWidth < 760;     // celular: modelos de menos triángulos y texturas chicas
+const mundo = crearMundo(scene, MARCAS, { sombras, arreglos, ligero });
+const silencio = leer(K.silencio, {});
+mundo.locales.forEach((L) => { L.silencio = !!silencio[L.m.id]; });
+const personajes = crearPersonajes({ ligero, sombras });
+const yo = crearJugador(scene, mundo, { sombras, inicio: { x: 0, z: 177 }, personajes });
+const miPersonaje = leer(K.personaje, null);
+const vestido = yo.vestir(miPersonaje || PERSONAJES[0].id);
+const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
+const reloj = crearReloj(params);
+const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, +(params.get("venados") ?? (tactil ? 4 : 6)))), ligero, sombras });
+const nParam = (n, def) => Math.max(0, Math.min(12, +(params.get(n) ?? def)));
+const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 4), { sombras, personajes, texTexto });
+const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 3 : 5), tortugas: nParam("tortugas", tactil ? 2 : 4) });
+const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
+const mariposas = crearMariposas(scene, { yo, gente, ligero, camara: camera });
+const colibries = crearColibries(scene, { ligero, cantidad: params.has("colibries") ? +params.get("colibries") : undefined });   // de día, en las jardineras del borde   // de noche te acompañan y alumbran tu camino
+const milagro = crearMilagro({
+  scene, mundo, venados, gente, reloj, ligero, noche: () => ciclo.E.noche,
+  alEmpezar: () => { aviso("✨ Son las 4:20: el árbol de la vida florece", 6000); sonarMilagro(); },
+  alTerminar: () => aviso("🌳 El árbol de la vida vuelve a descansar", 3000),
+});
+// la hora de la isla (México), arriba
+const relojEl = $("#reloj"); let relojTxt = "";
+function pintarReloj() { const txt = `🕐 ${textoHora(ciclo.hora)} · México`; if (txt !== relojTxt) relojEl.textContent = relojTxt = txt; }
+// botón de prueba: el milagro cuando quieras, sin esperar a las 4:20
+$("#probar-milagro").onclick = () => { activarAudio(); milagro.iniciar(); };
+// en el milagro las mariposas te elevan al sol del árbol y vuelas por la isla; 10 s antes de terminar bajas despacio
+// (primero llegan las mariposas y te rodean; luego levitas poco a poco; arriba brillas; al final bajas despacio)
+let avisoMariposas = false;
+function volarEnMilagro() {
+  const k = milagro.activo ? milagro.levita : 0;
+  if (milagro.activo && !avisoMariposas && milagro.tiempo > 2) { avisoMariposas = true; aviso("🦋 Llegan las mariposas…", 4000); }
+  if (!milagro.activo) avisoMariposas = false;
+  if (k > 0.001 && !milagro.bajando && !yo.vuelo) { if (mirador) alternarMirador(); yo.volar(true); aviso("✨ Las mariposas te elevan: vuela por la isla", 4500); }
+  if (yo.vuelo) { yo.vuelo.k = k; if (milagro.bajando || !milagro.activo) yo.volar(false); }
+  yo.brillar(milagro.activo ? Math.pow(k, 1.5) * 0.9 : 0);   // arriba brillas muchísimo
+}
+
+// ---------- cámara en tercera persona (cerca del personaje) ----------
+const cam = { yaw: 0, pitch: 0.38, dist: tactil ? 5 : 4.4, distAhora: 4.6, arrastre: false };
+const objetivo = new THREE.Vector3(), rayCam = new THREE.Raycaster(), dirCam = new THREE.Vector3();
+// Mirador del árbol: la cámara sube y gira despacio sobre el plano completo
+let mirador = null;
+function alternarMirador() {
+  mirador = mirador ? null : { a: cam.yaw };
+  scene.fog.far = mirador ? 700 : 240; scene.fog.near = mirador ? 360 : 80;
+  camera.far = mirador ? 900 : 400; camera.updateProjectionMatrix();
+  $("#mirador").textContent = mirador ? "⬇️ Bajar del mirador" : "🌳 Subir al mirador";
+  document.body.classList.toggle("en-mirador", !!mirador);
+  if (mirador) { yo.parar(); aro.visible = false; }
+}
+$("#mirador").onclick = alternarMirador;
+// ---------- sentarse a ver una pantalla (auditorio y escenario chico) ----------
+// Caminas a la grada o cojín más cercano, te sientas y la cámara se pone detrás de ti con la pantalla centrada. Moverte te levanta.
+let viendo = null;
+const btnSentarse = $("#sentarse");
+btnSentarse.onclick = () => {
+  activarAudio();
+  if (sentado()) { yo.expresion = null; return; }
+  const p = yo.g.position, s = mundo.asientoPara(p.x, p.z); if (!s) return;
+  viendo = { ...s, llegando: true }; aro.visible = false;
+  yo.irA({ x: s.x, z: s.z }, () => {
+    yo.g.rotation.y = Math.atan2(s.mira.x - yo.g.position.x, s.mira.z - yo.g.position.z);
+    if (yo.expresar("SentadoPiso")) viendo.llegando = false; else viendo = null;
+  });
+};
+const sentado = () => !!viendo && !viendo.llegando && yo.expresion === "SentadoPiso";
+function revisarAsiento() {
+  if (viendo && (viendo.llegando ? !yo.camino.length && !yo.alLlegar : yo.expresion !== "SentadoPiso")) { viendo = null; ajustar(); }
+  const ver = !mirador && !!zona && (zona.id === "auditorio" || zona.id === "escenario");
+  if (btnSentarse.hidden === ver) btnSentarse.hidden = !ver;
+  const txt = sentado() ? "⬆️ Levantarse" : "🪑 Sentarse a ver";
+  if (btnSentarse.textContent !== txt) btnSentarse.textContent = txt;
+  if (btnEnfocar.hidden === sentado()) btnEnfocar.hidden = !sentado();
+  const tx2 = verCerca ? "🧘 Ver mi personaje" : "🔍 Pantalla centrada";
+  if (btnEnfocar.textContent !== tx2) btnEnfocar.textContent = tx2;
+}
+// Dos vistas sentado: con tu personaje (de espaldas, sentado de piernas cruzadas, con la pantalla completa arriba)
+// o la pantalla centrada (la cámara justo enfrente, como pantalla completa). El botón 🔍 cambia entre las dos.
+let verCerca = false;
+const btnEnfocar = $("#enfocar");
+btnEnfocar.onclick = () => { verCerca = !verCerca; };
+const mirarA = new THREE.Vector3();
+function camaraSentado(p) {
+  const m = viendo.mira, dx = p.x - m.x, dz = p.z - m.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+  if (verCerca) {   // pantalla centrada: la cámara justo enfrente, a la distancia en que la pantalla llena la vista
+    const vf = THREE.MathUtils.degToRad(50), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect), h = (viendo.ancho * 9) / 16;
+    const d = Math.max((viendo.ancho * 0.52) / Math.tan(hf / 2), (h * 0.53) / Math.tan(vf / 2));
+    camera.position.copy(m).addScaledVector(viendo.normal, d); camera.lookAt(m);
+    if (Math.abs(camera.fov - 50) > 0.1) { camera.fov = 50; camera.updateProjectionMatrix(); }
+    yo.g.visible = false; return;
+  }
+  const atras = 3.6, alto = 2.1, h = (viendo.ancho * 9) / 16;
+  camera.position.set(p.x + ux * atras, p.y + alto, p.z + uz * atras);
+  const cy = camera.position.y, D = l + atras;
+  // ángulos de lo que tiene que caber: el borde de arriba de la pantalla y, abajo, tu personaje (o el borde de abajo de la pantalla)
+  const arriba = Math.atan2(m.y + h / 2 + h * 0.08 - cy, D);
+  const abajo = Math.atan2(p.y - 0.1 - cy, atras * 0.92);
+  const centro = (arriba + abajo) / 2;
+  const hf = 2 * Math.atan((viendo.ancho * 0.6) / D);
+  const porAncho = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect), porAlto = (arriba - abajo) * 1.06;
+  const fov = Math.min(95, Math.max(30, THREE.MathUtils.radToDeg(Math.max(porAncho, porAlto))));
+  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.15; camera.updateProjectionMatrix(); }
+  mirarA.set(camera.position.x - ux * Math.cos(centro) * 10, cy + Math.sin(centro) * 10, camera.position.z - uz * Math.cos(centro) * 10);
+  camera.lookAt(mirarA);
+  yo.g.visible = true;
+}
+
+// la luz viene del sol o, de noche, de la luna (ciclo.js); la sombra sigue al personaje (así alcanza con un mapa de sombras chico)
+function ponerSol(p) {
+  const d = ciclo.E.noche > 0.5 ? ciclo.dirLuna : ciclo.dirSol;
+  sol.position.set(p.x + d.x * 90, p.y + d.y * 90, p.z + d.z * 90); sol.target.position.set(p.x, p.y, p.z);
+}
+function colocarCamara(dt) {
+  const p = yo.g.position;
+  if (sentado()) { camaraSentado(p); mundo.cielo.position.copy(camera.position); ponerSol(p); return; }
+  if (mirador) {
+    mirador.a += dt * 0.06;
+    camera.position.set(Math.sin(mirador.a) * 90, 250, Math.cos(mirador.a) * 90); camera.lookAt(0, 0, 0); yo.g.visible = true;
+    mundo.cielo.position.copy(camera.position);
+    return;
+  }
+  // al caminar, la cámara se acomoda sola detrás (salvo que la estés girando o vengas hacia ella)
+  if (yo.andando && !cam.arrastre) {
+    const meta = yo.g.rotation.y + Math.PI, d = Math.atan2(Math.sin(meta - cam.yaw), Math.cos(meta - cam.yaw));
+    if (Math.abs(d) < 2.2) cam.yaw += d * Math.min(1, dt * 1.6);
+  }
+  const L = zona?.L, meta = L ? cam.dist * (L.pro ? 0.85 : 0.72) : cam.dist;
+  cam.distAhora += (meta - cam.distAhora) * Math.min(1, dt * 3);
+  objetivo.set(p.x, p.y + 1.75, p.z);
+  dirCam.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+  // si un muro tapa, la cámara se acerca
+  rayCam.set(objetivo, dirCam); rayCam.far = cam.distAhora;
+  const hit = rayCam.intersectObjects(mundo.muros, false)[0];
+  const d = hit ? Math.max(0.9, hit.distance - 0.3) : cam.distAhora;
+  camera.position.copy(objetivo).addScaledVector(dirCam, d);
+  camera.lookAt(objetivo.x, objetivo.y - 0.15, objetivo.z);
+  yo.g.visible = d > 1.1;
+  // la sombra sigue al personaje (así alcanza con un mapa de sombras chico)
+  ponerSol(p);
+  mundo.cielo.position.copy(camera.position);
+}
+
+function ajustar() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w / h < 0.8 ? 62 : 55; camera.updateProjectionMatrix();
+}
+addEventListener("resize", ajustar); ajustar();
+
+// ---------- controles ----------
+const teclas = {};
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, select")) return;
+  teclas[e.key.toLowerCase()] = true;
+  if (e.key === "Escape") { cerrarModal(); if (mirador) alternarMirador(); }
+  if (e.key.toLowerCase() === "m" && audioActivo) alternarSilencio(audioActivo.L);
+  if (e.key.toLowerCase() === "b" && !e.repeat && $("#modal").hidden) bailar();
+  activarAudio();
+});
+addEventListener("keyup", (e) => { teclas[e.key.toLowerCase()] = false; });
+addEventListener("blur", () => { for (const k in teclas) teclas[k] = false; });
+
+// joystick en celular
+const stick = { x: 0, y: 0, id: null }, base = $("#stick"), bola = $("#stick i");
+base.addEventListener("pointerdown", (e) => { stick.id = e.pointerId; base.setPointerCapture(e.pointerId); moverStick(e); activarAudio(); });
+base.addEventListener("pointermove", (e) => { if (e.pointerId === stick.id) moverStick(e); });
+const soltarStick = () => { stick.id = null; stick.x = stick.y = 0; bola.style.transform = ""; };
+base.addEventListener("pointerup", soltarStick); base.addEventListener("pointercancel", soltarStick);
+function moverStick(e) {
+  const r = base.getBoundingClientRect(), R = r.width / 2;
+  let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const m = Math.hypot(x, y);
+  if (m > 1) { x /= m; y /= m; }
+  stick.x = x; stick.y = -y; bola.style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
+}
+function direccion() {
+  let ix = stick.x, iy = stick.y;
+  if (teclas.w || teclas.arrowup) iy += 1; if (teclas.s || teclas.arrowdown) iy -= 1;
+  if (teclas.a || teclas.arrowleft) ix -= 1; if (teclas.d || teclas.arrowright) ix += 1;
+  const m = Math.hypot(ix, iy); if (m < 0.15) return null;
+  const k = Math.min(1, m) / m, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+  // adelante = hacia donde mira la cámara; corre con Shift o con el joystick hasta el borde
+  const correr = !!teclas.shift || Math.hypot(stick.x, stick.y) > 0.85;
+  return { x: (-s * iy + c * ix) * k, z: (-c * iy - s * ix) * k, correr };
+}
+
+// arrastrar = girar la cámara; tocar = caminar o abrir lo que tocaste
+const toque = { x: 0, y: 0, t: 0, id: null, movio: false };
+canvas.addEventListener("pointerdown", (e) => { toque.id = e.pointerId; toque.x = e.clientX; toque.y = e.clientY; toque.t = performance.now(); toque.movio = false; activarAudio(); });
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== toque.id) return;
+  const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
+  if (!toque.movio && Math.hypot(dx, dy) < 6) return;
+  if (!toque.movio) { toque.lx = e.clientX; toque.ly = e.clientY; }
+  toque.movio = true; cam.arrastre = true;
+  const mx = e.clientX - toque.lx, my = e.clientY - toque.ly; toque.lx = e.clientX; toque.ly = e.clientY;
+  if (mirador) { mirador.a -= mx * 0.006; return; }
+  cam.yaw -= mx * 0.006; cam.pitch = Math.min(1.1, Math.max(0.08, cam.pitch + my * 0.004));
+});
+const finToque = (e) => {
+  if (e.pointerId !== toque.id) return;
+  toque.id = null; cam.arrastre = false;
+  if (!toque.movio && performance.now() - toque.t < 400 && !mirador) tocar(e.clientX, e.clientY);
+};
+canvas.addEventListener("pointerup", finToque); canvas.addEventListener("pointercancel", finToque);
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), sueloPlano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), punto = new THREE.Vector3();
+const aro = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 32), new THREE.MeshBasicMaterial({ color: "#c9a25a", transparent: true, opacity: 0.85, depthWrite: false }));
+aro.rotation.x = -Math.PI / 2; aro.visible = false; scene.add(aro);
+function tocar(cx, cy) {
+  ndc.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(mundo.clic, false)[0];
+  const hitMuro = ray.intersectObjects(mundo.muros, false)[0];
+  if (hit && (!hitMuro || hit.distance <= hitMuro.distance + 0.05)) {
+    const u = hit.object.userData, L = u.L;
+    if (u.tipo === "producto") { const p = L.m.productos[u.cual[Math.floor(hit.faceIndex / 2)]]; return enLocal(L, L.ante(u.lado), () => verProducto(L.m, p)); }
+    if (u.tipo === "galeria") {
+      const k = Math.min(u.items.length - 1, Math.floor(hit.uv.x * u.cols) + Math.floor((1 - hit.uv.y) * u.filas) * u.cols);
+      return enLocal(L, L.ante(u.lado), () => verCartel(L, k));
+    }
+    if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
+    if (u.tipo === "robot") return enLocal(L, L.anteRobot, () => robotInfo(L));
+    if (u.tipo === "evento") return aviso("📺 Eventos en vivo: se transmiten en el auditorio y en el escenario chico");
+  }
+  // el suelo tiene desniveles (gradas, playa): se busca el punto en dos pasos
+  sueloPlano.constant = -yo.g.position.y;
+  if (ray.ray.intersectPlane(sueloPlano, punto)) { sueloPlano.constant = -mundo.altura(punto.x, punto.z); ray.ray.intersectPlane(sueloPlano, punto); }
+  if (punto && Number.isFinite(punto.x) && punto.distanceTo(yo.g.position) < 120) {
+    aro.position.set(punto.x, mundo.altura(punto.x, punto.z) + 0.04, punto.z); aro.visible = true;
+    yo.irA({ x: punto.x, z: punto.z }, () => { aro.visible = false; });
+  }
+}
+// si ya estás dentro del local, se abre; si no, caminas hasta ahí y se abre al llegar
+function enLocal(L, lugar, fn) {
+  if (zona?.L === L) return fn();
+  aro.visible = false; yo.irA(lugar, fn);
+}
+
+// ---------- sonido: solo suena una pantalla a la vez ----------
+// Suena la que tocaste (mientras sigas cerca) o, si no, la más cercana que tengas enfrente.
+let audio = null, audioActivo = null, elegida = null;
+const sonidosPt = new Map();
+function activarAudio() {
+  if (audio) { if (audio.state === "suspended") audio.resume(); return; }
+  try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; }
+}
+const NOTAS = [196, 220, 247, 262, 294, 330, 175, 165, 185, 208];
+function sonidoDe(pt) {
+  if (!audio) return null;
+  if (sonidosPt.has(pt)) return sonidosPt.get(pt);
+  const g = audio.createGain(); g.gain.value = 0;
+  const filtro = audio.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 900;
+  const pulso = audio.createGain(); pulso.gain.value = 0.7;
+  const oscs = [], lfo = audio.createOscillator(), lfoG = audio.createGain(); lfo.frequency.value = 0.5 + (pt.nota % 7) * 0.07; lfoG.gain.value = 0.3; lfo.connect(lfoG).connect(pulso.gain); lfo.start(); oscs.push(lfo);
+  [1, 1.25, 1.5, 2].forEach((r, k) => { const o = audio.createOscillator(); o.type = k === 3 ? "triangle" : "sine"; o.frequency.value = NOTAS[pt.nota % NOTAS.length] * r; const og = audio.createGain(); og.gain.value = k === 3 ? 0.15 : 0.3; o.connect(og).connect(pulso); o.start(); oscs.push(o); });
+  pulso.connect(filtro).connect(g).connect(audio.destination);
+  const s = { g, oscs, apagado: 0 }; sonidosPt.set(pt, s); return s;
+}
+const posPt = new THREE.Vector3(), mira = new THREE.Vector3();
+function puedeSonar(pt, p) {
+  if (pt.L.silencio || !pt.mesh.parent) return Infinity;
+  const dentro = zona?.L === pt.L;
+  if (!pt.exterior && !dentro) return Infinity;                        // las de adentro solo se oyen adentro
+  if (pt.exterior && dentro) return Infinity;
+  pt.mesh.getWorldPosition(posPt);
+  const d = Math.hypot(posPt.x - p.x, posPt.z - p.z);
+  if (d > (pt.exterior ? 22 : 18)) return Infinity;
+  camera.getWorldDirection(mira); const hacia = (mira.x * (posPt.x - p.x) + mira.z * (posPt.z - p.z)) / Math.max(0.01, d);
+  return d * (1.7 - hacia);                                              // cerca y enfrente gana
+}
+function sonidos(dt) {
+  const p = yo.g.position;
+  if (elegida && puedeSonar(elegida, p) === Infinity) elegida = null;
+  let mejor = elegida, puntos = Infinity;
+  if (!mejor) for (const pt of mundo.pantallas) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
+  // un poco de "pegajosidad" para que no brinque entre dos pantallas parecidas
+  if (audioActivo && mejor !== audioActivo && !elegida) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
+  if (mejor !== audioActivo) {
+    if (audioActivo) audioActivo.sonando = false;
+    audioActivo = mejor; if (mejor) mejor.sonando = true;
+    barraLocal();
+  }
+  if (!audio) return;
+  for (const [pt, s] of sonidosPt) {
+    if (pt !== audioActivo) {
+      s.g.gain.setTargetAtTime(0, audio.currentTime, 0.2);
+      s.apagado += dt;
+      if (s.apagado > 3) { s.oscs.forEach((o) => o.stop()); s.g.disconnect(); sonidosPt.delete(pt); }   // libera las que ya no suenan
+    }
+  }
+  if (audioActivo) {
+    const s = sonidoDe(audioActivo); s.apagado = 0;
+    audioActivo.mesh.getWorldPosition(posPt);
+    const d = Math.hypot(posPt.x - p.x, posPt.z - p.z), vol = audioActivo.exterior ? 0.035 * Math.max(0, 1 - d / 22) : 0.06;
+    s.g.gain.setTargetAtTime(vol, audio.currentTime, 0.25);
+  }
+}
+function tocarPantalla(pt) {
+  if (pt === audioActivo && !pt.L.silencio) return alternarSilencio(pt.L);     // ya sonaba: la silencias
+  if (pt.L.silencio) alternarSilencio(pt.L, false);
+  elegida = pt; aviso(`🔊 ${pt.nombre}`);
+}
+function alternarSilencio(L, avisar = true) {
+  L.silencio = !L.silencio; silencio[L.m.id] = L.silencio; localStorage.setItem(K.silencio, JSON.stringify(silencio));
+  if (L.silencio && elegida?.L === L) elegida = null;
+  barraLocal(); if (avisar) aviso(L.silencio ? `🔇 ${L.m.nombre} en silencio` : `🔊 ${L.m.nombre} con sonido`);
+}
+
+// ---------- interfaz ----------
+let zona = null;
+const saludados = new Set();
+function cambiarZona(z) {
+  if (zona && z.id === zona.id && z.L === zona.L) return;
+  zona = z; $("#zona").textContent = z.nombre; barraLocal();
+  $("#mirador").hidden = z.id !== "isla" && !mirador;
+  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: sube al mirador para ver todo Wellness City desde arriba", 3600); }
+  const L = z.L;
+  if (L && L.robot) {
+    L.robot.saluda = 2.2;
+    if (!saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`🤖 ¡Bienvenido a ${L.m.nombre}! Soy el asistente de Vórtice VR, tócame si necesitas algo.`, 3600); }
+  }
+}
+function barraLocal() {
+  const L = zona?.L, b = $("#local-barra");
+  b.hidden = !L; document.body.classList.toggle("en-local", !!L);
+  if (!L) return;
+  b.style.setProperty("--c", L.m.color);
+  $("#lb-nombre").textContent = `${L.pro ? "★ " : ""}${L.m.icono} ${L.m.nombre}`;
+  $("#lb-giro").textContent = L.m.giro + (L.pro ? " · Local Pro" : "");
+  const suena = audioActivo?.L === L;
+  $("#lb-sonido").textContent = L.silencio ? "🔇" : "🔊";
+  $("#lb-sonido").classList.toggle("activo", suena && !L.silencio);
+  $("#lb-sonido").setAttribute("aria-label", L.silencio ? "Activar el sonido del local" : "Silenciar el local");
+}
+$("#lb-sonido").onclick = () => zona?.L && alternarSilencio(zona.L);
+$("#lb-catalogo").onclick = () => zona?.L && catalogo(zona.L.m);
+$("#lb-info").onclick = () => zona?.L && enLocal(zona.L, zona.L.anteRobot, () => robotInfo(zona.L));
+$("#lb-arreglo").onclick = () => zona?.L && editorArreglo(zona.L);
+
+function sonarMilagro() {
+  if (!audio) return;
+  const ahora = audio.currentTime, g = audio.createGain(); g.connect(audio.destination);
+  g.gain.setValueAtTime(0, ahora); g.gain.linearRampToValueAtTime(0.09, ahora + 5); g.gain.setValueAtTime(0.09, ahora + 50); g.gain.linearRampToValueAtTime(0, ahora + 60);
+  [261.6, 329.6, 392, 493.9, 784, 1046.5].forEach((f, k) => {
+    const o = audio.createOscillator(), go = audio.createGain(), lfo = audio.createOscillator(), gl = audio.createGain();
+    o.type = k > 3 ? "sine" : "triangle"; o.frequency.value = f; go.gain.value = k > 3 ? 0.35 : 0.6;
+    lfo.frequency.value = 0.15 + k * 0.07; gl.gain.value = 0.25; lfo.connect(gl); gl.connect(go.gain);
+    o.connect(go); go.connect(g); o.start(ahora); lfo.start(ahora); o.stop(ahora + 61); lfo.stop(ahora + 61);
+  });
+}
+function aviso(t, ms = 2400) {
+  const el = document.createElement("div"); el.className = "aviso"; el.textContent = t;
+  $("#avisos").appendChild(el); setTimeout(() => el.remove(), ms);
+}
+function modal(html, clase = "") {
+  const m = $("#modal"); m.hidden = false; m.className = `modal ${clase}`;
+  $("#modal-caja").innerHTML = `<button class="cerrar" aria-label="Cerrar">✕</button>${html}`;
+  $(".cerrar", m).onclick = cerrarModal;
+  return $("#modal-caja");
+}
+function cerrarModal() { $("#modal").hidden = true; $("#modal-caja").innerHTML = ""; }
+$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") cerrarModal(); });
+
+// ---------- expresiones: bailes y gestos (moverte las termina) ----------
+let baileSig = 0;
+function bailar(clip) {
+  if (!yo.anim) { aviso("Tu personaje todavía está llegando…"); return; }
+  if (!clip) { clip = BAILES[baileSig % BAILES.length][0]; baileSig++; }
+  aro.visible = false; yo.expresar(clip);
+}
+const panelGestos = $("#gestos");
+panelGestos.innerHTML = `
+  <div class="g-fila">${GESTOS.map(([c, e, t]) => `<button data-clip="${c}" title="${t}" aria-label="${t}">${e}</button>`).join("")}</div>
+  <div class="g-bailes">${BAILES.map(([c, t]) => `<button data-clip="${c}">💃 ${t}</button>`).join("")}</div>
+  <button class="g-personaje" data-personaje>👤 Cambiar personaje</button>
+  <p class="nota">Muévete para dejar de bailar<span class="solo-compu"> · B cambia de baile · Shift para correr</span></p>`;
+$("#expresar").onclick = () => { panelGestos.hidden = !panelGestos.hidden; activarAudio(); };
+panelGestos.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  panelGestos.hidden = true;
+  if (b.dataset.personaje !== undefined) elegirPersonaje(false); else bailar(b.dataset.clip);
+});
+canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
+function elegirPersonaje(primera) {
+  const caja = modal(`<h2>${primera ? "¿Con quién recorres Wellness City?" : "Cambiar personaje"}</h2>
+    <p class="suave">Elige tu personaje. Lo puedes cambiar cuando quieras en 💃.</p>
+    <div class="personajes">${PERSONAJES.map((p) => `<button data-id="${p.id}" class="${p.id === yo.personaje?.id ? "activo" : ""}"><img src="modelos/personajes/fotos/${p.id}.jpg" alt=""><b>${p.nombre}</b></button>`).join("")}</div>`);
+  caja.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => {
+    localStorage.setItem(K.personaje, JSON.stringify(b.dataset.id));
+    cerrarModal(); yo.vestir(b.dataset.id).then(() => yo.expresar("Saludar"));
+  }));
+}
+
+
+const imgs = new Map();
+function imagen(m, p, s = 320) {
+  const k = `${p.id}@${s}`;
+  if (!imgs.has(k)) { const c = document.createElement("canvas"); c.width = c.height = s; dibujarProducto(c.getContext("2d"), p, m, 0, 0, s); imgs.set(k, c.toDataURL("image/png")); }
+  return imgs.get(k);
+}
+
+// Ficha del producto en pantalla completa
+function verProducto(m, p) {
+  const caja = modal(`
+    <div class="ficha" style="--c:${m.color}">
+      <img class="ficha-img" src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}">
+      <div class="ficha-txt">
+        <span class="chip">${m.icono} ${esc(m.nombre)}</span>
+        <h2>${esc(p.nombre)}</h2>
+        <p class="precio">${esc(p.precio)}</p>
+        <p>${esc(p.desc)}</p>
+        <div class="acciones">
+          <button class="btn" id="f-info">✉️ Solicitar información</button>
+          <button class="btn sec" id="f-cat">Ver todo el catálogo · ${m.productos.length}</button>
+        </div>
+      </div>
+    </div>`, "completo");
+  $("#f-info", caja).onclick = () => contacto(m, p);
+  $("#f-cat", caja).onclick = () => catalogo(m);
+}
+
+// Imagen de la galería en grande (con flechas para pasar)
+function verCartel(L, k) {
+  const m = L.m, items = m.galeria, it = items[k];
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 800;
+  const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, 1200, 800);   // sin fondo, el JPG sale con orilla negra
+  dibujarCartel(g, it, m, 0, 0, 1200, 800);
+  const caja = modal(`
+    <div class="cartel" style="--c:${m.color}">
+      <img src="${c.toDataURL("image/jpeg", 0.85)}" alt="${esc(it.titulo)}">
+      <div class="cartel-pie">
+        <button class="redondo" id="g-ant" aria-label="Anterior">‹</button>
+        <div><b>${esc(it.titulo)}</b><small>${m.icono} ${esc(m.nombre)} · ${k + 1} de ${items.length}</small></div>
+        <button class="redondo" id="g-sig" aria-label="Siguiente">›</button>
+      </div>
+      <div class="acciones"><button class="btn" id="g-info">✉️ Solicitar información</button><button class="btn sec" id="g-cat">Ver catálogo</button></div>
+    </div>`, "completo");
+  $("#g-ant", caja).onclick = () => verCartel(L, (k + items.length - 1) % items.length);
+  $("#g-sig", caja).onclick = () => verCartel(L, (k + 1) % items.length);
+  $("#g-info", caja).onclick = () => contacto(m);
+  $("#g-cat", caja).onclick = () => catalogo(m);
+}
+
+// Catálogo completo de la marca, con buscador
+function catalogo(m) {
+  const caja = modal(`
+    <div class="cat" style="--c:${m.color}">
+      <div class="cat-cab"><h2>${m.icono} ${esc(m.nombre)}</h2><p>${esc(m.giro)} · ${m.productos.length} productos</p>
+        <input id="c-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo"></div>
+      <div class="cat-grid" id="c-grid"></div>
+    </div>`, "completo");
+  const pintar = (q = "") => {
+    const t = q.trim().toLowerCase(), lista = m.productos.filter((p) => !t || p.nombre.toLowerCase().includes(t));
+    $("#c-grid", caja).innerHTML = lista.length ? lista.map((p) => `<button class="cat-item" data-p="${p.id}"><img src="${imagen(m, p, 240)}" alt="" loading="lazy"><b>${esc(p.nombre)}</b><small>${esc(p.precio)}</small></button>`).join("") : `<p class="vacio">No hay productos con “${esc(q)}”.</p>`;
+    $$("[data-p]", caja).forEach((b) => (b.onclick = () => verProducto(m, m.productos.find((p) => p.id === b.dataset.p))));
+  };
+  pintar(); $("#c-buscar", caja).oninput = (e) => pintar(e.target.value);
+}
+
+// Robot de Vórtice VR: siempre da la información del local
+function robotInfo(L) {
+  const m = L.m, a = ARREGLOS[L.arreglo];
+  if (L.robot) L.robot.saluda = 1.6;
+  const caja = modal(`
+    <div class="robot" style="--c:${m.color}">
+      <div class="robot-cab"><span class="robot-cara">🤖</span><div><small>Asistente de Vórtice VR</small><h2>¡Hola! Te ayudo en ${esc(m.nombre)}</h2></div></div>
+      <p class="globo">${esc(m.nombre)} es una marca de <b>${esc(m.giro.toLowerCase())}</b>. ${esc(m.lema)}. ${L.pro ? "Es un <b>local Pro</b>: tiene pantalla en la fachada y un pequeño escenario para demostraciones." : ""}</p>
+      <div class="robot-opciones">
+        <button class="opcion" data-r="aqui"><b>🧭 ¿Qué hay en este local?</b><small>${esc(a.desc)}</small></button>
+        <button class="opcion" data-r="cat"><b>🛍️ Ver el catálogo</b><small>${m.productos.length} productos, con buscador</small></button>
+        <button class="opcion" data-r="info"><b>✉️ Solicitar información</b><small>Te paso su contacto y, si quieres, le dejas el tuyo</small></button>
+        <button class="opcion" data-r="como"><b>❓ ¿Cómo funciona Wellness City?</b><small>Caminar, pantallas y sonido</small></button>
+      </div>
+      <p class="globo" id="r-resp" hidden></p>
+    </div>`);
+  const resp = $("#r-resp", caja);
+  const decir = (html) => { resp.hidden = false; resp.innerHTML = html; resp.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+  $$("[data-r]", caja).forEach((b) => (b.onclick = () => {
+    const r = b.dataset.r;
+    if (r === "cat") return catalogo(m);
+    if (r === "info") return contacto(m);
+    if (r === "aqui") {
+      const pared = { vitrina: "la vitrina con sus productos (toca uno para verlo en grande)", vitrina2: "otra vitrina con más productos", galeria: "una galería de imágenes (tócala para verla en grande)", videos: `una pared con ${L.T.videos} videos` };
+      decir(`A tu izquierda está ${pared[a.izq]}; a tu derecha, ${pared[a.der]}. Al fondo, la pantalla principal. Aquí conmigo puedes pedir informes cuando quieras.`);
+    }
+    if (r === "como") decir("Toca el suelo para caminar o usa el control (WASD en compu). Arrastra para girar la vista. Solo suena una pantalla a la vez: la que tienes más cerca o enfrente. Toca una pantalla para escucharla, y tócala otra vez o usa 🔊 para silenciar el local.");
+  }));
+}
+
+// Intercambio de contactos: la marca comparte el suyo; tú decides qué compartes (con tu permiso)
+function contacto(m, p = null) {
+  const c = m.contacto;
+  const caja = modal(`
+    <div class="contacto" style="--c:${m.color}">
+      <h2>✉️ ${esc(m.nombre)}</h2>
+      <p class="suave">${p ? `Sobre: <b>${esc(p.nombre)}</b>. ` : ""}Contacta directo a la marca. Si quieres, también le dejas tu tarjeta.</p>
+      <div class="tarjeta-marca">
+        <div><small>Correo</small><b>${esc(c.correo)}</b></div>
+        <div><small>WhatsApp</small><b>${esc(c.whatsapp)}</b></div>
+        <div><small>Sitio</small><b>${esc(c.web)}</b></div>
+        <div><small>Instagram</small><b>${esc(c.instagram)}</b></div>
+      </div>
+      <form id="k-form" novalidate>
+        <h3>Comparte tu tarjeta con ${esc(m.nombre)}</h3>
+        <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López"></label>
+        <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com"></label>
+        <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678"></label>
+        <label class="check"><input type="checkbox" name="ok"> Acepto compartir estos datos con ${esc(m.nombre)} para que me contacte, según el aviso de privacidad.</label>
+        <p class="error" id="k-error" role="alert"></p>
+        <button class="btn" type="submit">Enviar mi tarjeta</button>
+      </form>
+      <p class="nota">Demo: los contactos son de ejemplo y tu tarjeta se guarda solo en este navegador.</p>
+    </div>`);
+  const f = $("#k-form", caja), err = $("#k-error", caja);
+  f.oninput = () => (err.textContent = "");
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    const nombre = (d.nombre || "").trim(), correo = (d.correo || "").trim(), whatsapp = (d.whatsapp || "").trim();
+    if (!nombre) return (err.textContent = "Escribe tu nombre.");
+    if (!correo && !whatsapp) return (err.textContent = "Deja al menos tu correo o tu WhatsApp.");
+    if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return (err.textContent = "Revisa tu correo.");
+    if (whatsapp && whatsapp.replace(/\D/g, "").length < 10) return (err.textContent = "Revisa tu WhatsApp (10 dígitos o más).");
+    if (!d.ok) return (err.textContent = "Para enviarla, acepta compartir tus datos con la marca.");
+    const lista = leer(K.contactos, []); lista.push({ marca: m.id, producto: p?.id || null, nombre, correo, whatsapp, fecha: new Date().toISOString() });
+    localStorage.setItem(K.contactos, JSON.stringify(lista));
+    cerrarModal(); aviso(`✅ Tu tarjeta le llegó a ${m.nombre}`);
+  };
+}
+
+// Cómo arregla la marca su local (demo: en la versión real esto va en el portal del expositor)
+function editorArreglo(L) {
+  const m = L.m;
+  const caja = modal(`
+    <div class="arreglo" style="--c:${m.color}">
+      <h2>⚙️ Arreglar ${esc(m.nombre)}</h2>
+      <p class="suave">Elige qué va en cada pared. Al fondo siempre está la pantalla principal y en la entrada el robot de información.</p>
+      <div class="arr-opciones">${Object.entries(ARREGLOS).map(([id, a]) => `
+        <button class="opcion${id === L.arreglo ? " sel" : ""}" data-a="${id}"><b>${esc(a.nombre)}</b><small>${esc(a.desc)}</small>
+          <span class="mini"><i class="${a.izq}"></i><i class="fondo"></i><i class="${a.der}"></i></span></button>`).join("")}
+      </div>
+      <h3>Si tienes menos de 50 productos</h3>
+      <div class="arr-modo">
+        <label><input type="radio" name="modo" value="repetir"${L.modo === "repetir" ? " checked" : ""}> Repetirlos para llenar la vitrina</label>
+        <label><input type="radio" name="modo" value="solo"${L.modo === "solo" ? " checked" : ""}> Mostrar solo los que tengo, más grandes</label>
+      </div>
+      <p class="nota">Demo: el arreglo se guarda en este navegador. En la versión real lo decide la marca desde su portal.</p>
+    </div>`);
+  let arr = L.arreglo;
+  const aplicar = () => {
+    const modo = $("input[name=modo]:checked", caja).value;
+    arreglos[m.id] = { arreglo: arr, vitrina: modo }; localStorage.setItem(K.arreglos, JSON.stringify(arreglos));
+    if (audioActivo?.L === L && audioActivo.enPared) { audioActivo.sonando = false; audioActivo = null; }
+    if (elegida?.L === L && elegida.enPared) elegida = null;
+    mundo.rearreglar(L, arr, modo);
+  };
+  $$("[data-a]", caja).forEach((b) => (b.onclick = () => { arr = b.dataset.a; $$("[data-a]", caja).forEach((x) => x.classList.toggle("sel", x === b)); aplicar(); }));
+  $$("input[name=modo]", caja).forEach((r) => (r.onchange = aplicar));
+}
+
+// ---------- medidor (con ?prueba) ----------
+const medidor = prueba ? $("#medidor") : null;
+if (medidor) medidor.hidden = false;
+let cuadros = 0, tMed = 0;
+
+// ---------- ciclo ----------
+let previo = performance.now();
+function cuadro(ahora) {
+  requestAnimationFrame(cuadro);
+  const dt = Math.min(0.05, (ahora - previo) / 1000); previo = ahora;
+  const t = ahora / 1000;
+  const dir = $("#modal").hidden && !mirador ? direccion() : null;
+  if (dir) aro.visible = false;
+  yo.update(dt, dir, t);
+  gente.bailarCon(yo.g.position, yo.bailando());
+  milagro.update(dt, t);
+  ciclo.update(dt, t, milagro.brillo);
+  mariposas.update(dt, t, ciclo.E.noche, milagro);
+  volarEnMilagro();
+  colibries.update(dt, t, yo.g, ciclo.E.noche);
+  pintarReloj();
+  gente.update(dt, t, yo.g.position, milagro.levita);
+  anfitrionas.update(dt, t, yo.g.position);
+  venados.update(dt, yo.g.position, milagro.levita);
+  fauna.update(dt, yo.g.position, milagro.levita);
+  cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
+  revisarAsiento();
+  colocarCamara(dt);
+  mundo.animar(t, dt, yo.g.position);
+  if (aro.visible) aro.rotation.z += dt * 2;
+  sonidos(dt);
+  renderer.render(scene, camera);
+  if (medidor) {
+    cuadros++; tMed += dt;
+    if (tMed > 0.5) {
+      const i = renderer.info.render, mem = renderer.info.memory;
+      medidor.textContent = `${Math.round(cuadros / tMed)} fps · ${N_GENTE + 1} personas · ${i.calls} dibujos · ${Math.round(i.triangles / 1000)}k triángulos · ${mem.textures} texturas · ${mundo.locales.filter((L) => L.listo).length}/20 locales armados${sombras ? " · sombras" : ""}`;
+      cuadros = 0; tMed = 0;
+    }
+  }
+}
+requestAnimationFrame(cuadro);
+// ---------- pantalla de entrada: no se quita hasta que llegan los modelos (así no se ven las figuras de bloques) ----------
+{
+  const barra = $("#carga-barra"), frase = $("#carga-frase");
+  const FRASES = ["Despertando al árbol de la vida…", "Llamando a los venados guardianes…", "Encendiendo las pantallas…", "Abriendo el muelle…", "Preparando la isla sagrada…"];
+  let k = 0; const giro = setInterval(() => { frase.textContent = FRASES[++k % FRASES.length]; }, 2200);
+  let pedidos = 0, listos = 0, avance = 0;
+  THREE.DefaultLoadingManager.onStart = (u, l, t) => { pedidos = Math.max(pedidos, t); };
+  THREE.DefaultLoadingManager.onProgress = (u, l, t) => { listos = l; pedidos = Math.max(pedidos, t); };
+  const pinta = setInterval(() => { const meta = pedidos ? Math.min(0.95, listos / pedidos) : 0.1; avance += (meta - avance) * 0.2; barra.style.transform = `scaleX(${avance.toFixed(3)})`; }, 100);
+  const todo = Promise.all([vestido, mundo.arbol.listo, mundo.piezasListas, venados.listo, fauna.listo, ...PERSONAJES.map((p) => personajes.cargar(p.id)), personajes.cargar("anfitriona")].map((p) => Promise.resolve(p).catch(() => null)));
+  Promise.race([todo, new Promise((r) => setTimeout(r, 30000))]).then(() => {
+    barra.style.transform = "scaleX(1)";
+    setTimeout(() => {
+      clearInterval(giro); clearInterval(pinta);
+      $("#cargando").classList.add("fuera");
+      if (!miPersonaje) setTimeout(() => $("#modal").hidden && elegirPersonaje(true), 900);
+    }, 350);
+  });
+}
+setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
+if (prueba) window.__wc = { ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };

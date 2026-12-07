@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Wellness City · Vórtice VR</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Wellness City, el mundo wellness de Vórtice VR: plaza con pantalla de eventos, locales de marcas, zona para convivir y zona de juegos. Bloqueo (versión de prueba).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+  <canvas id="escena" aria-label="Wellness City en 3D"></canvas>
+  <div id="cargando" class="cargando">
+    <div class="carga-sol" aria-hidden="true"></div>
+    <b>Wellness City</b><small>Isla sagrada · Vórtice VR</small>
+    <div class="carga-pista"><i id="carga-barra"></i></div>
+    <p id="carga-frase" class="carga-frase">Despertando al árbol de la vida…</p>
+  </div>
+
+  <header class="barra">
+    <div class="logo">Wellness City<small>Vórtice VR · bloqueo</small></div>
+    <div class="barra-der">
+      <div id="zona" class="zona" aria-live="polite">Entrada</div>
+      <div id="reloj" class="reloj" title="Hora de la isla (México)"></div>
+      <button id="probar-milagro" class="milagro-prueba" title="Prueba: el milagro de las 4:20 cuando quieras">✨ Probar milagro</button>
+    </div>
+  </header>
+
+  <div id="local-barra" class="local-barra" hidden>
+    <div class="lb-marca"><b id="lb-nombre"></b><small id="lb-giro"></small></div>
+    <div class="lb-botones">
+      <button id="lb-sonido" class="redondo" aria-label="Silenciar el local">🔊</button>
+      <button id="lb-arreglo" class="redondo" aria-label="Arreglar el local (demo)" title="Arreglar el local (demo)">⚙️</button>
+      <button id="lb-catalogo" class="btn sec">Catálogo</button>
+      <button id="lb-info" class="btn">🤖 Información</button>
+    </div>
+  </div>
+
+  <button id="mirador" class="btn mirador" hidden>🌳 Subir al mirador</button>
+  <button id="sentarse" class="btn mirador sentarse" hidden>🪑 Sentarse a ver</button>
+  <button id="enfocar" class="btn mirador enfocar" hidden>🔍 Pantalla centrada</button>
+  <div id="stick" class="stick" aria-hidden="true"><i></i></div>
+  <button id="expresar" class="expresar" aria-label="Bailar y gestos">💃</button>
+  <div id="gestos" class="gestos" hidden></div>
+  <p class="ayuda">Arrastra para girar · toca el suelo para caminar · <span class="solo-compu">WASD o flechas · Shift corre · B baila</span></p>
+  <p id="medidor" class="medidor" hidden></p>
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+  <div id="modal" class="modal" hidden role="dialog" aria-modal="true"><div id="modal-caja" class="modal-caja"></div></div>
+
+  <script type="module" src="js/app.js"></script>
+  <script src="../assets/edad.js"></script>
+</body>
+</html>

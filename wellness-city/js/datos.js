@@ -1,0 +1,91 @@
+// Wellness City (bloqueo): 20 marcas y productos de EJEMPLO. Ninguna es real; los contactos son ficticios.
+// pro: ocupa uno de los 8 locales Pro (los 2 de en medio de cada lado).
+// arreglo: qué va en cada pared (lo elige el expositor). vitrina: "repetir" llena los lugares; "solo" muestra los que hay, más grandes.
+export const ARREGLOS = {
+  tienda: { nombre: "Tienda", izq: "vitrina", der: "galeria", desc: "Vitrina de productos y galería de imágenes" },
+  videos: { nombre: "Vitrina y videos", izq: "vitrina", der: "videos", desc: "Vitrina de productos y una pared de videos" },
+  doble: { nombre: "Doble vitrina", izq: "vitrina", der: "vitrina2", desc: "Dos vitrinas: hasta 100 productos" },
+  medios: { nombre: "Escaparate de medios", izq: "galeria", der: "videos", desc: "Galería de imágenes y pared de videos, sin vitrina" },
+};
+
+function azar(semilla) { let s = semilla >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+const BASE = [
+  { id: "bosque", nombre: "Té Bosque Nublado", icono: "🍵", color: "#5f8f5a", giro: "Tés e infusiones", lema: "Hojas enteras de montaña", pro: true, arreglo: "videos", vitrina: "repetir", n: 50,
+    frases: ["Tés de hoja entera", "Cosecha de montaña", "Prueba la colección de invierno"],
+    items: [["🍵", "Té verde"], ["🌼", "Manzanilla"], ["🍃", "Hierbabuena"], ["🌺", "Jamaica"], ["🍋", "Limón y jengibre"], ["🫖", "Té negro"], ["🌸", "Té blanco"], ["🍂", "Rooibos"], ["🧉", "Mate"], ["🌿", "Té de azahar"]],
+    var: ["50 g", "100 g", "lata", "20 sobres", "edición especial"] },
+  { id: "sal", nombre: "Sal y Calma", icono: "🛁", color: "#4f9fa3", giro: "Baño y spa en casa", lema: "Tu baño, tu ritual", arreglo: "tienda", vitrina: "solo", n: 12,
+    frases: ["Sales de baño artesanales", "Hecho a mano", "Nuevos aromas"],
+    items: [["🧂", "Sales de mar"], ["🫧", "Bomba de baño"], ["🧴", "Aceite de baño"], ["🧼", "Jabón de avena"]], var: ["lavanda", "eucalipto", "rosa"] },
+  { id: "yoga", nombre: "Respira Yoga", icono: "🧘", color: "#7b6bb8", giro: "Yoga y meditación", lema: "Todo para tu práctica", pro: true, arreglo: "tienda", vitrina: "solo", n: 30,
+    frases: ["Tapetes y accesorios", "Clases en vivo cada semana", "Practica en casa"],
+    items: [["🧘", "Tapete"], ["🟪", "Bloque"], ["🎀", "Correa"], ["🪷", "Cojín de meditación"], ["🧣", "Manta"], ["🔔", "Cuenco"]], var: ["básico", "pro", "viaje", "natural", "edición luna"] },
+  { id: "aroma", nombre: "Aroma Lunar", icono: "🕯️", color: "#a07ab8", giro: "Aromaterapia y velas", lema: "Aromas para cada momento", arreglo: "videos", vitrina: "repetir", n: 6,
+    frases: ["Velas de cera de soya", "Difusores", "Aromas de temporada"],
+    items: [["🕯️", "Vela de soya"], ["💧", "Difusor"], ["🌾", "Varitas aromáticas"]], var: ["noche", "bosque"] },
+  { id: "raiz", nombre: "Raíz Cosmética", icono: "🌿", color: "#8a9f6a", giro: "Cosmética natural", lema: "Ingredientes que conoces", pro: true, arreglo: "doble", vitrina: "solo", n: 80,
+    frases: ["Cosmética natural", "Sin pruebas en animales", "Empaques retornables"],
+    items: [["🧴", "Crema corporal"], ["💄", "Bálsamo labial"], ["🫙", "Mascarilla"], ["🧽", "Exfoliante"], ["💆", "Aceite facial"], ["🧖", "Tónico"], ["🪮", "Peine de madera"], ["🧼", "Jabón facial"]],
+    var: ["30 ml", "60 ml", "120 ml", "kit", "viaje", "repuesto", "edición flor", "edición cítrica", "regalo", "grande"] },
+  { id: "pulso", nombre: "Pulso Fit", icono: "🏃", color: "#d2734f", giro: "Accesorios de ejercicio", lema: "Muévete a tu ritmo", arreglo: "tienda", vitrina: "repetir", n: 18,
+    frases: ["Accesorios para entrenar", "Envío a todo el país", "Arma tu kit"],
+    items: [["🏋️", "Mancuernas"], ["🪢", "Cuerda para saltar"], ["🟠", "Liga de resistencia"], ["🥤", "Termo"], ["🧤", "Guantes"], ["⏱️", "Cronómetro"]], var: ["ligero", "medio", "fuerte"] },
+  { id: "sueno", nombre: "Sueño Hondo", icono: "🌙", color: "#4d5c9a", giro: "Descanso", lema: "Para tus noches", arreglo: "medios", vitrina: "solo", n: 9,
+    frases: ["Almohadas y antifaces", "Textiles suaves", "Para tu recámara"],
+    items: [["🛏️", "Almohada"], ["😴", "Antifaz"], ["🧸", "Cobija"]], var: ["individual", "matrimonial", "viaje"] },
+  { id: "miel", nombre: "Miel de Selva", icono: "🍯", color: "#c8962e", giro: "Miel y productos de colmena", lema: "De la colmena a tu mesa", pro: true, arreglo: "tienda", vitrina: "repetir", n: 40,
+    frases: ["Miel de cooperativas", "Cosecha de temporada", "Prueba la miel melipona"],
+    items: [["🍯", "Miel multifloral"], ["🐝", "Miel melipona"], ["🕯️", "Vela de cera"], ["🧈", "Bálsamo de cera"], ["🍬", "Caramelo de miel"]], var: ["250 g", "500 g", "1 kg", "regalo", "panal", "frasco de vidrio", "sobre", "temporada"] },
+  { id: "agua", nombre: "Agua Viva", icono: "💧", color: "#3f8fc0", giro: "Termos y botellas", lema: "Lleva tu agua a todos lados", arreglo: "videos", vitrina: "solo", n: 16,
+    frases: ["Termos de acero", "Botellas de vidrio", "Personaliza la tuya"],
+    items: [["🥤", "Termo"], ["🍶", "Botella de vidrio"], ["🧊", "Vaso térmico"], ["🫙", "Frasco"]], var: ["500 ml", "750 ml", "1 l", "edición mar"] },
+  { id: "barro", nombre: "Barro y Flor", icono: "🏺", color: "#b5634a", giro: "Cerámica para el hogar", lema: "Hecho a mano en México", pro: true, arreglo: "medios", vitrina: "solo", n: 24,
+    frases: ["Cerámica artesanal", "Piezas únicas", "Talleres de Oaxaca"],
+    items: [["🏺", "Jarrón"], ["🍵", "Taza"], ["🪴", "Maceta"], ["🕯️", "Portavelas"], ["🍽️", "Plato"], ["🫖", "Tetera"]], var: ["chica", "mediana", "grande", "set"] },
+  { id: "hoja", nombre: "Hoja Santa", icono: "🪴", color: "#4f8a55", giro: "Plantas de interior", lema: "Verde para tu casa", arreglo: "tienda", vitrina: "repetir", n: 10,
+    frases: ["Plantas de interior", "Macetas y sustratos", "Guía de cuidados"],
+    items: [["🪴", "Monstera"], ["🌵", "Cactus"], ["🌿", "Helecho"], ["🍀", "Trébol"], ["🌱", "Kit de germinado"]], var: ["chica", "grande"] },
+  { id: "lino", nombre: "Lino Suave", icono: "👕", color: "#a8957a", giro: "Ropa de algodón y lino", lema: "Ropa ligera y cómoda", pro: true, arreglo: "videos", vitrina: "solo", n: 36,
+    frases: ["Algodón orgánico", "Lino de temporada", "Nueva colección"],
+    items: [["👕", "Playera"], ["👖", "Pantalón"], ["🧥", "Chamarra ligera"], ["🩳", "Short"], ["👗", "Vestido"], ["🧦", "Calcetines"]], var: ["arena", "blanco", "oliva", "terracota", "carbón", "cielo"] },
+  { id: "fruta", nombre: "Fruta Clara", icono: "🍓", color: "#d2557a", giro: "Fruta deshidratada", lema: "Fruta y nada más", arreglo: "tienda", vitrina: "solo", n: 8,
+    frases: ["Fruta deshidratada", "Sin azúcar añadida", "Para tu lunch"],
+    items: [["🍓", "Fresa"], ["🥭", "Mango"], ["🍍", "Piña"], ["🍎", "Manzana"]], var: ["50 g", "150 g"] },
+  { id: "eco", nombre: "Eco Sonoro", icono: "🎶", color: "#6f6fb0", giro: "Cuencos y música", lema: "Sonidos para tu espacio", arreglo: "medios", vitrina: "solo", n: 12,
+    frases: ["Cuencos de cuarzo", "Música para tu práctica", "Sesiones en vivo"],
+    items: [["🔔", "Cuenco tibetano"], ["🥁", "Tambor"], ["🎐", "Campana de viento"], ["🎧", "Audífonos"]], var: ["chico", "mediano", "grande"] },
+  { id: "paso", nombre: "Paso Firme", icono: "👟", color: "#5c6b7a", giro: "Calzado cómodo", lema: "Calzado para todos los días", pro: true, arreglo: "doble", vitrina: "repetir", n: 60,
+    frases: ["Calzado para caminar", "Suelas recicladas", "Encuentra tu talla"],
+    items: [["👟", "Tenis"], ["🩴", "Sandalia"], ["🥾", "Bota"], ["🧦", "Plantilla"], ["👞", "Zapato casual"], ["🥿", "Flat"]], var: ["22", "23", "24", "25", "26", "27", "28", "29", "30", "edición lago"] },
+  { id: "brisa", nombre: "Brisa Spa", icono: "💆", color: "#5fa8a0", giro: "Accesorios de spa", lema: "Tu spa en casa", arreglo: "videos", vitrina: "repetir", n: 14,
+    frases: ["Batas y toallas", "Rodillos de jade", "Kits de regalo"],
+    items: [["🥋", "Bata"], ["🧖", "Toalla"], ["💎", "Rodillo"], ["🎁", "Kit de regalo"], ["🧴", "Bruma"]], var: ["chica", "grande", "viaje"] },
+  { id: "cacao", nombre: "Cacao Vivo", icono: "🍫", color: "#7a4a32", giro: "Cacao y chocolate", lema: "Cacao de Tabasco", pro: true, arreglo: "tienda", vitrina: "repetir", n: 28,
+    frases: ["Cacao de Tabasco", "Chocolate de mesa", "Del árbol a la taza"],
+    items: [["🍫", "Tableta"], ["☕", "Chocolate de mesa"], ["🫘", "Cacao en grano"], ["🥄", "Cacao en polvo"]], var: ["70 %", "85 %", "con canela", "con chile", "250 g", "500 g", "regalo"] },
+  { id: "libro", nombre: "Libro Calma", icono: "📚", color: "#8a6f9e", giro: "Libros y diarios", lema: "Lee, escribe, respira", arreglo: "tienda", vitrina: "solo", n: 20,
+    frases: ["Diarios para escribir", "Libros de cocina", "Agendas 2027"],
+    items: [["📔", "Diario"], ["📚", "Libro de cocina"], ["🗓️", "Agenda"], ["🖊️", "Pluma"], ["🔖", "Separador"]], var: ["chico", "grande", "pasta dura", "edición luna"] },
+  { id: "fibra", nombre: "Fibra Natural", icono: "🧺", color: "#b08a4e", giro: "Cestería y textiles", lema: "Tejido a mano", arreglo: "medios", vitrina: "solo", n: 15,
+    frases: ["Canastas tejidas", "Textiles de telar", "Comercio justo"],
+    items: [["🧺", "Canasta"], ["🧶", "Tapete tejido"], ["👜", "Bolsa de palma"]], var: ["chica", "mediana", "grande", "natural", "teñida"] },
+  { id: "semilla", nombre: "Semilla Verde", icono: "🥣", color: "#7f9c3a", giro: "Granola y semillas", lema: "Para tu desayuno", arreglo: "videos", vitrina: "repetir", n: 22,
+    frases: ["Granola artesanal", "Mezclas de semillas", "Desayunos en casa"],
+    items: [["🥣", "Granola"], ["🌰", "Mezcla de semillas"], ["🥜", "Crema de cacahuate"], ["🌾", "Avena"]], var: ["250 g", "500 g", "1 kg", "con miel", "sin azúcar añadida", "con cacao"] },
+];
+
+export const MARCAS = BASE.map((b, k) => {
+  const r = azar(97 + k * 31), productos = [];
+  for (let i = 0; i < b.n; i++) {
+    const [icono, nombre] = b.items[i % b.items.length], v = b.var[Math.floor(i / b.items.length) % b.var.length];
+    productos.push({
+      id: `${b.id}-${i + 1}`, icono, nombre: `${nombre} · ${v}`,
+      precio: `$${Math.round((80 + r() * 900) / 10) * 10} MXN`,
+      desc: `${nombre} (${v}) de ${b.nombre}. Producto de ejemplo para el bloqueo de Wellness City; aquí va la descripción que suba la marca.`,
+    });
+  }
+  // galería: carteles de ejemplo (en la versión real, imágenes que sube la marca)
+  const galeria = [...b.frases, `${b.items[0][1]}`, "Nueva colección", b.lema, `${b.items[1 % b.items.length][1]}`, "Visítanos"].map((t, i) => ({ titulo: t, icono: i < b.items.length ? b.items[i][0] : b.icono }));
+  return { ...b, pro: !!b.pro, productos, galeria, contacto: { correo: `hola@${b.id}.ejemplo`, whatsapp: "+52 00 0000 0000 (demo)", web: `${b.id}.ejemplo`, instagram: `@${b.id}.ejemplo` } };
+});
