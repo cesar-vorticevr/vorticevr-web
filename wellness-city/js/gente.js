@@ -70,6 +70,56 @@ const caminar = (genero) => (genero === "m" ? "CaminarMujer" : "Caminar");
 const azar = (lista) => lista[Math.floor(Math.random() * lista.length)];
 
 // Tu personaje: camina (o corre con Shift, el joystick hasta el borde o si tocas lejos), y puede bailar o hacer gestos.
+// Levitar (milagro y recorrido aéreo): encima del clip de respirar, los brazos se abren abajo de los hombros y ondean despacio, las piernas
+// van juntas, colgando, con los pies en punta. Se apunta cada hueso a una dirección del personaje (no a sus ejes), así sirve igual
+// en los cuatro personajes aunque Meshy oriente distinto los huesos de cada uno. w (0 a 1) mezcla con la animación de abajo.
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(),
+  _qm = new THREE.Quaternion(), _t = new THREE.Vector3(), _qi = new THREE.Quaternion(), _qw = new THREE.Quaternion(), _qa = new THREE.Quaternion();
+function huesosLevitar(modelo) {
+  if (modelo.userData.levitar !== undefined) return modelo.userData.levitar;
+  const B = {};
+  modelo.traverse((o) => { if (o.isBone) { const n = o.name.replace(/^mixamorig[:_]?/, ""); B[n] = o; } });
+  const par = (a, b) => (B[a] && B[b] ? [B[a], B[b]] : null);
+  const L = { brazos: [], piernas: [] };
+  for (const s of ["Left", "Right"]) {
+    L.brazos.push([par(`${s}Arm`, `${s}ForeArm`), par(`${s}ForeArm`, `${s}Hand`), par(`${s}Hand`, `${s}HandMiddle1`), s]);
+    L.piernas.push([par(`${s}UpLeg`, `${s}Leg`), par(`${s}Leg`, `${s}Foot`), par(`${s}Foot`, `${s}ToeBase`), s]);
+  }
+  return (modelo.userData.levitar = L.brazos[0][0] ? L : null);
+}
+// gira el hueso para que apunte (hacia su hijo) en la dirección dir, dada en el espacio del personaje
+function apuntar([hueso, hijo], dir, w) {
+  hueso.getWorldPosition(_a); hijo.getWorldPosition(_b);
+  _d.subVectors(_b, _a).normalize();
+  _q.setFromUnitVectors(_d, _b.copy(dir).applyQuaternion(_qm).normalize());
+  _qw.identity().slerp(_q, w);
+  hueso.getWorldQuaternion(_qa); hueso.parent.getWorldQuaternion(_qp);
+  hueso.quaternion.copy(_qi.copy(_qp).invert().multiply(_qw).multiply(_qa));
+  hueso.updateMatrixWorld(true);
+}
+export function poseLevitar(g, w, t) {
+  const modelo = g.userData.modelo; if (!modelo || w <= 0.001) return;
+  const L = huesosLevitar(modelo); if (!L) return;
+  modelo.updateMatrixWorld(true);
+  g.getWorldQuaternion(_qm);
+  const R = THREE.MathUtils.degToRad, ola = Math.sin(t * 1.5);
+  for (const [brazo, ante, mano, s] of L.brazos) {
+    const sx = s === "Left" ? 1 : -1;
+    // abiertos pero abajo de los hombros (arriba, la piel automática de Meshy estira el hombro), un poco al frente, codos sueltos
+    // y palmas abiertas; ondean apenas, como si flotaran (el antebrazo y la mano van detrás)
+    const e1 = -R(40) + R(5) * ola, e2 = -R(30) + R(6) * Math.sin(t * 1.5 - 0.6), e3 = -R(18) + R(8) * Math.sin(t * 1.5 - 1.1);
+    if (brazo) apuntar(brazo, _t.set(sx * Math.cos(e1), Math.sin(e1), 0.12), w);
+    if (ante) apuntar(ante, _t.set(sx * Math.cos(e2), Math.sin(e2), 0.32), w);
+    if (mano) apuntar(mano, _t.set(sx * Math.cos(e3), Math.sin(e3), 0.3), w);
+  }
+  for (const [muslo, pierna, pie, s] of L.piernas) {
+    const sx = s === "Left" ? 1 : -1, mece = Math.sin(t * 1.2 + (sx > 0 ? 0 : 0.5)) * 0.04;
+    if (muslo) apuntar(muslo, _t.set(sx * 0.02, -1, 0.06 + mece), w);
+    if (pierna) apuntar(pierna, _t.set(0, -1, -0.22 - mece), w);          // las rodillas apenas dobladas, los pies hacia atrás
+    if (pie) apuntar(pie, _t.set(0, -0.85, 0.5), w);                     // en punta
+  }
+}
+
 export function crearJugador(scene, mundo, { sombras, inicio, personajes, personaje }) {
   const g = figura("#c9a25a", sombras); g.position.set(inicio.x, mundo.altura(inicio.x, inicio.z), inicio.z); g.rotation.y = Math.PI; scene.add(g);
   const CAMINA = 2.1, CORRE = 5.4;
@@ -112,7 +162,7 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
   }
   j.vuelo = null;
   j.volar = (si) => {
-    if (si) { if (j.vuelo) return; j.parar(); j.expresion = null; j.vuelo = { baja: false, k: 0 }; j.anim?.poner("SentadoPiso", { fundido: 0.8 }); }
+    if (si) { if (j.vuelo) return; j.parar(); j.expresion = null; j.vuelo = { baja: false, k: 0 }; j.anim?.poner("Respirar", { fundido: 0.8 }); }
     else if (j.vuelo && !j.vuelo.baja) { j.vuelo.baja = true; j.vuelo.destino = lugarLibre(g.position); }
   };
   function volando(dt, dir, t) {
@@ -141,7 +191,8 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
     const vel = dt > 0 ? Math.hypot(p.x - x0, p.z - z0) / dt : 0;
     j.vel += (vel - j.vel) * Math.min(1, dt * 10);
     j.andando = j.vel > 0.3;   // para que la cámara se acomode detrás
-    if (j.anim) { if (j.vuelo) j.anim.poner("SentadoPiso", { fundido: 0.8 }); j.anim.update(dt); }
+    if (j.anim) { if (j.vuelo) j.anim.poner("Respirar", { fundido: 0.8 }); j.anim.update(dt); }
+    levitando(dt, t, !!j.vuelo);
   }
 
   // brillar (0 a 1): tu personaje se enciende en dorado desde adentro (sus materiales son copias, para no encender a los demás)
@@ -155,7 +206,21 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
     for (const m of matsBrillo) m.emissiveIntensity = k;
   };
 
+  // llevado (recorrido aéreo): las palomas te mueven; tú solo vas sentado con las piernas cruzadas
+  j.llevado = false;
+  j.llevar = (si) => {
+    j.llevado = si; j.parar(); j.expresion = null; j.andando = false; j.vel = 0;
+    j.anim?.poner(si ? "Respirar" : "Quieto", { fundido: 0.8 });
+  };
+  // la pose de levitar entra y sale poco a poco
+  j.wLev = 0;
+  function levitando(dt, t, si) {
+    j.wLev = Math.max(0, Math.min(1, j.wLev + (si ? 1 : -1) * dt * 1.1));
+    const w = j.wLev * j.wLev * (3 - 2 * j.wLev);
+    if (w > 0) poseLevitar(g, w, t);
+  }
   j.update = (dt, dir, t) => {
+    if (j.llevado) { j.andando = false; if (j.anim) { j.anim.poner("Respirar", { fundido: 0.8 }); j.anim.update(dt); } levitando(dt, t, true); return; }
     if (j.vuelo) { volando(dt, dir, t); return; }
     const p = g.position, x0 = p.x, z0 = p.z; let dx = 0, dz = 0;
     if (dir) {
@@ -187,6 +252,7 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
         j.anim.poner(n, { ritmo: Math.max(0.6, j.vel / PASO[n]), fundido: 0.2 });
       } else if (!j.expresion) j.anim.poner("Quieto", { fundido: 0.3 });
       j.anim.update(dt);
+      if (j.wLev > 0) levitando(dt, t, false);
     } else balanceo(g, j.andando, t, 0);
   };
   return j;

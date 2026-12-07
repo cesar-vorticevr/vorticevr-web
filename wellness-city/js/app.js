@@ -7,6 +7,7 @@ import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
 import { crearVenados } from "./animales.js";
 import { crearFauna } from "./fauna.js";
 import { crearPalomas } from "./palomas.js";
+import { crearRecorrido } from "./recorrido.js";
 import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
 import { crearMariposas } from "./mariposas.js";
 import { crearColibries } from "./colibries.js";
@@ -57,6 +58,7 @@ const nParam = (n, def) => Math.max(0, Math.min(12, +(params.get(n) ?? def)));
 const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texTexto, reloj, eventos: EVENTOS, milagro: () => milagro });
 const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 3 : 5), tortugas: nParam("tortugas", tactil ? 2 : 4) });
 const palomas = crearPalomas(scene, mundo, { ligero, sombras, grupos: nParam("palomas", tactil ? 3 : 5) });   // grupos de palomas blancas en el centro
+const recorrido = crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar: (t, ms) => aviso(t, ms), alMagia: magiaRecorrido });   // recorrido aéreo con las palomas
 const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
 const mariposas = crearMariposas(scene, { yo, gente, ligero, camara: camera });
 const colibries = crearColibries(scene, { ligero, cantidad: params.has("colibries") ? +params.get("colibries") : undefined });   // de día, en las jardineras del borde   // de noche te acompañan y alumbran tu camino
@@ -77,7 +79,7 @@ function volarEnMilagro() {
   const k = milagro.activo ? milagro.levita : 0;
   if (milagro.activo && !avisoMariposas && milagro.tiempo > 2) { avisoMariposas = true; aviso("🦋 Llegan las mariposas…", 4000); }
   if (!milagro.activo) avisoMariposas = false;
-  if (k > 0.001 && !milagro.bajando && !yo.vuelo) { if (mirador) alternarMirador(); yo.volar(true); aviso("✨ Las mariposas te elevan: vuela por la isla", 4500); }
+  if (k > 0.001 && !milagro.bajando && !yo.vuelo && !recorrido.activo) { yo.volar(true); aviso("✨ Las mariposas te elevan: vuela por la isla", 4500); }
   if (yo.vuelo) { yo.vuelo.k = k; if (milagro.bajando || !milagro.activo) yo.volar(false); }
   yo.brillar(milagro.activo ? Math.pow(k, 1.5) * 0.9 : 0);   // arriba brillas muchísimo
 }
@@ -85,15 +87,25 @@ function volarEnMilagro() {
 // ---------- cámara en tercera persona (cerca del personaje) ----------
 const cam = { yaw: 0, pitch: 0.06, dist: tactil ? 5 : 4.4, distAhora: 4.6, arrastre: false };
 const objetivo = new THREE.Vector3(), rayCam = new THREE.Raycaster(), dirCam = new THREE.Vector3();
-// Mirador del árbol: la cámara sube y gira despacio sobre el plano completo
+// Recorrido aéreo (recorrido.js): las palomas te rodean y te llevan volando por toda la isla. Mientras dura, `mirador` no es nulo:
+// no caminas ni tocas el suelo (sin joystick ni gestos) y solo giras la vista; la cámara se vuelve sola detrás de ti si no la mueves.
+const TXT_RECORRIDO = "🕊️ Dar recorrido aéreo";
 let mirador = null;
 function alternarMirador() {
-  mirador = mirador ? null : { a: cam.yaw };
-  scene.fog.far = mirador ? 700 : 240; scene.fog.near = mirador ? 360 : 80;
-  camera.far = mirador ? 900 : 400; camera.updateProjectionMatrix();
-  $("#mirador").textContent = mirador ? "⬇️ Bajar del mirador" : "🌳 Subir al mirador";
-  document.body.classList.toggle("en-mirador", !!mirador);
-  if (mirador) { yo.parar(); aro.visible = false; }
+  activarAudio();
+  if (recorrido.activo) { recorrido.regresar(); return; }
+  if (yo.vuelo || viendo || !recorrido.iniciar()) return;
+  cerrarModal(); panelGestos.hidden = true; aro.visible = false;
+  mirador = { libre: 0 }; cam.pitch = 0.3;
+  enRecorrido(true);
+}
+function enRecorrido(si) {
+  scene.fog.far = si ? 700 : 240; scene.fog.near = si ? 360 : 80;
+  camera.far = si ? 900 : 400; camera.updateProjectionMatrix();
+  document.body.classList.toggle("en-mirador", si);
+  $("#mirador").textContent = si ? "🕊️ Regresar ya" : TXT_RECORRIDO;
+  $("#historia").hidden = si || zona?.id !== "isla";
+  if (!si) { mirador = null; $("#mirador").hidden = zona?.id !== "isla"; cam.pitch = 0.3; }
 }
 $("#mirador").onclick = alternarMirador;
 $("#historia").onclick = () => modal(HISTORIA);
@@ -162,9 +174,18 @@ function colocarCamara(dt) {
   const p = yo.g.position;
   if (sentado()) { camaraSentado(p); mundo.cielo.position.copy(camera.position); ponerSol(p); return; }
   if (mirador) {
-    mirador.a += dt * 0.06;
-    camera.position.set(Math.sin(mirador.a) * 90, 250, Math.cos(mirador.a) * 90); camera.lookAt(0, 0, 0); yo.g.visible = true;
-    mundo.cielo.position.copy(camera.position);
+    // si no estás girando la vista, la cámara se acomoda sola detrás de ti, mirando hacia donde vas
+    mirador.libre -= dt;
+    if (mirador.libre <= 0 && !cam.arrastre) {
+      const meta = recorrido.rumbo + Math.PI, d = Math.atan2(Math.sin(meta - cam.yaw), Math.cos(meta - cam.yaw));
+      cam.yaw += d * Math.min(1, dt * 0.7); cam.pitch += (0.3 - cam.pitch) * Math.min(1, dt * 0.5);
+    }
+    objetivo.set(p.x, p.y + 1.0, p.z);
+    dirCam.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+    camera.position.copy(objetivo).addScaledVector(dirCam, 7);
+    camera.position.y = Math.max(camera.position.y, mundo.altura(camera.position.x, camera.position.z) + 0.4);
+    camera.lookAt(objetivo); yo.g.visible = true;
+    ponerSol(p); mundo.cielo.position.copy(camera.position);
     return;
   }
   // al caminar, la cámara se acomoda sola detrás (salvo que la estés girando o vengas hacia ella)
@@ -241,7 +262,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (!toque.movio) { toque.lx = e.clientX; toque.ly = e.clientY; }
   toque.movio = true; cam.arrastre = true;
   const mx = e.clientX - toque.lx, my = e.clientY - toque.ly; toque.lx = e.clientX; toque.ly = e.clientY;
-  if (mirador) { mirador.a -= mx * 0.006; return; }
+  if (mirador) { mirador.libre = 5; cam.yaw -= mx * 0.006; cam.pitch = Math.min(1.35, Math.max(-0.9, cam.pitch + my * 0.004)); return; }
   cam.yaw -= mx * 0.006; cam.pitch = Math.min(1.1, Math.max(0.08, cam.pitch + my * 0.004));
 });
 const finToque = (e) => {
@@ -361,7 +382,7 @@ function cambiarZona(z) {
   zona = z; $("#zona").textContent = z.nombre; barraLocal();
   $("#mirador").hidden = z.id !== "isla" && !mirador;
   $("#historia").hidden = z.id !== "isla" || !!mirador;
-  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: sube al mirador para ver toda la Isla Yaxché desde arriba", 3600); }
+  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: da un recorrido aéreo con las palomas para ver toda la Isla Yaxché", 3600); }
   const L = z.L;
   if (L && !saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`¡Bienvenido a ${L.m.nombre}! Si necesitas algo, toca «Información» abajo.`, 3600); }
 }
@@ -391,6 +412,18 @@ function sonarMilagro() {
     o.type = k > 3 ? "sine" : "triangle"; o.frequency.value = f; go.gain.value = k > 3 ? 0.35 : 0.6;
     lfo.frequency.value = 0.15 + k * 0.07; gl.gain.value = 0.25; lfo.connect(gl); gl.connect(go.gain);
     o.connect(go); go.connect(g); o.start(ahora); lfo.start(ahora); o.stop(ahora + 61); lfo.stop(ahora + 61);
+  });
+}
+// el despegue del recorrido aéreo: un destello dorado en la pantalla y un arpegio de campanitas que sube
+function magiaRecorrido() {
+  const f = $("#destello"); f.classList.remove("on", "dorado"); void f.offsetWidth; f.classList.add("on", "dorado");
+  if (!audio) return;
+  const ahora = audio.currentTime;
+  [784, 988, 1175, 1568, 1976, 2349].forEach((fr, k) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t0 = ahora + k * 0.09;
+    o.type = "sine"; o.frequency.value = fr; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.05, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+    o.start(t0); o.stop(t0 + 1.7);
   });
 }
 function aviso(t, ms = 2400) {
@@ -641,8 +674,8 @@ function calidadAuto(dt) {
 const bienvenida = crearBienvenida(scene, mundo, { sombras, personajes, texTexto, pos: { x: 2.4, z: MUELLE.z0 + 2 }, mira: MUELLE.inicio });
 function transportar(d) {
   cerrarModal(); panelGestos.hidden = true;
-  if (mirador) alternarMirador();
-  const f = $("#destello"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
+  if (recorrido.activo) return;
+  const f = $("#destello"); f.classList.remove("on", "dorado"); void f.offsetWidth; f.classList.add("on");
   setTimeout(() => {
     yo.parar(); yo.expresion = null; viendo = null; aro.visible = false;
     yo.g.position.set(d.x, mundo.altura(d.x, d.z), d.z); yo.g.rotation.y = d.yaw + Math.PI;
@@ -661,7 +694,7 @@ const PREGUNTAS = [
     <li><b>💃</b>: bailes, gestos y cambiar de personaje. Si bailas, la gente se acerca a bailar contigo.</li>
     <li><b>✨ Probar milagro</b>: el espectáculo del árbol, cuando quieras.</li>
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
-    <li>En el árbol salen <b>📜 Historia de Yaxché</b> y <b>🌳 Subir al mirador</b>.</li>
+    <li>En el árbol salen <b>📜 Historia de Yaxché</b> y <b>🕊️ Dar recorrido aéreo</b> (las palomas te llevan volando por toda la isla).</li>
     <li>En el auditorio y el escenario chico, <b>🪑 Sentarse a ver</b>.</li>
     <li>Dentro de un local: <b>Catálogo</b>, <b>Información</b> y 🔊 para el sonido. Toca un producto para ver su ficha.</li></ul>`],
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
@@ -707,7 +740,9 @@ function cuadro(ahora) {
   venados.update(dt, yo.g.position, milagro.levita);
   fauna.update(dt, yo.g.position, milagro.levita);
   palomas.update(dt, yo.g.position, milagro.levita);
-  cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
+  recorrido.update(dt, t);
+  if (mirador && !recorrido.activo) enRecorrido(false);
+  if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
   revisarAsiento();
   colocarCamara(dt);
   mundo.animar(t, dt, yo.g.position);
@@ -746,4 +781,4 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };

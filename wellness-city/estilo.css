@@ -183,6 +183,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* Aurora, la anfitriona de la llegada */
 .btn-aurora { background: linear-gradient(135deg, #7b3fb0, #5a2486); border: 1px solid rgba(255,255,255,.35); }
+/* Recorrido aéreo con las palomas: perla y cielo del atardecer */
+.btn-palomas { background: linear-gradient(135deg, #8ea7cf, #b49bd4); color: #fff; border: 1px solid rgba(255,255,255,.6); text-shadow: 0 1px 2px rgba(60,50,110,.35); }
 .anf-cab { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .anf-cab b { display: block; font-size: 1.15rem; } .anf-cab small { color: #7b3fb0; font-weight: 600; }
 .anf-cara { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; background: linear-gradient(135deg, #f1e4fb, #d9c2ef); }
@@ -204,3 +206,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .destello { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0; background: radial-gradient(circle, rgba(255,248,225,1) 0%, rgba(255,214,150,.95) 45%, rgba(214,160,230,.9) 100%); }
 .destello.on { animation: destello .85s ease-in-out; }
 @keyframes destello { 0% { opacity: 0; } 42% { opacity: 1; } 58% { opacity: 1; } 100% { opacity: 0; } }
+/* despegue del recorrido aéreo: un resplandor dorado que no tapa la vista */
+.destello.dorado { background: radial-gradient(circle at 50% 55%, rgba(255,246,220,.9) 0%, rgba(255,214,140,.55) 30%, rgba(214,170,240,.25) 65%, rgba(214,170,240,0) 100%); }
+.destello.on.dorado { animation: destello-dorado 1.4s ease-out; }
+@keyframes destello-dorado { 0% { opacity: 0; } 18% { opacity: .9; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .destello.on.dorado { animation: none; } }

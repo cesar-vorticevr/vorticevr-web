@@ -54,7 +54,9 @@ export function crearPalomas(scene, mundo, { ligero, sombras, grupos = ligero ? 
     return { x: c.x, z: c.z };
   };
 
+  let gV = null;
   const listo = Promise.all([cargar("paloma", ligero), cargar("paloma-vuelo", ligero)]).then(([gPiso, gVuelo]) => {
+    gV = gVuelo;
     for (let k = 0; k < grupos; k++) {
       const grupo = { centro: lugar(), palomas: [], calma: 0, milagro: false };
       const n = Math.round(ligero ? azar(4, 6) : azar(5, 8));
@@ -205,5 +207,17 @@ export function crearPalomas(scene, mundo, { ligero, sombras, grupos = ligero ? 
     }
   }
 
-  return { palomas: P, grupos: G, listo, update };
+  // palomas sueltas en vuelo (para el recorrido aéreo): las mueve quien las pidió
+  function escolta(n) {
+    if (!gV) return [];
+    return Array.from({ length: n }, () => {
+      const a = animado(gV, false), g = new THREE.Group();
+      g.add(a.modelo); g.rotation.order = "YXZ"; g.scale.setScalar(azar(1.0, 1.15)); scene.add(g);
+      poner(a, "Aletear", azar(1.1, 1.4), 0); a.mezcla.setTime(azar(0, 1));
+      return { g, mezcla: a.mezcla, poner: (nombre, ritmo = 1) => poner(a, nombre, ritmo, 0.3) };
+    });
+  }
+  const quitar = (L) => L.forEach((d) => scene.remove(d.g));
+
+  return { palomas: P, grupos: G, listo, update, escolta, quitar };
 }
