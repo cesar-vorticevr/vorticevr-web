@@ -467,8 +467,61 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     })));
   }
 
+  // ---------- publicidad: medidas estándar de diseño (concepto aprobado en docs/meshy/mundo-wc/publicidad/) ----------
+  // Logo 1:1 (1080 × 1080) en el medallón sobre el arco. Vertical 9:16 (1080 × 1920) en pendones, tótems y mantas del muelle.
+  // Todo va en dos atlas (un dibujo por tipo). En el demo el arte se dibuja con el color, icono y lema de la marca; si la marca
+  // trae imagen (m.logo, m.vertical: URL de 1080 × 1080 y 1080 × 1920), se pinta encima al cargar.
+  const AT = ligero ? 1024 : 2048, ka = AT / 2048;
+  const LOGO = { c: 5, cw: 409, ch: 409 }, VERT = { c: 7, cw: 292, ch: 520 };
+  const atlas = (D) => { const cv = document.createElement("canvas"); cv.width = cv.height = AT; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { cv, g: cv.getContext("2d"), t, D }; };
+  const atLogo = atlas(LOGO), atVert = atlas(VERT);
+  const celda = (A, i) => ({ x: (i % A.D.c) * A.D.cw * ka, y: Math.floor(i / A.D.c) * A.D.ch * ka, w: A.D.cw * ka, h: A.D.ch * ka });
+  const texto = (g, t, x, y, tam, color, peso = 600, max = 1e4) => { g.fillStyle = color; g.font = `${peso} ${Math.round(tam)}px Jost, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, max); };
+  const pintarImagen = (A, i, url) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { const c = celda(A, i); A.g.drawImage(im, c.x, c.y, c.w, c.h); A.t.needsUpdate = true; }; im.src = url; };
+  marcas.forEach((m, i) => {
+    // logo: medallón claro del color de la marca con su icono y su nombre
+    let c = celda(atLogo, i), g = atLogo.g, s = c.w;
+    g.fillStyle = hexMix(m.color, "#fbf6ee", 0.85); g.fillRect(c.x, c.y, s, s);
+    g.strokeStyle = m.color; g.lineWidth = s * 0.025; g.strokeRect(c.x + s * 0.05, c.y + s * 0.05, s * 0.9, s * 0.9);
+    g.beginPath(); g.arc(c.x + s / 2, c.y + s * 0.42, s * 0.24, 0, Math.PI * 2); g.fillStyle = m.color; g.fill();
+    texto(g, m.icono, c.x + s / 2, c.y + s * 0.43, s * 0.26, "#fff");
+    texto(g, m.nombre, c.x + s / 2, c.y + s * 0.78, s * 0.085, hexMix(m.color, "#2b2018", 0.55), 600, s * 0.82);
+    if (m.logo) pintarImagen(atLogo, i, m.logo);
+    // vertical 9:16: fondo del color de la marca, icono, nombre, lema y una frase
+    c = celda(atVert, i); g = atVert.g; const w = c.w, h = c.h;
+    const gr = g.createLinearGradient(0, c.y, 0, c.y + h); gr.addColorStop(0, hexMix(m.color, "#ffffff", 0.15)); gr.addColorStop(1, hexMix(m.color, "#1d140e", 0.35));
+    g.fillStyle = gr; g.fillRect(c.x, c.y, w, h);
+    g.strokeStyle = "rgba(255,248,236,.7)"; g.lineWidth = w * 0.012; g.strokeRect(c.x + w * 0.06, c.y + w * 0.06, w * 0.88, h - w * 0.12);
+    g.beginPath(); g.arc(c.x + w / 2, c.y + h * 0.3, w * 0.25, 0, Math.PI * 2); g.fillStyle = "rgba(255,248,236,.92)"; g.fill();
+    texto(g, m.icono, c.x + w / 2, c.y + h * 0.305, w * 0.27, "#000");
+    texto(g, m.nombre, c.x + w / 2, c.y + h * 0.56, w * 0.1, "#fff8ec", 600, w * 0.84);
+    texto(g, m.lema, c.x + w / 2, c.y + h * 0.65, w * 0.064, "rgba(255,248,236,.9)", 400, w * 0.84);
+    texto(g, m.frases?.[0] || "", c.x + w / 2, c.y + h * 0.8, w * 0.07, "#fff8ec", 500, w * 0.84);
+    texto(g, "Wellness City", c.x + w / 2, c.y + h * 0.9, w * 0.05, "rgba(255,248,236,.75)", 400);
+    if (m.vertical) pintarImagen(atVert, i, m.vertical);
+  });
+  // plano con las uv de la celda i del atlas
+  const planoAtlas = (A, i, w, h) => {
+    const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv, c = celda(A, i);
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, (c.x + uv.getX(k) * c.w) / AT, 1 - (c.y + (1 - uv.getY(k)) * c.h) / AT);
+    return geo;
+  };
+  const matLogo = new THREE.MeshStandardMaterial({ map: atLogo.t, emissiveMap: atLogo.t, emissive: "#ffffff", emissiveIntensity: 0.22, roughness: 0.85 });
+  const matManta = new THREE.MeshStandardMaterial({ map: atVert.t, emissiveMap: atVert.t, emissive: "#ffffff", emissiveIntensity: 0.18, roughness: 0.95 });
+  const matTotem = new THREE.MeshBasicMaterial({ map: atVert.t, toneMapped: false });
+  const anuncio = (A, i, w, h, matA, padre, x, y, z, ry = 0) => { const m = new THREE.Mesh(planoAtlas(A, i, w, h), matA); m.position.set(x, y, z); m.rotation.y = ry; m.userData.est = true; padre.add(m); return m; };
+  // pendón de manta colgado de un poste de tzalam con brazo y remate de barro; el poste va del lado de afuera
+  function pendon(g, i, x, z, w, yTop, lado) {
+    const h = (w * 16) / 9, xp = x + lado * (w / 2 + 0.12), alto = yTop + 0.25;
+    caja(0.13, alto, 0.13, C.madera, xp, alto / 2, z, { padre: g, solido: false, muro: false });
+    caja(w + 0.3, 0.08, 0.08, C.madera, x + lado * 0.1, yTop + 0.04, z, { padre: g, solido: false, muro: false });
+    caja(w + 0.06, 0.05, 0.05, C.madera, x, yTop - h - 0.02, z, { padre: g, solido: false, muro: false });
+    const rem = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), mat(C.barro)); rem.position.set(xp, alto + 0.08, z); rem.userData.est = true; g.add(rem);
+    anuncio(atVert, i, w, h, matManta, g, x, yTop - h / 2, z + 0.01);
+  }
+
   // ---------- locales ----------
-  const pros = marcas.filter((m) => m.pro), normales = marcas.filter((m) => !m.pro);
+  const pros =marcas.filter((m) => m.pro), normales = marcas.filter((m) => !m.pro);
   lugares().forEach((sl) => {
     const m = sl.tipo === "pro" ? pros.shift() : normales.shift(); if (!m) return;
     const T = TIPOS[sl.tipo], { W, D, H, P } = T;
@@ -506,6 +559,16 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const xJ = (T.arco[0] / 2 + W / 2) / 2;
     if (!L.pro) [-1, 1].forEach((s) => jardinera(g, s * xJ, D / 2 + 0.75, W / 2 - T.arco[0] / 2 - 0.2, 0));
     [-1, 1].forEach((s) => jardinera(g, s * (W / 2 + 0.75), D / 2 - 2.6, L.pro ? 6 : 4.4, s * Math.PI / 2));
+    // medallón del logo (1:1): disco de tzalam con aro de barro, sobre el arco y delante del faldón de palma, sostenido
+    // por dos ménsulas de madera que salen del muro
+    const im = marcas.indexOf(m), rM = L.pro ? 1.75 : 1.32, yM = T.arco[1] + rM - 0.05, zM = D / 2 + 1.32;
+    const aroM = new THREE.Mesh(new THREE.CylinderGeometry(rM, rM, 0.24, 48), mat(C.barro)); aroM.rotation.x = Math.PI / 2; aroM.position.set(0, yM, zM); aroM.castShadow = sombras; aroM.userData.est = true; g.add(aroM);
+    const discoM = new THREE.Mesh(new THREE.CylinderGeometry(rM * 0.86, rM * 0.86, 0.3, 48), matMadera); discoM.rotation.x = Math.PI / 2; discoM.position.set(0, yM, zM); discoM.userData.est = true; g.add(discoM);
+    anuncio(atLogo, im, rM * 1.2, rM * 1.2, matLogo, g, 0, yM, zM + 0.16);
+    [-1, 1].forEach((s) => caja(0.2, 0.24, zM - D / 2 - 0.1, C.madera, s * rM * 0.5, yM - rM * 0.55, (zM + D / 2) / 2, { padre: g, solido: false, muro: false }));
+    // pendones verticales (9:16) junto a la puerta: dos en el local normal; en el Pro uno a la derecha (a la izquierda va su pantalla)
+    if (L.pro) pendon(g, im, (T.arco[0] / 2 + 0.2 + W / 2 - 0.65) / 2 - 0.15, D / 2 + 0.45, 1.75, 5.3, 1);
+    else [-1, 1].forEach((s) => pendon(g, im, s * (T.arco[0] / 2 + 0.95), D / 2 + 0.42, 1.2, 3.9, s));
     if (L.pro) {
       // fachada: pantalla a la izquierda del arco; al frente, un escenario de media luna de madera con bancas y limoneros
       // centrada entre el pilar de la esquina y el arco, con aire a los lados
@@ -542,6 +605,21 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     cinta((t) => ({ x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c0.x + t * t * p1.x, z: (1 - t) ** 2 * p0.z + 2 * (1 - t) * t * c0.z + t * t * p1.z }), L.pro ? 3.4 : 2.2);
     locales.push(L);
   });
+  // tótems de chukum con pantalla vertical (9:16) en el paseo, entre local y local, mirando al árbol
+  {
+    const orden = [...locales].sort((a, b) => a.ang - b.ang), paso = (360 / 22) * RAD, rT = R.frente - 2.2;
+    orden.forEach((A, k) => {
+      const B = orden[(k + 1) % orden.length], d = difAng(A.ang, B.ang);
+      if (d <= 0 || d > paso * 1.2) return;   // no en los huecos de la entrada y del paso norte
+      const a = A.ang + d / 2, x = rT * Math.cos(a), z = rT * Math.sin(a), ry = Math.atan2(-Math.cos(a), -Math.sin(a));
+      const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = ry; scene.add(t);
+      caja(1.3, 0.16, 0.8, matMuro, 0, 0.08, 0, { padre: t, solido: false, muro: false, tam: 1.6 });
+      caja(1.0, 3.3, 0.5, matMuro, 0, 1.73, 0, { padre: t, tam: 1.6 });
+      caja(1.12, 0.12, 0.6, mat(C.barro), 0, 3.44, 0, { padre: t, solido: false, muro: false });
+      caja(0.86, 1.46, 0.04, C.oscuro, 0, 2.0, 0.25, { padre: t, solido: false, muro: false });
+      anuncio(atVert, marcas.indexOf((k % 2 ? A : B).m), 0.76, 1.35, matTotem, t, 0, 2.0, 0.275);
+    });
+  }
   // raíz principal (entrada) y rama principal (al norte)
   cinta((t) => ({ x: 0, z: R.agua + 1 + t * (R.seto + 8 - R.agua - 1) }), 5.5, 2);
   cinta((t) => ({ x: 0, z: -(R.agua + 1 + t * (R.seto + 8 - R.agua - 1)) }), 4.5, 2);
@@ -824,6 +902,14 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         placa("Wellness City  ·  Vórtice VR", scene, 0, Y + H - 0.25, z + 0.31, 3.9, { color: "#7a5a3c", tam: 70 });
         placa("Wellness City  ·  Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
       }
+      // mantas de patrocinador (9:16) colgadas del dintel junto a cada pilar, por los dos lados; el centro queda libre
+      [-1, 1].forEach((sd) => {
+        const iM = (i * 2 + (sd > 0 ? 1 : 0)) % marcas.length, wM = 0.86, hM = (wM * 16) / 9, yM = Y + H - 0.5 - 0.1 - hM / 2;
+        anuncio(atVert, iM, wM, hM, matManta, scene, sd * 1.58, yM, z + 0.03);
+        anuncio(atVert, (iM + 7) % marcas.length, wM, hM, matManta, scene, sd * 1.58, yM, z - 0.03, Math.PI);
+        caja(wM + 0.08, 0.05, 0.05, C.madera, sd * 1.58, yM - hM / 2 - 0.02, z, { solido: false, muro: false });
+        [-1, 1].forEach((k) => caja(0.02, 0.12, 0.02, "#5b4a3c", sd * 1.58 + k * wM * 0.4, Y + H - 0.56, z, { solido: false, muro: false }));
+      });
     }
     // bancas corridas (base de chukum, asiento de tzalam) y faroles bajos entre portales
     const bancasBase = [], bancasAsiento = [];
