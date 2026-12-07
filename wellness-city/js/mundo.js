@@ -46,6 +46,7 @@ export function orilla(x, z) {
 }
 export function altura(x, z) {
   if (enMuelle(x, z)) return MUELLE.y;
+  const yp = enPuente(x, z); if (yp !== null) return yp;
   const d = Math.hypot(x - AUD.x, z - AUD.z);
   if (z >= AUD.z && d < AUD.r1) return d < AUD.r0 ? AUD.piso : AUD.piso + (Math.floor((d - AUD.r0) / AUD.huella) + 1) * AUD.alto;
   if (Math.abs(x) < AUD.foso && z > AUD.fondo && z < AUD.z) return AUD.piso;
@@ -54,6 +55,17 @@ export function altura(x, z) {
 const dentroIsla = (x, z) => enMuelle(x, z) || Math.hypot(x, z) < COSTA(Math.atan2(z, x)) + VADO(Math.atan2(z, x));
 
 const PUENTES = [-90, -40, -140, 90, 40, 140].map((g) => g * RAD);      // ángulo atan2(z, x): -90 = norte, 90 = sur
+// puentes en arco suave sobre el estanque: largo (radial), ancho del tablero y cuánto sube al centro
+const PUENTE = { L: 14, A: 4.2, sube: 0.55, base: 0.1, r: 25 };
+const tablero = (lx) => PUENTE.base + PUENTE.sube * (1 - (lx / (PUENTE.L / 2)) ** 2);   // altura del piso del puente
+// si (x, z) cae sobre un puente, la altura de su tablero (la gente y la cámara caminan encima); si no, null
+function enPuente(x, z) {
+  for (const b of PUENTES) {
+    const c = Math.cos(b), s = Math.sin(b), lx = x * c + z * s - PUENTE.r, lz = -x * s + z * c;
+    if (Math.abs(lx) < PUENTE.L / 2 && Math.abs(lz) < PUENTE.A / 2 + 0.3) return tablero(lx);
+  }
+  return null;
+}
 const PRO_K = [1, 21, 5, 6, 16, 17, 10, 12];
 export const SLOTS = 50, FILAS_MAX = 5;
 const C = { muro: "#ece5d8", pisoLocal: "#efe8dc", piedra: "#e3d7c2", isla: "#e9dfcd", pasto: "#a9bd92", pastoDentro: "#b7c99c", agua: "#5cbccb", juegos: "#a8d5cd", convivir: "#bccb9f", oscuro: "#2b2622", madera: "#9a7a58", hoja: "#6f9a5c", seto: "#7f9c68", tronco: "#9a5634", barro: "#c8693e" };
@@ -200,6 +212,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const t = cargaTex.load(new URL(`../modelos/locales/texturas/${ligero ? "cel/" : ""}${nombre}.jpg`, import.meta.url).href);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ligero ? 4 : 8; return t;
   }
+  // UV de una caja a escala real (cada cara según sus medidas)
+  function uvCajaMundo(geo, w, h, d, tam) {
+    const uv = geo.attributes.uv, caras = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    for (let i = 0; i < uv.count; i++) { const [a, bb] = caras[Math.floor(i / 4)]; uv.setXY(i, (uv.getX(i) * a) / tam, (uv.getY(i) * bb) / tam); }
+    return geo;
+  }
   // UV a escala del mundo: la foto se repite cada "tam" metros (para geometrías planas en XY antes de acostarlas)
   function uvMundo(geo, tam) {
     const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
@@ -256,13 +274,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(4.1, 0.22, 0.8, ["#e2557a", "#f2b632", "#8f6bd1", "#f5e6c8"][i % 4], p.x, 0.62, p.z, { solido: false, muro: false, ry });
   }
 
-  // ---------- puentes (con barandal) ----------
-  PUENTES.forEach((b) => {
-    const p = enAng(R.isla + 5, b), u = { x: -Math.sin(b), z: Math.cos(b) };
-    caja(14, 0.3, 4.6, C.piedra, p.x, 0.15, p.z, { solido: false, muro: false, ry: -b });
-    [-1, 1].forEach((s) => caja(12, 0.8, 0.25, C.madera, p.x + u.x * 2.4 * s, 0.7, p.z + u.z * 2.4 * s, { solido: false, muro: false, ry: -b }));
-  });
-
   // ---------- árbol de la vida ----------
   // Modelo de Meshy (modelos/arbol-de-la-vida.glb, estilo Metepec: barro, flores, palomas, venados y sol).
   // Mientras llega se ve el de bloques; luego se quita.
@@ -314,6 +325,55 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const matPisoLocal = new THREE.MeshStandardMaterial({ map: foto("piso"), roughness: 0.6 });
   const matMadera = new THREE.MeshStandardMaterial({ map: foto("madera"), color: "#ead6bf", roughness: 0.7 });
   const planoTex = (w, d, tam) => { const geo = plano(w, d), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / tam, (uv.getY(i) * d) / tam); return geo; };
+
+  // ---------- puentes: arco suave de tablones de tzalam, barandal de madera, pilas de chukum en el agua ----------
+  // Todo instanciado (un dibujo por pieza para los 6 puentes). Los barandales son sólidos y el piso sigue el arco (altura()).
+  {
+    const { L, A } = PUENTE, NT = 28, paso = L / NT, m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Vector3(1, 1, 1);
+    const pend = (lx) => Math.atan((-2 * PUENTE.sube * lx) / (L / 2) ** 2);   // inclinación del tablero en lx
+    // tzalam: la foto de madera es rojiza, se le quita saturación para que quede miel y gris cálido
+    const desaturar = (m, k) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l), " + k.toFixed(2) + "); }"); }; return m; };
+    const matTabla = desaturar(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#f2dcc2", roughness: 0.75 }), 0.62);
+    const matPoste = desaturar(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#b8a28c", roughness: 0.7 }), 0.55);
+    const tablas = [], vigas = [], postes = [], pasamanos = [], pilas = [], estribos = [];
+    const rotZ = new THREE.Euler();
+    // matriz de una pieza en el marco del puente b: (lx a lo largo, y, lz a lo ancho), inclinada "ang" sobre z
+    const enPuenteM = (b, lx, y, lz, ang = 0) => {
+      const c = Math.cos(b), s = Math.sin(b);
+      m4.compose(v.set(c * PUENTE.r, 0, s * PUENTE.r), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -b), e);
+      m5.compose(v.set(lx, y, lz), new THREE.Quaternion().setFromEuler(rotZ.set(0, 0, ang)), e);
+      return m4.clone().multiply(m5);
+    };
+    PUENTES.forEach((b) => {
+      for (let i = 0; i < NT; i++) { const lx = -L / 2 + paso * (i + 0.5); tablas.push(enPuenteM(b, lx, tablero(lx) - 0.06, 0, pend(lx))); }
+      for (let i = 0; i < NT; i++) { const lx = -L / 2 + paso * (i + 0.5); [-1, 1].forEach((sd) => vigas.push(enPuenteM(b, lx, tablero(lx) - 0.26, sd * (A / 2 - 0.35), pend(lx)))); }
+      const NP = 10;
+      for (let i = 0; i <= NP; i++) { const lx = -L / 2 + 0.3 + ((L - 0.6) * i) / NP; [-1, 1].forEach((sd) => postes.push(enPuenteM(b, lx, tablero(lx) + 0.5, sd * (A / 2 - 0.08)))); }
+      for (let i = 0; i < NP; i++) {
+        const x0 = -L / 2 + 0.3 + ((L - 0.6) * i) / NP, x1 = -L / 2 + 0.3 + ((L - 0.6) * (i + 1)) / NP, lx = (x0 + x1) / 2;
+        const ang = Math.atan2(tablero(x1) - tablero(x0), x1 - x0);
+        [-1, 1].forEach((sd) => pasamanos.push(enPuenteM(b, lx, (tablero(x0) + tablero(x1)) / 2 + 1.02, sd * (A / 2 - 0.08), ang)));
+      }
+      [-2.6, 2.6].forEach((lx) => pilas.push(enPuenteM(b, lx, tablero(lx) - 0.88, 0)));                 // pilas en el agua
+      [-1, 1].forEach((ex) => [-1, 1].forEach((sd) => estribos.push(enPuenteM(b, ex * (L / 2 + 0.45), 0.32, sd * (A / 2 + 0.05)))));   // remates de chukum en las entradas
+      // barandales sólidos (los extremos quedan abiertos para entrar)
+      const c = Math.cos(b), s = Math.sin(b);
+      [-1, 1].forEach((sd) => solidoInv(scene, L, 0.3, c * PUENTE.r - s * sd * (A / 2), s * PUENTE.r + c * sd * (A / 2), -b));
+    });
+    const instanciar = (geo, mat, lista) => {
+      const im = new THREE.InstancedMesh(geo, mat, lista.length);
+      lista.forEach((mm, k) => im.setMatrixAt(k, mm)); im.castShadow = im.receiveShadow = sombras; im.computeBoundingSphere(); scene.add(im); return im;
+    };
+    const tabla = new THREE.BoxGeometry(paso - 0.04, 0.12, A); uvCajaMundo(tabla, paso, 0.12, A, 1.2);
+    instanciar(tabla, matTabla, tablas);
+    instanciar(new THREE.BoxGeometry(paso + 0.02, 0.28, 0.22), matPoste, vigas);
+    instanciar(new THREE.BoxGeometry(0.13, 1.0, 0.13), matPoste, postes);
+    instanciar(new THREE.BoxGeometry((L - 0.6) / 10 + 0.04, 0.09, 0.14), matPoste, pasamanos);
+    const pila = new THREE.BoxGeometry(0.7, 1.5, A - 0.4); uvCajaMundo(pila, 0.7, 1.5, A - 0.4, 1.6);
+    instanciar(pila, matMuro, pilas);
+    const estribo = new THREE.BoxGeometry(0.9, 0.64, 0.42); uvCajaMundo(estribo, 0.9, 0.64, 0.42, 1.6);
+    instanciar(estribo, matMuro, estribos);
+  }
 
   // muro del frente con el hueco del arco (el arco de Meshy va encima y tapa la orilla)
   function fachada(g, T) {
@@ -758,7 +818,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const faroles = (() => {
     const pos = [];
     for (let i = 0; i < 18; i++) pos.push(enAng(52, (i * 20 + 10) * RAD));                       // paseo
-    PUENTES.forEach((b) => { const p = enAng(R.agua + 1.2, b), u = { x: -Math.sin(b), z: Math.cos(b) }; [-1, 1].forEach((s) => pos.push({ x: p.x + u.x * 2.9 * s, z: p.z + u.z * 2.9 * s })); });
+    PUENTES.forEach((b) => [R.agua + 1.2, R.isla - 1.1].forEach((r) => { const p = enAng(r, b), u = { x: -Math.sin(b), z: Math.cos(b) }; [-1, 1].forEach((s) => pos.push({ x: p.x + u.x * 2.9 * s, z: p.z + u.z * 2.9 * s })); }));   // en las dos entradas de cada puente
     for (let z = 96; z <= 126; z += 10) [-1, 1].forEach((s) => pos.push({ x: s * 3.6, z }));       // camino a la playa
     for (let z = 138; z <= 176; z += 9.5) [-1, 1].forEach((s) => pos.push({ x: s * 2.15, z }));    // muelle
     for (let i = 0; i <= 8; i++) { const t = (i / 8) * Math.PI; pos.push({ x: AUD.x + Math.cos(t) * (AUD.r1 + 1.8), z: AUD.z + Math.sin(t) * (AUD.r1 + 1.8) }); }
