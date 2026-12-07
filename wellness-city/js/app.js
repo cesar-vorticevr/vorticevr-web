@@ -6,6 +6,7 @@ import { crearJugador, crearVisitantes, crearAnfitrionas, crearBienvenida } from
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
 import { crearVenados } from "./animales.js";
 import { crearFauna } from "./fauna.js";
+import { crearPalomas } from "./palomas.js";
 import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
 import { crearMariposas } from "./mariposas.js";
 import { crearColibries } from "./colibries.js";
@@ -55,6 +56,7 @@ const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, 
 const nParam = (n, def) => Math.max(0, Math.min(12, +(params.get(n) ?? def)));
 const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texTexto, reloj, eventos: EVENTOS, milagro: () => milagro });
 const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 3 : 5), tortugas: nParam("tortugas", tactil ? 2 : 4) });
+const palomas = crearPalomas(scene, mundo, { ligero, sombras, grupos: nParam("palomas", tactil ? 3 : 5) });   // grupos de palomas blancas en el centro
 const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
 const mariposas = crearMariposas(scene, { yo, gente, ligero, camara: camera });
 const colibries = crearColibries(scene, { ligero, cantidad: params.has("colibries") ? +params.get("colibries") : undefined });   // de día, en las jardineras del borde   // de noche te acompañan y alumbran tu camino
@@ -704,6 +706,7 @@ function cuadro(ahora) {
   revisarAurora();
   venados.update(dt, yo.g.position, milagro.levita);
   fauna.update(dt, yo.g.position, milagro.levita);
+  palomas.update(dt, yo.g.position, milagro.levita);
   cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
   revisarAsiento();
   colocarCamara(dt);
@@ -732,7 +735,7 @@ requestAnimationFrame(cuadro);
   THREE.DefaultLoadingManager.onStart = (u, l, t) => { pedidos = Math.max(pedidos, t); };
   THREE.DefaultLoadingManager.onProgress = (u, l, t) => { listos = l; pedidos = Math.max(pedidos, t); };
   const pinta = setInterval(() => { const meta = pedidos ? Math.min(0.95, listos / pedidos) : 0.1; avance += (meta - avance) * 0.2; barra.style.transform = `scaleX(${avance.toFixed(3)})`; }, 100);
-  const todo = Promise.all([vestido, mundo.arbol.listo, mundo.piezasListas, venados.listo, fauna.listo, ...PERSONAJES.map((p) => personajes.cargar(p.id)), personajes.cargar("anfitriona")].map((p) => Promise.resolve(p).catch(() => null)));
+  const todo = Promise.all([vestido, mundo.arbol.listo, mundo.piezasListas, venados.listo, fauna.listo, palomas.listo, ...PERSONAJES.map((p) => personajes.cargar(p.id)), personajes.cargar("anfitriona")].map((p) => Promise.resolve(p).catch(() => null)));
   Promise.race([todo, new Promise((r) => setTimeout(r, 30000))]).then(() => {
     barra.style.transform = "scaleX(1)";
     setTimeout(() => {
@@ -743,4 +746,4 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };

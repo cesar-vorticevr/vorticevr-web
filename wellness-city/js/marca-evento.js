@@ -1,5 +1,5 @@
 // Isla Yaxché: marca del Wellness Business Summit y de la isla, dibujada en canvas.
-//   ceiba()        la ceiba estilizada (logo provisional del evento hasta tener el oficial)
+//   simbolo()      el logo del evento (PNG); ceiba() es su respaldo dibujado
 //   logoWBS()      ceiba + «Wellness Business Summit»
 //   texEstela()    cara de la estela de Yaxché (arco, medallón con la ceiba, letras talladas)
 //   texPapel()     atlas de papel picado (flores, ceiba y «WELLNESS BUSINESS SUMMIT» calados)
@@ -11,6 +11,16 @@ import * as THREE from "three";
 export const METEPEC = { rosa: "#d6336c", naranja: "#e8772e", amarillo: "#f2b134", turquesa: "#2a9d8f", verde: "#5a8f3c", morado: "#7b4ea3", barro: "#b85c38", cafe: "#5a3420" };
 const FUENTES = ["700 80px Cinzel", "600 80px Cinzel", "italic 600 80px 'Cormorant Garamond'", "500 80px 'Cormorant Garamond'"];
 export const fuentesListas = Promise.all(FUENTES.map((f) => document.fonts.load(f))).catch(() => {});
+// Logo del Wellness Business Summit (propuesta 4 aprobada por César, 7 dic 2026): ceiba con flores de Metepec, PNG con transparencia
+const LOGO = new Image();
+const logoListo = new Promise((ok) => { LOGO.onload = ok; LOGO.onerror = ok; });
+LOGO.src = new URL("../modelos/locales/texturas/logo-wbs.png", import.meta.url).href;
+const listo = Promise.all([fuentesListas, logoListo]);
+// el símbolo centrado en (x, cy) con lado s; sin el PNG, la ceiba dibujada
+export function simbolo(g, x, cy, s, respaldo = "#2f5a3a") {
+  if (LOGO.complete && LOGO.naturalWidth) g.drawImage(LOGO, x - s / 2, cy - s / 2, s, s);
+  else ceiba(g, x, cy + s * 0.42, s * 0.85, respaldo, { flores: true });
+}
 
 function rnd(semilla) { let s = semilla; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 function texCanvas(w, h, dibujar) {
@@ -18,7 +28,7 @@ function texCanvas(w, h, dibujar) {
   const g = cv.getContext("2d"), t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const pinta = () => { g.clearRect(0, 0, w, h); dibujar(g, w, h); t.needsUpdate = true; };
-  pinta(); fuentesListas.then(pinta);
+  pinta(); listo.then(pinta);
   return t;
 }
 // texto con letras espaciadas
@@ -73,7 +83,7 @@ export function ceiba(g, cx, base, s, color, { flores = false, raices = true } =
 
 // Logo provisional: ceiba arriba y el nombre en Cinzel. (x, y) = centro de arriba; w = ancho del bloque.
 export function logoWBS(g, x, y, w, { color = "#5a3420", sub = true } = {}) {
-  ceiba(g, x, y + w * 0.5, w * 0.48, color);
+  simbolo(g, x, y + w * 0.27, w * 0.6, color);
   g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = color;
   g.font = `700 ${w * 0.15}px Cinzel, Georgia, serif`;
   ["WELLNESS", "BUSINESS", "SUMMIT"].forEach((t, i) => g.fillText(t, x, y + w * (0.72 + i * 0.17), w));
@@ -111,7 +121,8 @@ export function texEstela(ligero) {
     g.fillStyle = cielo; g.beginPath(); g.arc(W / 2, cy, rm - 10 * k, 0, Math.PI * 2); g.fill();
     g.save(); g.beginPath(); g.arc(W / 2, cy, rm - 10 * k, 0, Math.PI * 2); g.clip();
     g.fillStyle = "#3f6f4a"; g.fillRect(0, cy + rm * 0.55, W, rm);
-    ceiba(g, W / 2, cy + rm * 0.6, rm * 1.25, "#2f5a3a", { flores: true, raices: false });
+    g.fillStyle = "#f6ecd9"; g.beginPath(); g.arc(W / 2, cy, rm, 0, Math.PI * 2); g.fill();
+    simbolo(g, W / 2, cy, rm * 1.7);
     g.restore();
     g.lineWidth = 8 * k; g.strokeStyle = "#c9a24a"; g.beginPath(); g.arc(W / 2, cy, rm, 0, Math.PI * 2); g.stroke();
     // letras
@@ -133,7 +144,7 @@ export function texEstela(ligero) {
     g.fillStyle = "#c9a24a"; g.fillRect(W / 2 - 160 * k, 1280 * k, 320 * k, 3 * k);
     g.font = `600 ${44 * k}px Cinzel, Georgia, serif`; tallado(g, "ISLA YAXCHÉ", W / 2, 1350 * k, "#5a3420", 8 * k);
     g.font = `italic 600 ${40 * k}px 'Cormorant Garamond', Georgia, serif`; tallado(g, "Wellness Business Summit · Vórtice VR", W / 2, 1420 * k, "#6b4a32");
-    ceiba(g, W / 2, 1560 * k, 90 * k, "#8a6a4a");
+    simbolo(g, W / 2, 1530 * k, 110 * k);
     g.restore();
   });
 }
@@ -177,7 +188,7 @@ export function texPapel(ligero) {
         ["WELLNESS", "BUSINESS", "SUMMIT"].forEach((t, j) => g.fillText(t, CW / 2, CH * 0.34 + j * 44 * k, CW - 50 * k));
         for (let j = 0; j < 3; j++) flor(g, CW * (0.3 + j * 0.2), CH * 0.79, 10 * k, "#000", "#000");
       } else if (i === 2 || i === 5) {
-        ceiba(g, CW / 2, CH * 0.74, CW * 0.52, "#000", { raices: true });
+        simbolo(g, CW / 2, CH * 0.5, CW * 0.72, "#000");
       } else {
         flor(g, CW / 2, CH * 0.45, 58 * k, "#000", "#000", 8);
         g.globalCompositeOperation = "source-over"; g.fillStyle = "#fff"; g.beginPath(); g.arc(CW / 2, CH * 0.45, 13 * k, 0, Math.PI * 2); g.fill();
@@ -243,7 +254,7 @@ export function texViga(ligero) {
     const oro = g.createLinearGradient(0, H * 0.25, 0, H * 0.8); oro.addColorStop(0, "#fff0b8"); oro.addColorStop(0.5, "#e2b54e"); oro.addColorStop(1, "#a8792a");
     g.fillStyle = "rgba(20,10,0,.55)"; espaciado(g, "WELLNESS BUSINESS SUMMIT", W / 2 + 3 * k, H * 0.54 + 3 * k, 16 * k);
     g.fillStyle = oro; espaciado(g, "WELLNESS BUSINESS SUMMIT", W / 2, H * 0.54, 16 * k);
-    [90 * k, W - 90 * k].forEach((x) => ceiba(g, x, H * 0.86, H * 0.72, "#e2b54e"));
+    [90 * k, W - 90 * k].forEach((x) => { g.fillStyle = "#f6ecd9"; g.beginPath(); g.arc(x, H / 2, H * 0.42, 0, Math.PI * 2); g.fill(); simbolo(g, x, H / 2, H * 0.74); });
   });
 }
 
@@ -257,7 +268,7 @@ export function texMedallon(ligero) {
     g.strokeStyle = METEPEC.barro; g.lineWidth = 6 * k; g.beginPath(); g.arc(c, c, c - 58 * k, 0, Math.PI * 2); g.stroke();
     const cols = [METEPEC.rosa, METEPEC.amarillo, METEPEC.turquesa, METEPEC.naranja];
     for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; flor(g, c + Math.cos(a) * (c - 30 * k), c + Math.sin(a) * (c - 30 * k), 16 * k, cols[i % 4], "#fff3d6"); }
-    ceiba(g, c, c + 150 * k, 520 * k, "#2f5a3a", { flores: true });
+    simbolo(g, c, c - 60 * k, 560 * k);
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#5a3420";
     g.font = `700 ${62 * k}px Cinzel, Georgia, serif`; espaciado(g, "WELLNESS", c, c + 230 * k, 6 * k);
     g.font = `600 ${44 * k}px Cinzel, Georgia, serif`; espaciado(g, "BUSINESS SUMMIT", c, c + 300 * k, 6 * k);

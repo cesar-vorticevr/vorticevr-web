@@ -1367,20 +1367,25 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       for (let i = 0; i <= 16; i++) { const t0 = i / 16, t1 = (i + 1) / 16; if (i < 16) lineas.push(x0 + (x1 - x0) * t0, yb(t0), z0 + (z1 - z0) * t0, x0 + (x1 - x0) * t1, yb(t1), z0 + (z1 - z0) * t1); }
       for (let i = 1; i < n; i++) { const t = i / n; hojas.push({ x: x0 + (x1 - x0) * t, y: yb(t), z: z0 + (z1 - z0) * t, ry, c: (hojas.length * 7 + i) % 6 }); }
     });
-    const pp = texPapel(ligero), geo = new THREE.PlaneGeometry(HW, HH); geo.translate(0, -HH / 2, 0);
-    const celda = new Float32Array(hojas.length * 3);
-    hojas.forEach((h, k) => celda.set([(h.c % 3) / 3, h.c < 3 ? 0.5 : 0, k * 1.37], k * 3));
-    geo.setAttribute("iCelda", new THREE.InstancedBufferAttribute(celda, 3));
+    // un InstancedMesh por hoja del atlas (6 dibujos): la uv de cada geometría ya apunta a su celda
+    const pp = texPapel(ligero);
     const mp = new THREE.MeshStandardMaterial({ map: pp.color, alphaMap: pp.alfa, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9, emissive: "#ffffff", emissiveMap: pp.color, emissiveIntensity: 0.2 });
     mp.onBeforeCompile = (sh) => {
       sh.uniforms.uT = tiempoAgua;
-      sh.vertexShader = "attribute vec3 iCelda;\nuniform float uT;\n" + sh.vertexShader
-        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvMapUv = uv * vec2(1.0 / 3.0, 0.5) + iCelda.xy;\nvAlphaMapUv = vMapUv;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat mece = sin(uT * 1.7 + iCelda.z) * 0.32 + sin(uT * 3.1 + iCelda.z * 2.0) * 0.08;\ntransformed = vec3(transformed.x, transformed.y * cos(mece), -transformed.y * sin(mece));");
+      sh.vertexShader = "attribute float iFase;\nuniform float uT;\n" + sh.vertexShader
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat mece = sin(uT * 1.7 + iFase) * 0.32 + sin(uT * 3.1 + iFase * 2.0) * 0.08;\ntransformed = vec3(transformed.x, transformed.y * cos(mece), -transformed.y * sin(mece));");
     };
-    const im = new THREE.InstancedMesh(geo, mp, hojas.length), m4 = new THREE.Matrix4();
-    hojas.forEach((h, k) => { m4.makeRotationY(h.ry).setPosition(h.x, h.y, h.z); im.setMatrixAt(k, m4); });
-    im.computeBoundingSphere(); scene.add(im);
+    const m4 = new THREE.Matrix4();
+    for (let c = 0; c < 6; c++) {
+      const suyas = hojas.filter((h) => h.c === c); if (!suyas.length) continue;
+      const geo = new THREE.PlaneGeometry(HW, HH); geo.translate(0, -HH / 2, 0);
+      const uv = geo.attributes.uv, u0 = (c % 3) / 3, v0 = c < 3 ? 0.5 : 0;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) / 3, v0 + uv.getY(k) / 2);
+      geo.setAttribute("iFase", new THREE.InstancedBufferAttribute(new Float32Array(suyas.map((h, k) => (k * 7 + c) * 1.37)), 1));
+      const im = new THREE.InstancedMesh(geo, mp, suyas.length);
+      suyas.forEach((h, k) => { m4.makeRotationY(h.ry).setPosition(h.x, h.y, h.z); im.setMatrixAt(k, m4); });
+      im.computeBoundingSphere(); scene.add(im);
+    }
     const gl = new THREE.BufferGeometry(); gl.setAttribute("position", new THREE.Float32BufferAttribute(lineas, 3));
     scene.add(new THREE.LineSegments(gl, new THREE.LineBasicMaterial({ color: "#6b5440" })));
   }
