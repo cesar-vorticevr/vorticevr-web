@@ -177,3 +177,27 @@ export function cojin(w, alto, d, { respaldo = false, inclina = 0.3 } = {}) {
   g.computeVertexNormals();
   return g;
 }
+
+// guía de Metepec de bulto en el plano xy, mirando a +z: tallo verde que sigue `pts` ([[x, y], ...]), hojas de barro
+// alternadas a los dos lados y flores de colores cada `cada` metros (una grande y una chica). Una sola geometría.
+export function guia(pts, { tallo = 0.05, cada = 0.9, rFlor = 0.26, hojaL = 0.34, colores = FLORES.metepec, N = 16, semilla = 1 } = {}) {
+  const r = azar(semilla), curva = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const largo = curva.getLength(), partes = [pintar(new THREE.TubeGeometry(curva, Math.max(8, Math.round(largo * 6)), tallo, 5, false), "#3d7a32")];
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), t = new THREE.Vector3();
+  let k = 0;
+  for (let d = cada / 2; d < largo - cada * 0.3; d += cada / 2, k++) {
+    const u = d / largo; curva.getPointAt(u, p); curva.getTangentAt(u, t);
+    const ang = Math.atan2(t.y, t.x);
+    if (k % 2 === 0) {
+      const grande = (k / 2) % 2 === 0, rf = rFlor * (grande ? 1 : 0.6) * (0.9 + r() * 0.2);
+      const f = flor({ r: rf, n: 8, colores: colores[Math.floor(k / 2) % colores.length], N }).rotateX(Math.PI / 2);
+      partes.push(f.applyMatrix4(m.makeRotationZ(r() * 6.28).setPosition(p.x, p.y, tallo * 0.8)));
+    } else {
+      [-1, 1].forEach((s) => {
+        const h = hoja({ largo: hojaL * (0.85 + r() * 0.3), ancho: hojaL * 0.5, curva: hojaL * 0.12, grueso: hojaL * 0.14, seg: 3, verde: VERDES[Math.floor(r() * VERDES.length)] }).rotateX(Math.PI / 2);
+        partes.push(h.applyMatrix4(m.makeRotationZ(ang + s * (Math.PI / 2 - 0.5)).setPosition(p.x, p.y, tallo * 0.5)));
+      });
+    }
+  }
+  return unir(partes);
+}

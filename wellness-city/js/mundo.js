@@ -16,8 +16,8 @@ import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { crearInterior, rectRedondo } from "./interior.js";
 import { crearPalmas } from "./palmas.js";
-import { mata, lavanda, copa, mallaBarro, cojin as cojinGeo } from "./follaje.js";
-import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon, texCresta, texFriso } from "./marca-evento.js";
+import { mata, lavanda, copa, mallaBarro, matBarro, guia, flor, cojin as cojinGeo } from "./follaje.js";
+import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon } from "./marca-evento.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 
 export const TIPOS = {
@@ -1191,19 +1191,21 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const pantSpot = pantallaEvento(spotG, E.pw, 0, E.py, -7.25);
     solidoInv(spotG, 2 * E.a, E.fondo, 0, zB + E.fondo / 2);
 
-    // friso de barro pintado (flores de Metepec y dos pajaritos) que sube por los lados y recorre el arco
+    // friso de bulto: banda de barro con bisel que sube por los lados y recorre el arco, con una guía de Metepec encima
+    // (tallo, hojas de barro y flores de colores; follaje.js: guia). Nada pintado plano.
     {
       const a = E.a - 0.5, b = E.b - 0.5, alto = 0.85, pts = [];
       for (let y = 3.9; y < E.ys; y += 0.35) pts.push([-a, y, -1, 0]);
       for (let i = 0; i <= 48; i++) { const t = Math.PI - (i / 48) * Math.PI, c = Math.cos(t), s = Math.sin(t), nx = c / a, ny = s / b, l = Math.hypot(nx, ny); pts.push([a * c, E.ys + b * s, nx / l, ny / l]); }
       for (let y = E.ys - 0.35; y >= 3.9; y -= 0.35) pts.push([a, y, 1, 0]);
       const largo = [0]; for (let i = 1; i < pts.length; i++) largo.push(largo[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-      const pos = [], uv = [], idx = [], L = largo[largo.length - 1];
-      pts.forEach(([x, y, nx, ny], i) => { pos.push(x - (nx * alto) / 2, y - (ny * alto) / 2, 0, x + (nx * alto) / 2, y + (ny * alto) / 2, 0); uv.push(largo[i] / L, 0, largo[i] / L, 1); });
-      for (let i = 0; i < pts.length - 1; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-      const tF = texFriso(ligero);
-      est(geo, new THREE.MeshStandardMaterial({ map: tF, roughness: 0.85, emissive: "#ffffff", emissiveMap: tF, emissiveIntensity: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, E.zf + 0.02, false);
+      const banda = new THREE.Shape(), h = alto / 2;
+      pts.forEach(([x, y, nx, ny], i) => (i ? banda.lineTo(x + nx * h, y + ny * h) : banda.moveTo(x + nx * h, y + ny * h)));
+      for (let i = pts.length - 1; i >= 0; i--) { const [x, y, nx, ny] = pts[i]; banda.lineTo(x - nx * h, y - ny * h); }
+      est(new THREE.ExtrudeGeometry(banda, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 2 }), new THREE.MeshStandardMaterial({ color: "#b4522e", roughness: 0.5 }), 0, 0, E.zf);
+      // molduras crema por las dos orillas
+      [1, -1].forEach((s) => est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, nx, ny]) => new THREE.Vector3(x + nx * h * s, y + ny * h * s, 0))), 160, 0.06, 6), new THREE.MeshStandardMaterial({ color: "#f1e4cc", roughness: 0.5 }), 0, 0, E.zf + 0.14));
+      est(guia(pts.map(([x, y]) => [x, y]), { cada: 1.0, rFlor: 0.27, hojaL: 0.3, N: ligero ? 12 : 16, semilla: 4 }), matBarro({ mece: 0 }), 0, 0, E.zf + 0.16);
     }
 
     // celosías de barro calado a los lados, enmarcadas en chukum, con buganvilia que trepa
@@ -1685,7 +1687,20 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const PZ0 = 115.5, PX = 6.8, HT = 9, Y0 = 0.7, P = new THREE.Group(); P.position.set(0, altura(0, PZ0), PZ0); scene.add(P);
     const fuste = new THREE.CylinderGeometry(1.42, 1.84, HT, 4, 1); fuste.rotateY(Math.PI / 4);
     { const uv = fuste.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 9.2 / 1.6, uv.getY(i) * HT / 1.6); }
-    const tCresta = texCresta(ligero), matCresta = new THREE.MeshStandardMaterial({ map: tCresta, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, emissive: "#ffffff", emissiveMap: tCresta, emissiveIntensity: 0.12 });
+    // corona de barro de bulto sobre cada torre: un arco de barro con bisel por cara, moldura crema, guía de Metepec y una
+    // flor grande al centro (follaje.js). Sustituye a la cresta pintada plana.
+    const corona = (() => {
+      const W = 1.25, AH = 1.85, f = new THREE.Shape(); f.moveTo(-W, 0); f.lineTo(W, 0); f.lineTo(W, 0.35); f.absellipse(0, 0.35, W, AH, 0, Math.PI, false); f.lineTo(-W, 0);
+      const arco = new THREE.ExtrudeGeometry(f, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -0.09);
+      const pts = []; for (let i = 0; i <= 16; i++) { const a = Math.PI - (i / 16) * Math.PI; pts.push([Math.cos(a) * (W - 0.32), 0.35 + Math.sin(a) * (AH - 0.3)]); }
+      const deco = [guia(pts, { cada: 0.62, rFlor: 0.2, hojaL: 0.24, tallo: 0.04, N: ligero ? 12 : 16, semilla: 9 }).translate(0, 0, 0.16),
+        flor({ r: 0.48, colores: ["#d6336c", "#ffd84a", "#fff3d6"], N: ligero ? 16 : 24 }).rotateX(Math.PI / 2).translate(0, 1.0, 0.2)];
+      const lista = [];
+      for (let k = 0; k < 4; k++) lista.push(new THREE.Matrix4().makeRotationY((k * Math.PI) / 2).multiply(new THREE.Matrix4().makeTranslation(0, 0, 1.05)));
+      const unirEn = (g) => mergeGeometries(lista.map((mm) => g.clone().applyMatrix4(mm)));
+      return { arco: unirEn(arco), deco: unirEn(mergeGeometries(deco)) };
+    })();
+    const matArco = new THREE.MeshStandardMaterial({ color: "#b4522e", roughness: 0.5 });
     const tPendon = texBanderola(ligero), matPendon = new THREE.MeshStandardMaterial({ map: tPendon, alphaMap: alfaBanderola(), alphaTest: 0.5, roughness: 0.95, emissive: "#ffffff", emissiveMap: tPendon, emissiveIntensity: 0.15 });
     [-1, 1].forEach((s) => {
       caja(3.3, Y0, 3.3, matMuro, s * PX, Y0 / 2, 0, { padre: P, tam: 1.6 });
@@ -1694,7 +1709,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       solidoInv(P, 2.7, 2.7, s * PX, 0);
       caja(2.55, 0.36, 2.55, mat(C.barro), s * PX, Y0 + HT + 0.18, 0, { padre: P, solido: false, muro: false });
       caja(2.2, 0.22, 2.2, matMuro, s * PX, Y0 + HT + 0.47, 0, { padre: P, solido: false, muro: false, tam: 1.6 });
-      [0, Math.PI / 2].forEach((ry) => { const c = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2 * 0.62), matCresta); c.position.set(s * PX, Y0 + HT + 0.58 + 1.0, 0); c.rotation.y = ry; P.add(c); });
+      [[corona.arco, matArco], [corona.deco, matBarro({ mece: 0 })]].forEach(([g, mt]) => { const c = new THREE.Mesh(g, mt); c.position.set(s * PX, Y0 + HT + 0.58, 0); c.castShadow = c.receiveShadow = sombras; P.add(c); });
       [1, -1].forEach((lado) => {   // pendones altos por delante y por detrás
         const z = lado * 1.13, m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 3.0), matPendon); m.position.set(s * PX, Y0 + HT - 3.6, z); if (lado < 0) m.rotation.y = Math.PI; P.add(m);
         caja(1.75, 0.07, 0.07, matMadera, s * PX, Y0 + HT - 2.08, z, { padre: P, solido: false, muro: false });
