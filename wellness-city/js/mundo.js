@@ -57,9 +57,10 @@ const SPOT_RY = Math.atan2(-Math.cos(SPOT.ang), -Math.sin(SPOT.ang)), SPOT_X = S
 // medidas del escenario chico (en su grupo; -z hacia la pantalla): concha (a, ys, b, zf, fondo), pantalla (pw, py), tarima en media luna (tx, tz)
 // y gradas de chukum en arco alrededor de (0, gz): radios, medio ángulo, medio fondo y alto
 const ESC = { a: 5.7, ys: 5.3, b: 2.6, zf: -6.75, fondo: 1.0, pw: 6.8, py: 3.2, tx: 6.3, tz: 3.65, gz: -4, filas: [5.4, 7.4, 9.4], t: 0.85, medio: 0.45, alto: 0.4 };
-// fachada de escenario de Meshy: árbol de la vida de Metepec de barro alrededor de la pantalla (docs/meshy/mundo-wc/fachada-escenario/).
-// Medidas en unidades del modelo: ancho, base (y de abajo), fondo (medio grosor) y la pantalla negra (ancho, centro y plano).
-const FACHADA = { ancho: 1.811, alto: 1.903, base: -0.952, fondo: 0.142, pant: { w: 1.03, y: -0.279, z: 0.05 } };
+// fachada de escenario de Meshy: pórtico ondulado de caliza con celosías orgánicas tipo Azulik (concepto B aprobado,
+// docs/meshy/mundo-wc/luxury/escenario-conceptos.png y fachada-portico/). Medidas en unidades del modelo: ancho, alto,
+// base (y de abajo), fondo (medio grosor) y la pantalla (ancho 16:9 que cabe en el hueco negro, centro y plano).
+const FACHADA = { archivo: "portico-escenario", ancho: 1.902, alto: 1.031, base: -0.516, fondo: 0.208, pant: { w: 0.87, y: -0.136, z: 0.03 } };
 const altoPantFachada = (pw) => ((FACHADA.pant.y - FACHADA.base) * pw) / FACHADA.pant.w;   // del pie de la fachada al centro de la pantalla
 ESC.py = altoPantFachada(ESC.pw);
 // si (x, z) cae sobre una grada del escenario chico, su altura; si no, null
@@ -367,7 +368,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const s = pw / FACHADA.pant.w, g = new THREE.Group();
     g.position.set(x, py - FACHADA.pant.y * s, zp - (FACHADA.pant.z + 0.012) * s); g.scale.setScalar(s); padre.add(g);
     solidoInv(padre, FACHADA.ancho * s * 0.96, 2 * FACHADA.fondo * s * 0.9, x, g.position.z);
-    cargasFachada.push(cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}fachada-escenario.glb`, import.meta.url).href).then((gltf) => {
+    cargasFachada.push(cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}${FACHADA.archivo}.glb`, import.meta.url).href).then((gltf) => {
       gltf.scene.traverse((o) => { if (o.isMesh) {
         o.castShadow = sombras; o.receiveShadow = sombras;
         if (o.material.metalnessMap) { o.material.metalnessMap = null; } o.material.metalness = 0;
@@ -375,6 +376,38 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       g.add(gltf.scene);
     }).catch(() => {}));
     return { s, frente: g.position.z + FACHADA.fondo * s, atras: g.position.z - FACHADA.fondo * s, ancho: FACHADA.ancho * s };
+  }
+
+  // plantas tropicales de Poly Haven (CC0, hojas modeladas; docs/meshy/polyhaven/): helecho, calathea y pachira.
+  // Cada archivo trae varias versiones (mallas que terminan en _a, _b…): cada versión se centra y se reparte entre las
+  // plantas de la lista. Instanciadas: un dibujo por malla de cada versión. lista: [{ tipo, x, z, ry, e (escala), v (versión) }]
+  const PLANTAS = { helecho: "helecho", calathea: "calathea", pachira: "pachira" };
+  function plantas(padre, lista) {
+    const porTipo = {}; lista.forEach((p) => (porTipo[p.tipo] ||= []).push(p));
+    Object.entries(porTipo).forEach(([tipo, items]) => {
+      cargasFachada.push(cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}plantas/${PLANTAS[tipo]}.glb`, import.meta.url).href).then((gltf) => {
+        gltf.scene.updateMatrixWorld(true);
+        const vers = {};
+        gltf.scene.traverse((o) => { if (o.isMesh) { const l = (o.name.match(/_([a-z])(?:[._]d+)?$/) || [, "a"])[1]; (vers[l] ||= []).push(o); } });
+        const letras = Object.keys(vers).sort(), porVer = {};
+        items.forEach((p, i) => (porVer[p.v || letras[i % letras.length]] ||= []).push(p));
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), ajuste = new THREE.Matrix4();
+        Object.entries(porVer).forEach(([l, ps]) => {
+          if (!vers[l]) return;
+          const bb = new THREE.Box3(); vers[l].forEach((o) => bb.expandByObject(o));
+          const c = bb.getCenter(new THREE.Vector3()); ajuste.makeTranslation(-c.x, -bb.min.y, -c.z);
+          vers[l].forEach((o) => {
+            const im = new THREE.InstancedMesh(o.geometry, o.material, ps.length);
+            if (o.material.metalnessMap) o.material.metalness = 0;
+            ps.forEach((p, k) => {
+              m4.compose(v.set(p.x, p.y || 0, p.z), q.setFromEuler(e.set(0, p.ry ?? k * 2.4, 0)), sc.setScalar(p.e || 1)).multiply(ajuste).multiply(o.matrixWorld);
+              im.setMatrixAt(k, m4);
+            });
+            im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); padre.add(im);
+          });
+        });
+      }).catch(() => {}));
+    });
   }
 
   // ---------- materiales con foto (chukum, travertino y madera; sin costura) ----------
@@ -998,15 +1031,14 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
 
   // ---------- escenario chico (este): la misma fachada de Meshy, tarima, gradas con cojines y palapas ----------
   // La pantalla queda libre: todo el adorno va en el marco y la tarima queda abajo de su borde. +z mira al público.
-  // ---------- escenario principal (auditorio): fachada de Meshy (árbol de la vida de barro), tarima, gradas con
+  // ---------- escenario principal (auditorio): fachada de Meshy (pórtico de caliza), tarima, gradas con
   // cojines, pasillo con luz, velarias y palmas (concepto aprobado en docs/meshy/mundo-wc/auditorio/concepto-1.png).
   // La pantalla (32 × 18 m) no cambia de tamaño y nada la tapa.
   function auditorioDeAutor() {
     const mI = interior.mats, pw = 32, ph = (pw * 9) / 16, py = AUD.piso + altoPantFachada(pw), pz = AUD.fondo + 0.5;
     const est = (geo, mt, x, y, z, { sombra = true, padre = scene } = {}) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; padre.add(o); return o; };
     const escalaUV = (geo, tam) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
-    // fachada de Meshy: árbol de la vida de Metepec de barro (sol, palomas, mariposas, venados y flores de bulto) alrededor
-    // de la pantalla; pisa el fondo del foso y a los lados queda un poco enterrada en la tierra
+    // fachada de Meshy: pórtico ondulado de caliza con celosías orgánicas; pisa el fondo del foso
     const fach = fachadaEscenario(scene, pw, 0, py, pz + 0.15), FZ = fach.atras, FD = fach.frente - fach.atras;
     // tarima de tzalam en media luna con dos escalones; tiras de luz bajo cada orilla
     const SZ = FZ + FD + 0.1, srx = AUD.foso, srz = AUD.z - SZ;
@@ -1075,7 +1107,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if ((Math.abs(x) < 9 && z > AUD.z) || orilla(x, z) < -0.05) continue;
       palmasAud.push({ x, z, ry: -Math.atan2(z - AUD.z, x - AUD.x) });
     }
-    [-1, 1].forEach((s) => [[30, -6], [34, -1.5]].forEach(([dx, dz]) => { const x = s * dx, z = FZ + dz; if (orilla(x, z) > -0.05) palmasAud.push({ x, z, ry: s > 0 ? 0 : Math.PI }); }));
+    [-1, 1].forEach((s) => [[fach.ancho / 2 + 3, -6], [fach.ancho / 2 + 6, -1.5]].forEach(([dx, dz]) => { const x = s * dx, z = FZ + dz; if (orilla(x, z) > -0.05) palmasAud.push({ x, z, ry: s > 0 ? 0 : Math.PI }); }));
   }
   // paja de palma dibujada (palapas del muelle y del escenario chico)
   function texPalmaTecho() {
@@ -1099,7 +1131,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const escalaUV = (geo, tam) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
     piso(uvMundo(new THREE.CircleGeometry(11, 36), TAM.laja), matLaja, 0, 0, 0.03, spotG);
 
-    // fachada de Meshy: árbol de la vida de Metepec de barro alrededor de la pantalla (la misma del auditorio, más chica)
+    // fachada de Meshy: el pórtico de caliza (el mismo del auditorio, más chico)
     const pantSpot = pantallaEvento(spotG, E.pw, 0, E.py, -7.25);
     fachadaEscenario(spotG, E.pw, 0, E.py, -7.25);
 
@@ -1114,7 +1146,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     }
     [[12.0, 1.5, 0.75], [9.0, 1.3, 2.15], [5.5, 0.85, 3.2]].forEach(([w, d, dz]) => solidoInv(spotG, w, d, 0, E.zf + dz));
     // jarrones de barro calado con luz adentro (los faroles de Meshy), en el piso a los lados de la fachada
-    [[-1, 1.5, 6.9, -6.6], [-1, 0.85, 7.4, -5.6], [1, 1.5, 6.9, -6.6], [1, 0.85, 7.4, -5.6]].forEach(([s, h, x, z]) => {
+    [[-1, 1.5, 8.0, -5.4], [-1, 0.85, 8.3, -4.4], [1, 1.5, 8.0, -5.4], [1, 0.85, 8.3, -4.4]].forEach(([s, h, x, z]) => {
       pon("farol", spotG, s * x, 0, z, { h });
       est(new THREE.SphereGeometry(h * 0.13, 10, 8), mI.foco, s * x, h * 0.4, z, false);
     });
@@ -1140,8 +1172,18 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       lista.forEach(([x, y, z, ry, col], k) => { im.setMatrixAt(k, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), uno)); im.setColorAt(k, c.set(col)); });
       im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); spotG.add(im);
     });
-    // jardineras de buganvilia y lavanda a los lados de la tarima
-    [-1, 1].forEach((s) => jardinera(spotG, s * 8.1, -2.9, 2.6, s * 0.65));
+    // jardines tropicales a los lados de la tarima (prueba de plantas de Poly Haven): cama de piedra baja con calatheas
+    // y helechos, y pachiras a los lados del pórtico
+    const lujo = [];
+    [-1, 1].forEach((s) => {
+      caja(3.2, 0.35, 1.5, matPiedra, s * 8.1, 0.175, -2.9, { padre: spotG, muro: false, ry: s * 0.65, tam: 2 });
+      const c = Math.cos(s * 0.65), sn = Math.sin(s * 0.65), en = (dx, dz) => [s * 8.1 + dx * c + dz * sn, -2.9 - dx * sn + dz * c];
+      [[-1.0, -0.25, "calathea", 1.5], [0, -0.3, "calathea", 1.7], [1.0, -0.2, "calathea", 1.5], [-0.5, 0.35, "helecho", 1.6], [0.55, 0.35, "helecho", 1.5], [-1.25, 0.4, "helecho", 1.3], [1.25, 0.4, "helecho", 1.4]]
+        .forEach(([dx, dz, tipo, e]) => { const [x, z] = en(dx, dz); lujo.push({ tipo, x, z, y: 0.35, e }); });
+      lujo.push({ tipo: "pachira", x: s * 8.4, z: -7.2, e: 3.2 }, { tipo: "pachira", x: s * 9.6, z: -6.0, e: 2.6 });
+    });
+    [-5.5, -4.5, 4.5, 5.5].forEach((x) => lujo.push({ tipo: "helecho", x, z: -5.7, y: 0.65, e: 1.5 }));   // en la tarima, al pie del pórtico, sin tapar la pantalla
+    plantas(spotG, lujo);
     // palapas ligeras de palma a los costados
     const palma = texPalmaTecho().clone(); palma.repeat.set(10, 1.5); palma.needsUpdate = true;
     const matP = new THREE.MeshStandardMaterial({ map: palma, color: "#f3e2c4", roughness: 1, side: THREE.DoubleSide });
@@ -1855,7 +1897,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       let n = 0;   // hasta 2 por vez para que no se trabe
       for (const L of locales) { const d = Math.hypot(yo.x - L.x, yo.z - L.z); if (!L.listo && d < 55 && n < 2) { construir(L); n++; } else if (L.listo && d > 85) liberar(L); }
     }
-    pantAud.visible = Math.hypot(yo.x, yo.z - PZ) < 115;
+    pantAud.visible = Math.hypot(yo.x, yo.z - PZ) < 190;
     pantSpot.visible = Math.hypot(yo.x - spotMira.x, yo.z - spotMira.z) < 50;
     if (reloj < 1 / 12) return;                    // las pantallas se redibujan a 12 cuadros por segundo
     reloj = 0;

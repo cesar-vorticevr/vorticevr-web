@@ -13,6 +13,7 @@ import { crearMariposas } from "./mariposas.js";
 import { crearColibries } from "./colibries.js";
 import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
 import { HISTORIA } from "./historia.js";
+import { crearLuz } from "./luz.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -31,11 +32,15 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const sombras = !tactil;                       // en compu con sombras; en celular sin ellas por ahora (rendimiento)
 renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = THREE.PCFShadowMap;   // la suave costaba el doble y casi no se nota
 const scene = new THREE.Scene();
-const CIELO = "#f2e4dc";
-scene.background = new THREE.Color(CIELO); scene.fog = new THREE.Fog(CIELO, 80, 240);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+const CIELO = "#f2e4dc", NIEBLA = [130, 420];
+scene.background = new THREE.Color(CIELO); scene.fog = new THREE.Fog(CIELO, NIEBLA[0], NIEBLA[1]);   // lejos: el auditorio se ve desde el árbol
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 440);
 const hemi = new THREE.HemisphereLight("#fff4ea", "#b3a389", 1.25); scene.add(hemi);
 const sol = new THREE.DirectionalLight("#ffe2c4", 1.7); scene.add(sol, sol.target);
+// reflejos del cielo en todo; en compu además sombra suave de contacto y ajuste de color (luz.js). ?sinluz para comparar
+const luz = crearLuz({ renderer, scene, camera, alta: !tactil && !params.has("sinluz") });
+renderer.info.autoReset = false;
+let HEMI_K = 0.3;
 if (sombras) {
   sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
   Object.assign(sol.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 10, far: 200 });
@@ -100,8 +105,8 @@ function alternarMirador() {
   enRecorrido(true);
 }
 function enRecorrido(si) {
-  scene.fog.far = si ? 700 : 240; scene.fog.near = si ? 360 : 80;
-  camera.far = si ? 900 : 400; camera.updateProjectionMatrix();
+  scene.fog.far = si ? 700 : NIEBLA[1]; scene.fog.near = si ? 360 : NIEBLA[0];
+  camera.far = si ? 900 : 440; camera.updateProjectionMatrix();
   document.body.classList.toggle("en-mirador", si);
   $("#mirador").textContent = si ? "🕊️ Regresar ya" : TXT_RECORRIDO;
   $("#historia").hidden = si || zona?.id !== "isla";
@@ -211,7 +216,7 @@ function colocarCamara(dt) {
 
 function ajustar() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h;
+  renderer.setSize(w, h, false); luz.tam(w, h); camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 62 : 55; camera.updateProjectionMatrix();
 }
 addEventListener("resize", ajustar); ajustar();
@@ -667,7 +672,8 @@ function calidadAuto(dt) {
   const fps = cuadrosMuestra / tMuestra; tMuestra = 0; cuadrosMuestra = 0;
   tLento = fps < 32 && !document.hidden ? tLento + 2 : 0;
   const pr = renderer.getPixelRatio();
-  if (tLento >= 6 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); tLento = 0; }
+  if (tLento >= 6 && luz.aligerar()) { tLento = 0; return; }
+  if (tLento >= 6 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); luz.tam(innerWidth, innerHeight); tLento = 0; }
 }
 
 // ---------- bienvenida: Aurora, la anfitriona de la llegada, y el botón «🧭 Ir a» para transportarte ----------
@@ -722,6 +728,7 @@ let previo = performance.now();
 function cuadro(ahora) {
   requestAnimationFrame(cuadro);
   const dt = Math.min(0.05, (ahora - previo) / 1000); previo = ahora;
+  renderer.info.reset();
   const t = ahora / 1000;
   const dir = $("#modal").hidden && !mirador ? direccion() : null;
   if (dir) aro.visible = false;
@@ -729,6 +736,7 @@ function cuadro(ahora) {
   gente.bailarCon(yo.g.position, yo.bailando());
   milagro.update(dt, t);
   ciclo.update(dt, t, milagro.brillo);
+  { const E = ciclo.E; luz.cielo(E.hor, E.medio, E.alto, E.noche > 0.6 ? ciclo.dirLuna : ciclo.dirSol, E.sol, dt); hemi.intensity *= HEMI_K; }
   mariposas.update(dt, t, ciclo.E.noche, milagro);
   volarEnMilagro();
   colibries.update(dt, t, yo.g, ciclo.E.noche);
@@ -751,7 +759,7 @@ function cuadro(ahora) {
   calidadAuto(dt);
   if (aro.visible) aro.rotation.z += dt * 2;
   sonidos(dt);
-  renderer.render(scene, camera);
+  luz.render();
   if (medidor) {
     cuadros++; tMed += dt;
     if (tMed > 0.5) {
@@ -782,4 +790,4 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
