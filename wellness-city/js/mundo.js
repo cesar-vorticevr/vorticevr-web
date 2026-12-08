@@ -57,6 +57,11 @@ const SPOT_RY = Math.atan2(-Math.cos(SPOT.ang), -Math.sin(SPOT.ang)), SPOT_X = S
 // medidas del escenario chico (en su grupo; -z hacia la pantalla): concha (a, ys, b, zf, fondo), pantalla (pw, py), tarima en media luna (tx, tz)
 // y gradas de chukum en arco alrededor de (0, gz): radios, medio ángulo, medio fondo y alto
 const ESC = { a: 5.7, ys: 5.3, b: 2.6, zf: -6.75, fondo: 1.0, pw: 6.8, py: 3.2, tx: 6.3, tz: 3.65, gz: -4, filas: [5.4, 7.4, 9.4], t: 0.85, medio: 0.45, alto: 0.4 };
+// fachada de escenario de Meshy: árbol de la vida de Metepec de barro alrededor de la pantalla (docs/meshy/mundo-wc/fachada-escenario/).
+// Medidas en unidades del modelo: ancho, base (y de abajo), fondo (medio grosor) y la pantalla negra (ancho, centro y plano).
+const FACHADA = { ancho: 1.811, alto: 1.903, base: -0.952, fondo: 0.142, pant: { w: 1.03, y: -0.279, z: 0.05 } };
+const altoPantFachada = (pw) => ((FACHADA.pant.y - FACHADA.base) * pw) / FACHADA.pant.w;   // del pie de la fachada al centro de la pantalla
+ESC.py = altoPantFachada(ESC.pw);
 // si (x, z) cae sobre una grada del escenario chico, su altura; si no, null
 function enGrada(x, z) {
   const dx = x - SPOT_X, dz = z - SPOT_Z; if (dx * dx + dz * dz > 144) return null;
@@ -353,6 +358,23 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function pantallaEvento(padre, w, x, y, z) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, (w * 9) / 16), matEv);
     m.position.set(x, y, z); padre.add(m); m.userData = { tipo: "evento" }; clic.push(m); m.visible = false; return m;
+  }
+
+  // fachada de Meshy: el modelo se escala para que su pantalla negra mida pw y quede justo detrás de la pantalla de evento
+  // (centro y = py, plano z = zp). Choque con una caja del ancho del modelo.
+  const cargasFachada = [];
+  function fachadaEscenario(padre, pw, x, py, zp) {
+    const s = pw / FACHADA.pant.w, g = new THREE.Group();
+    g.position.set(x, py - FACHADA.pant.y * s, zp - (FACHADA.pant.z + 0.012) * s); g.scale.setScalar(s); padre.add(g);
+    solidoInv(padre, FACHADA.ancho * s * 0.96, 2 * FACHADA.fondo * s * 0.9, x, g.position.z);
+    cargasFachada.push(cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}fachada-escenario.glb`, import.meta.url).href).then((gltf) => {
+      gltf.scene.traverse((o) => { if (o.isMesh) {
+        o.castShadow = sombras; o.receiveShadow = sombras;
+        if (o.material.metalnessMap) { o.material.metalnessMap = null; } o.material.metalness = 0;
+      } });
+      g.add(gltf.scene);
+    }).catch(() => {}));
+    return { s, frente: g.position.z + FACHADA.fondo * s, atras: g.position.z - FACHADA.fondo * s, ancho: FACHADA.ancho * s };
   }
 
   // ---------- materiales con foto (chukum, travertino y madera; sin costura) ----------
@@ -968,125 +990,24 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(AUD.r1 + 2.6 - AUD.foso, 4.3, 0.6, C.muro, s * (AUD.foso + (AUD.r1 + 2.6 - AUD.foso) / 2), -1.85, AUD.z - 0.3);   // muro de contención (a ras del suelo)
     caja(0.6, 4.3, AUD.z - AUD.fondo, C.muro, s * (AUD.foso + 0.3), -1.85, (AUD.z + AUD.fondo) / 2);
   });
-  // pantalla de 32 × 18 m; su borde de abajo va a 2 m sobre el suelo para que se vea completa desde las gradas
-  const PW = 32, PH = (PW * 9) / 16, PY = 2 + PH / 2, PZ = AUD.fondo + 0.5;
+  // pantalla de 32 × 18 m, a la altura que le da la fachada de Meshy parada en el fondo del foso
+  const PW = 32, PH = (PW * 9) / 16, PY = AUD.piso + altoPantFachada(PW), PZ = AUD.fondo + 0.5;
   // (marco, remate, torres, tarima y gradas con cojines: auditorioDeAutor)
   const pantAud = pantallaEvento(scene, PW, 0, PY, PZ + 0.15);
   letrero("🎤  Auditorio · eventos en vivo", 7.5, 3.6, -95, 7);
 
-  // ---------- escenario chico (este): concha de chukum con friso de Metepec (concepto en docs/meshy/mundo-wc/escenario-chico/concepto-1.png) ----------
+  // ---------- escenario chico (este): la misma fachada de Meshy, tarima, gradas con cojines y palapas ----------
   // La pantalla queda libre: todo el adorno va en el marco y la tarima queda abajo de su borde. +z mira al público.
-  // ---------- escenario principal (auditorio): marco de chukum, remate de Metepec, torres con celosías, tarima, gradas con
+  // ---------- escenario principal (auditorio): fachada de Meshy (árbol de la vida de barro), tarima, gradas con
   // cojines, pasillo con luz, velarias y palmas (concepto aprobado en docs/meshy/mundo-wc/auditorio/concepto-1.png).
-  // La pantalla (32 × 18 m) no cambia de lugar ni de tamaño y nada la tapa.
+  // La pantalla (32 × 18 m) no cambia de tamaño y nada la tapa.
   function auditorioDeAutor() {
-    const mI = interior.mats, pw = 32, ph = (pw * 9) / 16, py = 2 + ph / 2, pz = AUD.fondo + 0.5;
+    const mI = interior.mats, pw = 32, ph = (pw * 9) / 16, py = AUD.piso + altoPantFachada(pw), pz = AUD.fondo + 0.5;
     const est = (geo, mt, x, y, z, { sombra = true, padre = scene } = {}) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; padre.add(o); return o; };
     const escalaUV = (geo, tam) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
-    // marco escultórico: muro grueso de chukum con hueco de esquinas redondas, luz cálida escondida y tira de luz
-    const FZ = AUD.fondo - 1, FD = 2.6, FA = 20.5, FT = 23.5, hx = pw / 2 + 0.8, hy0 = py - ph / 2 - 0.7, hy1 = py + ph / 2 + 0.8;
-    const marco = new THREE.Shape(); rectRedondo(marco, -FA, AUD.piso, FA, FT, 3);
-    marco.holes.push(rectRedondo(new THREE.Path(), -hx, hy0, hx, hy1, 1.2));
-    est(escalaUV(new THREE.ExtrudeGeometry(marco, { depth: FD, bevelEnabled: false, curveSegments: 12 }), 1.6), matMuro, 0, 0, FZ);
-    caja(2 * hx + 0.6, hy1 - hy0 + 0.6, 0.2, matMuro, 0, (hy0 + hy1) / 2, FZ - 0.1, { solido: false, muro: false, tam: 1.6 });
-    est(new THREE.PlaneGeometry(2 * hx, hy1 - hy0), mI.marcoLuz, 0, (hy0 + hy1) / 2, FZ + 0.05, { sombra: false });
-    const aro = new THREE.Shape(); rectRedondo(aro, -hx, hy0, hx, hy1, 1.2); aro.holes.push(rectRedondo(new THREE.Path(), -hx + 0.22, hy0 + 0.22, hx - 0.22, hy1 - 0.22, 1.0));
-    est(new THREE.ShapeGeometry(aro, 12), mI.tira, 0, 0, FZ + 0.4, { sombra: false });
-    caja(pw + 0.3, ph + 0.3, 0.1, C.oscuro, 0, py, pz - 0.1, { solido: false, muro: false });   // bisel delgado
-    solidoInv(scene, 2 * FA, FD, 0, FZ + FD / 2);
-    // remate monumental en relieve de barro (3D): banda en arco rebajado con molduras, sol de Metepec con rayos y cara,
-    // guía de tallo con hojas y flores de bulto (instanciadas por color) y dos palomas de Meshy que miran al sol
-    {
-      const R = new THREE.Group(); R.position.set(0, 0, FZ + FD); scene.add(R);
-      const YB = 21.4, AX = 19, borde = (x) => 28.0 - (x / AX) ** 2 * 2.3;   // orilla de arriba del arco
-      const barro = new THREE.MeshStandardMaterial({ color: "#c46a43", roughness: 0.82 }), crema = new THREE.MeshStandardMaterial({ color: "#f1dcc0", roughness: 0.85 });
-      const oro = new THREE.MeshStandardMaterial({ color: "#f2b134", roughness: 0.45, metalness: 0.15 }), verde = new THREE.MeshStandardMaterial({ color: "#3f7a3a", roughness: 0.7 });
-      const pieza = (geo, mt, x, y, z, rz = 0, s = 1) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.rotation.z = rz; o.scale.setScalar(s); o.castShadow = sombras; o.receiveShadow = sombras; R.add(o); return o; };
-      // banda de barro con bisel
-      const banda = new THREE.Shape(); banda.moveTo(-AX, YB); banda.lineTo(AX, YB); for (let i = 0; i <= 40; i++) { const x = AX - (i / 40) * 2 * AX; banda.lineTo(x, borde(x)); } banda.lineTo(-AX, YB);
-      pieza(new THREE.ExtrudeGeometry(banda, { depth: 0.55, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 3, curveSegments: 4 }), barro, 0, 0, 0);
-      // molduras: tubo crema por la orilla de arriba y abajo, filete dorado
-      const tubo = (f, dy, r, mt, z) => { const pts = []; for (let i = 0; i <= 48; i++) { const x = -AX + 0.15 + (i / 48) * (2 * AX - 0.3); pts.push(new THREE.Vector3(x, f(x) + dy, z)); } pieza(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, r, 8), mt, 0, 0, 0); };
-      tubo(borde, -0.12, 0.2, crema, 0.62); tubo(borde, -0.55, 0.06, oro, 0.68); tubo(() => YB + 0.12, 0, 0.18, crema, 0.62);
-      // guía de tallo, hojas y flores
-      const ZF = 0.7, yv = (x) => (YB + borde(x)) / 2 - 0.1 + Math.sin(x * 0.9) * 0.28;
-      [[-AX + 0.6, -6.6], [6.6, AX - 0.6]].forEach(([a, b]) => { const pts = []; for (let i = 0; i <= 30; i++) { const x = a + ((b - a) * i) / 30; pts.push(new THREE.Vector3(x, yv(x), ZF)); } pieza(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.08, 6), verde, 0, 0, 0); });
-      const petalos = (n) => { const f = new THREE.Shape(); for (let i = 0; i <= 96; i++) { const t = (i / 96) * Math.PI * 2, r = 0.55 + 0.45 * Math.abs(Math.cos((n * t) / 2)) ** 0.6; i ? f.lineTo(Math.cos(t) * r, Math.sin(t) * r) : f.moveTo(r, 0); } return f; };
-      const geoFlor = new THREE.ExtrudeGeometry(petalos(8), { depth: 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 2 });
-      const geoCentro = new THREE.SphereGeometry(0.36, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2);
-      const hojaF = new THREE.Shape(); hojaF.moveTo(0, 0); hojaF.quadraticCurveTo(0.5, 0.26, 1, 0); hojaF.quadraticCurveTo(0.5, -0.26, 0, 0);
-      const geoHoja = new THREE.ExtrudeGeometry(hojaF, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2 });
-      const flores = [], centros = [], hojas = [], COL = ["#d6336c", "#e8772e", "#7b4ea3", "#2a9d8f", "#f2b134"];
-      let i = 0;
-      for (let x = -AX + 1.3; x < AX - 1; x += 1.85, i++) {
-        if (Math.abs(x) < 7.2) continue;
-        const y = yv(x), s = 0.62 + (i % 2) * 0.12;
-        flores.push([x, y, ZF + 0.05, i * 0.4, s, COL[i % 5]]); centros.push([x, y, ZF + 0.3, 0, s, i % 5 === 4 ? "#e8772e" : "#f2b134"]);
-        hojas.push([x - 0.35, y + 0.1, ZF, Math.PI * 0.82, 0.95, "#4f8a3c"], [x + 0.35, y - 0.1, ZF, -0.25, 0.95, "#3f7a3a"]);
-        const x2 = x + 0.92, y2 = yv(x2) + (i % 2 ? 0.45 : -0.45);
-        flores.push([x2, y2, ZF + 0.02, i, 0.3, COL[(i + 2) % 5]]); centros.push([x2, y2, ZF + 0.16, 0, 0.3, "#fff3d6"]);
-      }
-      [-1, 1].forEach((s) => { const x = s * 9.2, y = yv(x) + 0.2; flores.push([x, y, ZF + 0.1, 0.3, 1.0, "#d6336c"]); centros.push([x, y, ZF + 0.45, 0, 1.0, "#f2b134"]); });
-      const instancias = (geo, lista, mt) => {
-        const im = new THREE.InstancedMesh(geo, mt, lista.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
-        lista.forEach(([x, y, z, rz, s, col], k) => { im.setMatrixAt(k, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, 0, rz)), sc.set(s, s, s))); im.setColorAt(k, c.set(col)); });
-        im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); R.add(im);
-      };
-      const pintado = () => new THREE.MeshStandardMaterial({ roughness: 0.6 });
-      instancias(geoFlor, flores, pintado()); instancias(geoCentro, centros, pintado()); instancias(geoHoja, hojas, pintado());
-      // sol de bulto con rayos y cara
-      const SY = 25.3, SR = 1.55, S = new THREE.Group(); S.position.set(0, SY, 0.6); R.add(S);
-      const disco = (r, d, mt, z) => { const f = new THREE.Shape(); f.absarc(0, 0, r, 0, Math.PI * 2); const o = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: d, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 3, curveSegments: 40 }), mt); o.position.z = z; o.castShadow = sombras; S.add(o); return o; };
-      disco(SR, 0.3, new THREE.MeshStandardMaterial({ color: "#e8772e", roughness: 0.6 }), 0);
-      disco(SR * 0.82, 0.2, oro, 0.3);
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * Math.PI * 2, l = k % 2 ? 0.75 : 1.15, f = new THREE.Shape(); f.moveTo(SR * 0.92, -0.26); f.lineTo(SR + l, 0); f.lineTo(SR * 0.92, 0.26); f.lineTo(SR * 0.92, -0.26);
-        const o = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 }), k % 2 ? oro : new THREE.MeshStandardMaterial({ color: "#f6c64a", roughness: 0.5 }));
-        o.rotation.z = a; o.castShadow = sombras; S.add(o);
-      }
-      const cafe = new THREE.MeshStandardMaterial({ color: "#6b3d1c", roughness: 0.6 }), rosa = new THREE.MeshStandardMaterial({ color: "#e0789a", roughness: 0.7 });
-      [-1, 1].forEach((s) => {
-        const ojo = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 14, Math.PI), cafe); ojo.position.set(s * 0.45, 0.18, 0.62); ojo.rotation.z = Math.PI; S.add(ojo);
-        const mej = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 16).rotateX(Math.PI / 2), rosa); mej.position.set(s * 0.72, -0.25, 0.6); S.add(mej);
-      });
-      const boca = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 6, 18, Math.PI * 0.7), cafe); boca.position.set(0, -0.05, 0.62); boca.rotation.z = Math.PI + Math.PI * 0.15; S.add(boca);
-      const nariz = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), oro); nariz.position.set(0, 0.0, 0.62); S.add(nariz);
-      // palomas de Meshy (alas abiertas), de bulto, mirando al sol
-      cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}paloma-vuelo.glb`, import.meta.url).href).then((gltf) => {
-        [-1, 1].forEach((s) => {
-          const p = clonarEsqueleto(gltf.scene); p.updateMatrixWorld(true);
-          const bb = new THREE.Box3().setFromObject(p), t = bb.getSize(new THREE.Vector3()), esc = 4.6 / Math.max(t.x, t.z);
-          p.scale.setScalar(esc); p.rotation.set(0, s * Math.PI / 2, s * -0.12);
-          const c = bb.getCenter(new THREE.Vector3()).multiplyScalar(esc); p.position.set(s * -5.4, SY - 0.6 - c.y, 1.4);
-          p.traverse((o) => { if (o.isMesh) {
-            o.castShadow = sombras; o.frustumCulled = false;
-            // blancas: un poco de luz propia para que no se vean grises a contraluz
-            o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xfff4e6); o.material.emissiveIntensity = 0.3;
-            if (o.material.metalnessMap) { o.material.metalnessMap = null; o.material.metalness = 0; }
-          } });
-          R.add(p);
-        });
-      }).catch(() => {});
-    }
-    // torres de chukum en talud con celosía de barro calado iluminada, remate de barro y farol grande arriba
-    const TH = 17, TB = 3, TT = 2.2, fuste = new THREE.CylinderGeometry(TT * Math.SQRT2, TB * Math.SQRT2, TH, 4, 1); fuste.rotateY(Math.PI / 4);
-    { const uv = fuste.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4 * 2 * TB / 1.6, uv.getY(i) * TH / 1.6); }
-    const cw = 3.2, ch = 11, cy = 3 + ch / 2, inc = Math.atan((TB - TT) / TH);
-    const geoCel = new THREE.PlaneGeometry(cw, ch), uvC = geoCel.attributes.uv;
-    for (let i = 0; i < uvC.count; i++) uvC.setXY(i, (uvC.getX(i) * cw) / 0.9, (uvC.getY(i) * ch) / 1.8);
-    [-1, 1].forEach((s) => {
-      const x = s * (FA + TB), zc = FZ + FD / 2, zf = zc + TB - ((TB - TT) * cy) / TH;
-      est(fuste, matMuro, x, TH / 2, zc);
-      solidoInv(scene, 2 * TB, 2 * TB, x, zc);
-      const luz = est(new THREE.PlaneGeometry(cw - 0.1, ch - 0.1), mI.luzCelosia, x, cy, zf + 0.02, { sombra: false }); luz.rotation.x = -inc;
-      const cel = est(geoCel, mI.celosia, x, cy, zf + 0.1); cel.rotation.x = -inc;
-      caja(2 * TT + 0.5, 0.45, 2 * TT + 0.5, mat(C.barro), x, TH + 0.22, zc, { solido: false, muro: false });
-      caja(2 * TT, 0.3, 2 * TT, matMuro, x, TH + 0.6, zc, { solido: false, muro: false, tam: 1.6 });
-      pon("farol", scene, x, TH + 0.75, zc, { h: 2.2 });
-      est(new THREE.SphereGeometry(0.3, 10, 8), mI.foco, x, TH + 0.75 + 0.9, zc, { sombra: false });
-      trepadoras.push({ g: scene, x: x - s * (TT + 0.2), z: zf + 0.35, h: 10, lado: -s });
-      trepadoras.push({ g: scene, x: x + s * (TT + 0.2), z: zf + 0.35, h: 8, lado: s });
-    });
+    // fachada de Meshy: árbol de la vida de Metepec de barro (sol, palomas, mariposas, venados y flores de bulto) alrededor
+    // de la pantalla; pisa el fondo del foso y a los lados queda un poco enterrada en la tierra
+    const fach = fachadaEscenario(scene, pw, 0, py, pz + 0.15), FZ = fach.atras, FD = fach.frente - fach.atras;
     // tarima de tzalam en media luna con dos escalones; tiras de luz bajo cada orilla
     const SZ = FZ + FD + 0.1, srx = AUD.foso, srz = AUD.z - SZ;
     const media = (rx, rz) => { const f = new THREE.Shape(); f.moveTo(-rx, -SZ); f.lineTo(rx, -SZ); f.absellipse(0, -SZ, rx, rz, 0, Math.PI, true); return f; };
@@ -1178,48 +1099,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const escalaUV = (geo, tam) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
     piso(uvMundo(new THREE.CircleGeometry(11, 36), TAM.laja), matLaja, 0, 0, 0.03, spotG);
 
-    // concha: muro grueso de chukum con remate en arco y un hueco de esquinas redondas para la pantalla
-    const zB = E.zf - E.fondo, hx = E.pw / 2 + 0.45, ph = (E.pw * 9) / 16, hy0 = E.py - ph / 2 - 0.34, hy1 = E.py + ph / 2 + 0.49;
-    const concha = new THREE.Shape(); concha.moveTo(-E.a, 0); concha.lineTo(E.a, 0); concha.lineTo(E.a, E.ys); concha.absellipse(0, E.ys, E.a, E.b, 0, Math.PI, false); concha.lineTo(-E.a, 0);
-    concha.holes.push(rectRedondo(new THREE.Path(), -hx, hy0, hx, hy1, 0.55));
-    est(escalaUV(new THREE.ExtrudeGeometry(concha, { depth: E.fondo, bevelEnabled: false, curveSegments: 24 }), 1.6), matMuro, 0, 0, zB);
-    caja(2 * hx + 0.4, hy1 - hy0 + 0.4, 0.12, matMuro, 0, (hy0 + hy1) / 2, zB - 0.06, { padre: spotG, solido: false, muro: false, tam: 1.6 });
-    est(new THREE.PlaneGeometry(2 * hx, hy1 - hy0), mI.marcoLuz, 0, (hy0 + hy1) / 2, zB + 0.03, false);              // luz cálida escondida
-    const aro = new THREE.Shape(); rectRedondo(aro, -hx, hy0, hx, hy1, 0.55); aro.holes.push(rectRedondo(new THREE.Path(), -hx + 0.1, hy0 + 0.1, hx - 0.1, hy1 - 0.1, 0.46));
-    est(new THREE.ShapeGeometry(aro, 12), mI.tira, 0, 0, zB + 0.2, false);                                               // tira de luz alrededor
-    caja(E.pw + 0.12, ph + 0.12, 0.06, C.oscuro, 0, E.py, -7.31 + 0.0, { padre: spotG, solido: false, muro: false });     // bisel delgado
+    // fachada de Meshy: árbol de la vida de Metepec de barro alrededor de la pantalla (la misma del auditorio, más chica)
     const pantSpot = pantallaEvento(spotG, E.pw, 0, E.py, -7.25);
-    solidoInv(spotG, 2 * E.a, E.fondo, 0, zB + E.fondo / 2);
-
-    // friso de bulto: banda de barro con bisel que sube por los lados y recorre el arco, con una guía de Metepec encima
-    // (tallo, hojas de barro y flores de colores; follaje.js: guia). Nada pintado plano.
-    {
-      const a = E.a - 0.5, b = E.b - 0.5, alto = 0.85, pts = [];
-      for (let y = 3.9; y < E.ys; y += 0.35) pts.push([-a, y, -1, 0]);
-      for (let i = 0; i <= 48; i++) { const t = Math.PI - (i / 48) * Math.PI, c = Math.cos(t), s = Math.sin(t), nx = c / a, ny = s / b, l = Math.hypot(nx, ny); pts.push([a * c, E.ys + b * s, nx / l, ny / l]); }
-      for (let y = E.ys - 0.35; y >= 3.9; y -= 0.35) pts.push([a, y, 1, 0]);
-      const largo = [0]; for (let i = 1; i < pts.length; i++) largo.push(largo[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-      const banda = new THREE.Shape(), h = alto / 2;
-      pts.forEach(([x, y, nx, ny], i) => (i ? banda.lineTo(x + nx * h, y + ny * h) : banda.moveTo(x + nx * h, y + ny * h)));
-      for (let i = pts.length - 1; i >= 0; i--) { const [x, y, nx, ny] = pts[i]; banda.lineTo(x - nx * h, y - ny * h); }
-      est(new THREE.ExtrudeGeometry(banda, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 2 }), new THREE.MeshStandardMaterial({ color: "#b4522e", roughness: 0.5 }), 0, 0, E.zf);
-      // molduras crema por las dos orillas
-      [1, -1].forEach((s) => est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, nx, ny]) => new THREE.Vector3(x + nx * h * s, y + ny * h * s, 0))), 160, 0.06, 6), new THREE.MeshStandardMaterial({ color: "#f1e4cc", roughness: 0.5 }), 0, 0, E.zf + 0.14));
-      est(guia(pts.map(([x, y]) => [x, y]), { cada: 1.0, rFlor: 0.27, hojaL: 0.3, N: ligero ? 12 : 16, semilla: 4 }), matBarro({ mece: 0 }), 0, 0, E.zf + 0.16);
-    }
-
-    // celosías de barro calado a los lados, enmarcadas en chukum, con buganvilia que trepa
-    const cw = 1.5, ch = 4.6, cx = E.a + 0.95;
-    const geoCel = new THREE.PlaneGeometry(cw, ch), uvC = geoCel.attributes.uv;
-    for (let i = 0; i < uvC.count; i++) uvC.setXY(i, (uvC.getX(i) * cw) / 0.9, (uvC.getY(i) * ch) / 1.8);
-    [-1, 1].forEach((s) => {
-      const x = s * cx, z = zB + E.fondo / 2;
-      est(geoCel, mI.celosia, x, 0.35 + ch / 2, z);
-      caja(cw + 0.3, 0.35, 0.6, matMuro, x, 0.175, z, { padre: spotG, tam: 1.6 });
-      caja(cw + 0.3, 0.16, 0.6, matMuro, x, 0.35 + ch + 0.08, z, { padre: spotG, solido: false, muro: false, tam: 1.6 });
-      caja(0.16, ch, 0.34, matMuro, x + s * (cw / 2 + 0.08), 0.35 + ch / 2, z, { padre: spotG, solido: false, muro: false, tam: 1.6 });
-      trepadoras.push({ g: spotG, x: x + s * (cw / 2 + 0.1), z: z + 0.32, h: ch + 0.3, lado: s });
-    });
+    fachadaEscenario(spotG, E.pw, 0, E.py, -7.25);
 
     // tarima de tzalam en media luna, sobre un zócalo remetido con una tira de luz (parece que flota)
     const media = (rx, rz, z0) => { const f = new THREE.Shape(); f.moveTo(-rx, -z0); f.lineTo(rx, -z0); f.absellipse(0, -z0, rx, rz, 0, Math.PI, true); return f; };
@@ -1231,10 +1113,10 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p3), 60, 0.035, 5), mI.tira, 0, 0, 0, false);
     }
     [[12.0, 1.5, 0.75], [9.0, 1.3, 2.15], [5.5, 0.85, 3.2]].forEach(([w, d, dz]) => solidoInv(spotG, w, d, 0, E.zf + dz));
-    // jarrones de barro calado con luz adentro (los faroles de Meshy), a los lados de la pantalla, nunca enfrente
-    [[-1, 1.05, 4.75, -6.25], [-1, 0.6, 4.95, -5.55], [1, 1.05, 4.75, -6.25], [1, 0.6, 4.95, -5.55]].forEach(([s, h, x, z]) => {
-      pon("farol", spotG, s * x, 0.65, z, { h });
-      est(new THREE.SphereGeometry(h * 0.13, 10, 8), mI.foco, s * x, 0.65 + h * 0.4, z, false);
+    // jarrones de barro calado con luz adentro (los faroles de Meshy), en el piso a los lados de la fachada
+    [[-1, 1.5, 6.9, -6.6], [-1, 0.85, 7.4, -5.6], [1, 1.5, 6.9, -6.6], [1, 0.85, 7.4, -5.6]].forEach(([s, h, x, z]) => {
+      pon("farol", spotG, s * x, 0, z, { h });
+      est(new THREE.SphereGeometry(h * 0.13, 10, 8), mI.foco, s * x, h * 0.4, z, false);
     });
 
     // gradas bajas de chukum en media luna, con cojines de lino (asiento y respaldo) en tonos de la isla
@@ -1274,7 +1156,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const spotCentro = spotG.localToWorld(new THREE.Vector3(0, 0, -5));
     const spotCojines = cojines.map((c) => spotG.localToWorld(new THREE.Vector3(c.x, 0, c.z)));
     const spotMira = spotG.localToWorld(new THREE.Vector3(0, E.py, -7.25)), spotNormal = spotG.localToWorld(new THREE.Vector3(0, E.py, -6.25)).sub(spotMira).normalize();
-    const ls = spotG.localToWorld(new THREE.Vector3(0, E.ys + E.b + 1.3, -7)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
+    const ls = spotG.localToWorld(new THREE.Vector3(0, (FACHADA.alto * E.pw) / FACHADA.pant.w + 1.3, -7.6)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
     return { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal };
   }
 
@@ -1996,5 +1878,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { interior, destinos, arbol, piezasListas, cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { interior, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }
