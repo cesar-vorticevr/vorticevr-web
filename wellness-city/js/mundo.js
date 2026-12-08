@@ -316,15 +316,18 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   solidos.push({ tipo: "anillo", r0: R.isla + 0.2, r1: R.agua - 0.2, huecos: PUENTES.map((a) => [a, 2.3 / 25]) });
 
   // ---------- árbol de la vida ----------
-  // Modelo de Meshy (modelos/arbol-de-la-vida.glb, estilo Metepec: barro, flores, palomas, venados y sol).
+  // Modelo de Meshy (modelos/arbol-de-la-vida.glb): ceiba de caliza tallada con vetas de oro viejo, copa de hojas talladas y
+  // una esfera de luz en la cima (propuesta A, docs/meshy/mundo-wc/luxury/escultura-conceptos.png y escultura-caliza/).
   // Mientras llega se ve el de bloques; luego se quita.
-  const ALTO_ARBOL = 26, ANCHO_Z = 1.2;   // la copa viene aplanada de frente; se le da un poco de fondo
+  // 26 m de alto; a lo ancho se angosta (K_X) para que las raíces quepan en la isla (r 20) y dejen paso alrededor (~r 10),
+  // y de lado se le da fondo (K_Z) porque el modelo viene aplanado y se ve desde los 6 puentes.
+  const ALTO_ARBOL = 26, K_X = 0.75, K_Z = 0.75 * 1.45, R_RAIZ = 8;
   const arbolBloques = new THREE.Group(); scene.add(arbolBloques);
   const tronco = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 16, 18), mat(C.tronco));
   tronco.position.set(0, 8, 0); tronco.castShadow = sombras; arbolBloques.add(tronco);
-  solidos.push({ tipo: "disco", cx: 0, cz: 0, r: 5 });
+  solidos.push({ tipo: "disco", cx: 0, cz: 0, r: R_RAIZ });   // las raíces bajas llegan a ~r 10
   // para que la cámara no atraviese el árbol: base y tronco invisibles
-  [[4.8, 4.8, 4, 2], [2.8, 3.2, 20, 14]].forEach(([r0, r1, h, y]) => {
+  [[R_RAIZ - 1, R_RAIZ - 1, 3, 1.5], [3, 4.5, 20, 13]].forEach(([r0, r1, h, y]) => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 16), mat(C.tronco)); c.position.y = y; c.visible = false;
     scene.add(c); c.updateMatrixWorld(); muros.push(c);
   });
@@ -345,9 +348,37 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const arbol = { listo: null };
   arbol.listo = cargador.loadAsync(new URL("../modelos/" + (ligero ? "cel/" : "") + "arbol-de-la-vida.glb", import.meta.url).href).then((g) => {
     const m = g.scene, caja3 = new THREE.Box3().setFromObject(m), k = ALTO_ARBOL / (caja3.max.y - caja3.min.y);
-    m.scale.set(k, k, k * ANCHO_Z);
-    m.position.set(-(caja3.min.x + caja3.max.x) / 2 * k, -caja3.min.y * k, -(caja3.min.z + caja3.max.z) / 2 * k * ANCHO_Z);
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = sombras; o.receiveShadow = sombras; if (o.material.map) o.material.map.anisotropy = 4; } });
+    m.scale.set(k * K_X, k, k * K_Z);
+    m.position.set(-(caja3.min.x + caja3.max.x) / 2 * k * K_X, -caja3.min.y * k, -(caja3.min.z + caja3.max.z) / 2 * k * K_Z);
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = sombras; o.receiveShadow = sombras; o.material.metalness = 0;
+      if (o.material.map) o.material.map.anisotropy = 4;
+      // la piedra (saturación 0.6–0.7 en la textura) se aclara hacia crema; el oro (más de 0.85) se queda igual.
+      // De noche (ciclo.js pone emissiveMap = map) solo brillan las vetas de oro: la piedra apenas.
+      o.material.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+          { vec3 cc = diffuseColor.rgb; float s2 = 1.0 - cc.b / max(max(cc.r, cc.g), 1e-3);
+            float l = dot(cc, vec3(0.299, 0.587, 0.114));
+            diffuseColor.rgb = mix(cc, l * vec3(1.07, 1.0, 0.86), 0.4 * (1.0 - smoothstep(0.8, 0.9, s2))); }`).replace("#include <emissivemap_fragment>", `#ifdef USE_EMISSIVEMAP
+          vec3 ec = texture2D(emissiveMap, vEmissiveMapUv).rgb;
+          float sat = 1.0 - ec.b / max(max(ec.r, ec.g), 1e-3);
+          totalEmissiveRadiance *= ec * (0.06 + 3.0 * smoothstep(0.84, 0.93, sat));
+        #endif`);
+      };
+      o.material.customProgramCacheKey = () => "ceiba-oro-2";
+    });
+    // la esfera de la cima: se mide en el modelo (lo de arriba del todo) y se le pone encima una luz que siempre brilla
+    const pos = [], v = new THREE.Vector3(); m.updateMatrixWorld(true);
+    m.traverse((o) => { if (o.isMesh) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 3) pos.push(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).clone()); } });
+    const cima = pos.reduce((a, p) => Math.max(a, p.y), -1e9), arriba = pos.filter((p) => p.y > cima - 1.3);   // sin ...spread: Safari truena con arreglos grandes
+    const r = Math.max(0.6, (arriba.reduce((a, p) => Math.max(a, p.x), -1e9) - arriba.reduce((a, p) => Math.min(a, p.x), 1e9)) / 2);
+    const cx = arriba.reduce((a, p) => a + p.x, 0) / arriba.length, cz = arriba.reduce((a, p) => a + p.z, 0) / arriba.length;
+    const esfera = new THREE.Mesh(new THREE.SphereGeometry(r * 1.06, 32, 20), new THREE.MeshBasicMaterial({ color: "#ffe9b8" }));
+    esfera.position.set(cx, cima - r, cz); esfera.scale.z = K_Z / K_X; scene.add(esfera);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrillo("#ffd58a"), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(r * 7); halo.position.copy(esfera.position); scene.add(halo);
+    arbol.sol = esfera;
     scene.add(m); scene.remove(arbolBloques); arbol.modelo = m;
   }).catch((e) => console.warn("Árbol de la vida: se queda el de bloques", e));
 
@@ -1530,7 +1561,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
 
   // ---------- estela de Yaxché: a un lado del árbol (entre el puente sur y el del sureste), con las dos caras talladas ----------
   {
-    const a = 62 * RAD, rr = 7.9, p = enAng(rr, a), W = 2.0, H = W * 1.85, D = 0.34;
+    const a = 62 * RAD, rr = 13, p = enAng(rr, a), W = 2.0, H = W * 1.85, D = 0.34;
     const E = new THREE.Group(); E.position.set(p.x, altura(p.x, p.z), p.z); E.rotation.y = Math.atan2(p.x, p.z); scene.add(E);
     caja(2.7, 0.24, 1.15, matMuro, 0, 0.12, 0, { padre: E, tam: 1.6 });
     caja(2.36, 0.2, 0.86, matMuro, 0, 0.34, 0, { padre: E, tam: 1.6 });
@@ -1803,9 +1834,10 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function esquivarTronco(u, v) {   // en la isla, rodea el tronco por el lado más corto
     const dx = v.x - u.x, dz = v.z - u.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, -(u.x * dx + u.z * dz) / l2));
     const cx = u.x + dx * t, cz = u.z + dz * t, d = Math.hypot(cx, cz);
-    if (d >= 6.5 || t <= 0 || t >= 1) return [];
+    if (d >= R_RAIZ + 1.5 || t <= 0 || t >= 1) return [];
     const l = Math.sqrt(l2), nx = d > 0.3 ? cx / d : -dz / l, nz = d > 0.3 ? cz / d : dx / l;
-    return [{ x: nx * 9 - (dx / l) * 4, z: nz * 9 - (dz / l) * 4 }, { x: nx * 9 + (dx / l) * 4, z: nz * 9 + (dz / l) * 4 }];
+    const rr = R_RAIZ + 3.5;
+    return [{ x: nx * rr - (dx / l) * 5, z: nz * rr - (dz / l) * 5 }, { x: nx * rr + (dx / l) * 5, z: nz * rr + (dz / l) * 5 }];
   }
   // ¿se puede ir derecho? (sin cruzar locales, el estanque ni el auditorio): así se sale por detrás de los locales
   function libre(u, v) {

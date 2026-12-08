@@ -138,7 +138,7 @@ export function crearCiclo({ scene, mundo, hemi, sol, ligero, reloj }) {
         matsArbol = [];
         mundo.arbol.modelo.traverse((o) => { if (o.isMesh && o.material.emissive) { o.material.emissive.copy(tibio); o.material.emissiveMap = o.material.map; o.material.needsUpdate = true; matsArbol.push(o.material); } });
       }
-      if (matsArbol) for (const m of matsArbol) m.emissiveIntensity = n * 0.28 + brillo * (0.3 + 0.6 * n);   // de día brilla menos (si no, se ve blanco)
+      if (matsArbol) for (const m of matsArbol) m.emissiveIntensity = n * 0.5 + brillo * (0.35 + 0.65 * n);   // solo las vetas de oro (máscara en mundo.js); de día menos
       if (luzArbol) luzArbol.intensity = n * 14 + brillo * 30;
     },
   };
