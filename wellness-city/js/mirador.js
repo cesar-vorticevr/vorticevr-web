@@ -14,6 +14,20 @@ const RAD = Math.PI / 180, DOS_PI = Math.PI * 2;
 // (90° = sur, hacia el muelle); ti: orilla de adentro de la terraza (junto al tronco)
 export const MIRADOR = { rc: 7.9, ri: 6.8, ro: 9.0, y1: 13, vueltas: 2, a0: 90 * RAD, ti: 3.0, paso: 0.7, entrada: 0.45 };
 const M = MIRADOR, TOTAL = M.vueltas * DOS_PI, MARGEN = 0.32;
+// La saliente para saltar: una lengua de la terraza, sin barandal, que sale hacia el norte (hacia el auditorio) por encima de la
+// rampa. Al llegar a la punta saltas y las palomas te bajan (recorrido.saltar). th: ángulo desde a0; fin: radio de la punta.
+export const SALIENTE = { th: Math.PI, ancho: 2.6, fin: 12.4, col: 11.2 };
+const SD = { x: Math.cos(M.a0 + SALIENTE.th), z: Math.sin(M.a0 + SALIENTE.th) };
+const LIM = SALIENTE.fin + 1.2;
+// u: a lo largo (desde el centro), v: de lado
+export function enSaliente(x, z, holgura = 0) {
+  const u = x * SD.x + z * SD.z, v = -x * SD.z + z * SD.x, w = SALIENTE.ancho / 2 + holgura, u1 = SALIENTE.fin - SALIENTE.ancho / 2;
+  if (u < M.ri - 0.3 || u > SALIENTE.fin + holgura || Math.abs(v) > w) return false;
+  return u <= u1 || Math.hypot(u - u1, v) <= w;
+}
+export const dirSaliente = () => ({ ...SD });
+// ¿qué tan cerca de la punta vas? (0 en la orilla de la terraza, 1 en la punta)
+export const avanceSaliente = (x, z) => ((x * SD.x + z * SD.z) - M.ri) / (SALIENTE.fin - M.ri);
 const alto = (th) => (M.y1 * th) / TOTAL;                       // altura de la rampa a th radianes del arranque
 const llegada = (M.paso / M.y1) * TOTAL;                         // cuánto de la última vuelta queda al nivel de la terraza
 const modAng = (a) => ((a % DOS_PI) + DOS_PI) % DOS_PI;
@@ -21,17 +35,17 @@ const modAng = (a) => ((a % DOS_PI) + DOS_PI) % DOS_PI;
 // superficies que hay en (x, z): alturas posibles
 function superficies(x, z) {
   const r = Math.hypot(x, z), out = [];
-  if (r >= M.ro) { out.push(0); return out; }
+  if (r >= M.ro) { out.push(0); if (enSaliente(x, z)) out.push(M.y1); return out; }
   const th0 = modAng(Math.atan2(z, x) - M.a0);
   if (r >= M.ri && r < M.ro) {
     for (let k = 0; k <= M.vueltas; k++) { const th = th0 + k * DOS_PI; if (th <= TOTAL) out.push(alto(th)); }
     if (th0 > DOS_PI - M.entrada) out.push(0);                    // se entra caminando de frente al arranque
   }
-  if (r >= M.ti + MARGEN && r < M.ri) out.push(M.y1);            // la terraza
+  if (r >= M.ti + MARGEN && r < M.ri || r >= M.ri && enSaliente(x, z)) out.push(M.y1);   // la terraza y la saliente
   return out;
 }
 export function nivelMirador(x, z, y) {
-  if (Math.hypot(x, z) >= M.ro + 1) return null;
+  if (Math.hypot(x, z) >= LIM) return null;
   let mejor = null, d = M.paso;
   for (const s of superficies(x, z)) if (Math.abs(s - y) <= d) { d = Math.abs(s - y); mejor = s; }
   return mejor;
@@ -39,20 +53,20 @@ export function nivelMirador(x, z, y) {
 export function bloqueaMirador(x, z, y = 0) {
   if (y > M.y1 + 2) return false;                                // volando por encima
   const r = Math.hypot(x, z);
-  if (r >= M.ro + 1.2) return false;
-  if (r >= M.ro) return y > M.paso;                               // el barandal de afuera
-  return nivelMirador(x, z, y) === null;                         // sin piso a tu altura: barandal, tronco o bajo la rampa
+  if (r >= LIM) return false;
+  if (y < M.paso && Math.hypot(x - SD.x * SALIENTE.col, z - SD.z * SALIENTE.col) < 0.55) return true;   // columna de la saliente
+  return nivelMirador(x, z, y) === null;                         // sin piso a tu altura: barandal, tronco, orillas de la saliente o bajo la rampa                         // sin piso a tu altura: barandal, tronco o bajo la rampa
 }
 
 // ---------- dibujo ----------
 export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojinGeo, texBrillo, muros }) {
   const g = new THREE.Group(); g.name = "mirador"; scene.add(g);
   const N = ligero ? 260 : 420, pos = (r, th, y) => new THREE.Vector3(Math.cos(M.a0 + th) * r, y, Math.sin(M.a0 + th) * r);
-  // madera fina: teca color miel con acabado satinado (refleja el cielo) en el tablero y nogal oscuro en postes y pasamanos;
+  // (la veta de la foto en gris, teñida con el color del material) madera fina: teca color miel con acabado satinado (refleja el cielo) en el tablero y nogal oscuro en postes y pasamanos;
   // combina con el chukum crema y los filetes de oro
-  const desat = (m, k) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l), " + k.toFixed(2) + "); }"); }; return m; };
-  const matTabla = desat(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#e7b989", roughness: 0.42, envMapIntensity: 1.3 }), 0.35);
-  const matPoste = desat(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#6e4a33", roughness: 0.38, envMapIntensity: 1.4 }), 0.3);
+  const desat = (m, k) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * l * 1.15, " + k.toFixed(2) + "); }"); }; return m; };
+  const matTabla = desat(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#e0a45c", roughness: 0.42, envMapIntensity: 0.75 }), 0.9);   // teca dorada, sin lo rojizo de la foto
+  const matPoste = desat(new THREE.MeshStandardMaterial({ map: matMadera.map, color: "#5a3a24", roughness: 0.38, envMapIntensity: 0.9 }), 0.75);
   const matCostado = new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#f3ead9", roughness: 0.9 });
   const matOro = new THREE.MeshStandardMaterial({ color: "#d6a64c", metalness: 0.85, roughness: 0.32, emissive: "#6b4a12", emissiveIntensity: 0.25 });
 
@@ -105,8 +119,12 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
   }
   { // terraza: barandal de afuera menos donde llega la rampa, y uno bajo junto al tronco
     const r = M.ri - 0.08, a1 = llegada + 0.12, pts = [], pm = [];
-    for (let th = a1; th <= DOS_PI - 0.05; th += 1.7 / r) { const p = pos(r, th, M.y1); postes.push([p.x, M.y1, p.z, ALTO_B]); pts.push(pos(r, th, M.y1 + ALTO_B)); pm.push(pos(r, th, M.y1 + 0.5)); }
-    pasamanos(pts, 0.055, matPoste); pasamanos(pm, 0.022, matPoste);
+    const hueco = Math.asin((SALIENTE.ancho / 2 + 0.15) / r);
+    for (const [ta, tb] of [[a1, SALIENTE.th - hueco], [SALIENTE.th + hueco, DOS_PI - 0.05]]) {
+      const pts = [], pm = [];
+      for (let k = 0, n = Math.max(1, Math.ceil(((tb - ta) * r) / 1.7)); k <= n; k++) { const th = ta + ((tb - ta) * k) / n, p = pos(r, th, M.y1); postes.push([p.x, M.y1, p.z, ALTO_B]); pts.push(pos(r, th, M.y1 + ALTO_B)); pm.push(pos(r, th, M.y1 + 0.5)); }
+      pasamanos(pts, 0.055, matPoste); pasamanos(pm, 0.022, matPoste);
+    }
     const ri = M.ti + 0.06, pi = [];
     for (let th = 0; th <= DOS_PI + 0.01; th += 1.6 / ri) { const p = pos(ri, th, M.y1); postes.push([p.x, M.y1, p.z, 0.7]); pi.push(pos(ri, th, M.y1 + 0.7)); }
     pasamanos(pi, 0.05, matPoste);
@@ -147,7 +165,7 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
   // --- faroles de barro calado colgando del pasamanos de afuera y alrededor de la terraza ---
   const faroles = [];
   for (let th = 0.4; th < TOTAL; th += 0.75) faroles.push(pos(M.ro + 0.25, th, alto(th) + 0.75));
-  for (let th = llegada + 0.4; th < DOS_PI - 0.2; th += 0.62) faroles.push(pos(M.ri + 0.2, th, M.y1 + 0.75));
+  for (let th = llegada + 0.4; th < DOS_PI - 0.2; th += 0.62) if (Math.abs(th - SALIENTE.th) > 0.3) faroles.push(pos(M.ri + 0.2, th, M.y1 + 0.75));
   const matBarroF = new THREE.MeshStandardMaterial({ color: "#b8683f", roughness: 0.8, emissive: "#ff9a4a", emissiveIntensity: 0 });
   const perfil = [[0, -0.22], [0.12, -0.2], [0.17, -0.08], [0.17, 0.08], [0.12, 0.17], [0.05, 0.22], [0.02, 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
   const imF = new THREE.InstancedMesh(new THREE.LatheGeometry(perfil, 12), matBarroF, faroles.length), o2 = new THREE.Object3D();
@@ -176,26 +194,11 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }); mecer(mat, 0.05);
     const im = new THREE.InstancedMesh(geo, mat, n), o = new THREE.Object3D(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * DOS_PI, r = 4.2 + Math.random() * 5.6, top = 16.2 + Math.random() * 2.2, largo = 1.6 + Math.random() * 2.6;
+      const a = Math.random() * DOS_PI, r = 4.5 + Math.random() * 5.5, top = 19.5 + Math.random() * 2.5, largo = 0.7 + Math.random() * 1.1;   // entre las ramas: no tapan la vista
       o.position.set(Math.cos(a) * r, top, Math.sin(a) * r); o.rotation.set(0, Math.random() * Math.PI, 0); o.scale.set(1, largo, 1); o.updateMatrix();
       im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(COL[i % COL.length]));
     }
     fases(im, n); g.add(im);
-  }
-
-  // --- toldos de lino sobre la terraza (velas que bajan del tronco a la orilla) ---
-  {
-    const n = 8, geo = new THREE.PlaneGeometry(1, 1, 10, 6), p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {   // de (0..1 radial) x (-0.5..0.5 ancho) con panza
-      const u = p.getX(i) + 0.5, w = p.getY(i), r = M.ti - 0.4 + u * (M.ri - M.ti + 0.9);
-      const y = 3.6 - u * 1.4 - Math.sin(u * Math.PI) * 0.55 * (1 - 4 * w * w * 0.3);
-      p.setXYZ(i, r, y, w * (1.4 + u * 2.6));
-    }
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: "#f6efe2", roughness: 0.95, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
-    const im = new THREE.InstancedMesh(geo, mat, n), o = new THREE.Object3D();
-    for (let i = 0; i < n; i++) { o.position.set(0, M.y1, 0); o.rotation.set(0, -(i / n) * DOS_PI, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
-    im.castShadow = sombras; g.add(im);
   }
 
   // --- atrapasueños grandes colgando alrededor (aro forrado, tejido calado, plumas) ---
@@ -207,7 +210,11 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     x.fillStyle = "#2e9e8f"; x.beginPath(); x.arc(0, 0, 10, 0, DOS_PI); x.fill();
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const puntos = [];
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * DOS_PI + 0.2, r = 9.6 + (i % 2) * 0.8; puntos.push([Math.cos(a) * r, 13.6 + (i % 3) * 0.7, Math.sin(a) * r, -a + Math.PI / 2, 0.75 + (i % 2) * 0.25]); }
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * DOS_PI + 0.2, r = 9.6 + (i % 2) * 0.8;
+      if (Math.abs(Math.atan2(Math.sin(a - (M.a0 + SALIENTE.th)), Math.cos(a - (M.a0 + SALIENTE.th)))) < 0.4) continue;
+      puntos.push([Math.cos(a) * r, 17.6 + (i % 3) * 0.7, Math.sin(a) * r, -a + Math.PI / 2, 0.75 + (i % 2) * 0.25]);   // arriba de la vista
+    }
     const n = puntos.length, o = new THREE.Object3D();
     const aro = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.045, 8, 40), new THREE.MeshStandardMaterial({ color: "#c79a62", roughness: 0.8 }), n);
     const red = new THREE.InstancedMesh(new THREE.CircleGeometry(0.97, 32), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: 0.1 }), n);
@@ -241,11 +248,12 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.15, side: THREE.DoubleSide, roughness: 1 }); mecer(mat, 0.02);
     const n = 14, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 2.2, 1, 4).translate(0, -1.1, 0), mat, n), o = new THREE.Object3D();
-    for (let i = 0; i < n; i++) { const a = llegada + 0.5 + (i / n) * (DOS_PI - llegada - 0.8), p = pos(M.ri + 0.04, a, M.y1 - G); o.position.copy(p); o.rotation.set(0, -(M.a0 + a) + Math.PI / 2, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
+    for (let i = 0; i < n; i++) { const a = llegada + 0.5 + (i / n) * (DOS_PI - llegada - 0.8), p = pos(M.ri + 0.04, a, M.y1 - G); if (Math.abs(a - SALIENTE.th) < 0.3) { o.scale.setScalar(0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); o.scale.setScalar(1); continue; } o.position.copy(p); o.rotation.set(0, -(M.a0 + a) + Math.PI / 2, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
     fases(im, n); g.add(im);
   }
 
   // --- cojines de lino y tapetes en la terraza ---
+  const cojines = [];
   {
     const n = ligero ? 14 : 22, lista = [];
     for (let i = 0; i < n; i++) { const th = llegada + 0.35 + (i / n) * (DOS_PI - llegada - 0.5); lista.push(th); }
@@ -255,6 +263,7 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     const o = new THREE.Object3D(), c = new THREE.Color();
     lista.forEach((th, i) => {
       const r = M.ti + 1.3, p = pos(r, th, M.y1 + 0.1), a = M.a0 + th;
+      cojines.push({ x: p.x, z: p.z, y: M.y1, mira: { x: Math.cos(a) * 60, z: Math.sin(a) * 60 } });
       o.position.copy(p); o.rotation.set(0, Math.PI / 2 - a, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(COLS[i % COLS.length]));
       o.position.copy(pos(r - 0.36, th, M.y1 + 0.32)); o.updateMatrix(); re.setMatrixAt(i, o.matrix); re.setColorAt(i, c.set(COLS[(i + 2) % COLS.length]));
     });
@@ -268,8 +277,34 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     g.add(tap);
   }
 
+  // --- la saliente: lengua de teca con costado de chukum y filete de oro, sin barandal; un sol de oro en el piso marca dónde saltar ---
+  {
+    const u0 = M.ri - 0.3, w = SALIENTE.ancho / 2, u1 = SALIENTE.fin - w, sh = new THREE.Shape();
+    sh.moveTo(u0, -w); sh.lineTo(u1, -w); sh.absarc(u1, 0, w, -Math.PI / 2, Math.PI / 2, false); sh.lineTo(u0, w); sh.lineTo(u0, -w);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: G + 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 20 });
+    geo.rotateX(Math.PI / 2); geo.translate(0, M.y1 + 0.02, 0);   // la cara de arriba en y1
+    const ang = -(M.a0 + SALIENTE.th);
+    const lengua = new THREE.Mesh(geo, [matTabla, matCostado]); lengua.rotation.y = ang; lengua.castShadow = lengua.receiveShadow = sombras; g.add(lengua);
+    // filete de oro en la orilla
+    const pts = sh.getPoints(24).filter((p) => p.x > u0 + 0.6).map((p) => new THREE.Vector3(p.x, M.y1 + 0.03, p.y));
+    const fil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.04, 6), matOro); fil.rotation.y = ang; g.add(fil);
+    // sol de oro incrustado cerca de la punta
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d"); x.translate(128, 128);
+    x.strokeStyle = x.fillStyle = "#e6b85c"; x.lineWidth = 5;
+    for (let i = 0; i < 16; i++) { x.save(); x.rotate((i / 16) * DOS_PI); x.beginPath(); x.moveTo(52, -9); x.quadraticCurveTo(96, 0, 52, 9); x.fill(); x.restore(); }
+    x.beginPath(); x.arc(0, 0, 44, 0, DOS_PI); x.stroke(); x.beginPath(); x.arc(0, 0, 30, 0, DOS_PI); x.fill();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sol = new THREE.Mesh(new THREE.CircleGeometry(0.85, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, transparent: true, metalness: 0.7, roughness: 0.35, emissive: "#8a5d14", emissiveMap: tex, emissiveIntensity: 0.4, depthWrite: false }));
+    sol.position.set(SD.x * u1, M.y1 + 0.035, SD.z * u1); g.add(sol);
+    // columna de chukum con capitel de oro bajo la punta (afuera de la rampa)
+    const hc = M.y1 - G - 0.1, col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, hc, 14).translate(0, hc / 2, 0), matCostado);
+    col.position.set(SD.x * SALIENTE.col, 0, SD.z * SALIENTE.col); col.castShadow = sombras; g.add(col);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.3, 14), matOro); cap.position.set(col.position.x, hc - 0.15, col.position.z); g.add(cap);
+  }
+
   return {
-    grupo: g, columnas,
+    grupo: g, columnas, cojines,
+    cojinPara(x, z) { return cojines.reduce((a, c) => (Math.hypot(x - c.x, z - c.z) < Math.hypot(x - a.x, z - a.z) ? c : a)); },
     destino: (() => { const p = pos((M.ti + M.ri) / 2, llegada + 0.6, M.y1); return { x: p.x, z: p.z, y: M.y1 }; })(),
     update(t) { uT.value = t; },
     noche(n) { matBarroF.emissiveIntensity = 0.15 + n * 1.6; matHalo.opacity = n * 0.85; halos.visible = n > 0.02; },

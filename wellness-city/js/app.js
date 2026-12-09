@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
 import { crearMundo, dibujarProducto, dibujarCartel, texTexto, MUELLE } from "./mundo.js";
-import { crearJugador, crearVisitantes, crearAnfitrionas, crearBienvenida } from "./gente.js";
+import { crearJugador, crearVisitantes, crearAnfitrionas, crearBienvenida, choca } from "./gente.js";
+import { MIRADOR, enSaliente, avanceSaliente, dirSaliente } from "./mirador.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
 import { crearVenados } from "./animales.js";
 import { crearFauna } from "./fauna.js";
@@ -121,7 +122,19 @@ const btnSentarse = $("#sentarse");
 btnSentarse.onclick = () => {
   activarAudio();
   if (sentado()) { yo.expresion = null; return; }
-  const p = yo.g.position, s = mundo.asientoPara(p.x, p.z); if (!s) return;
+  const p = yo.g.position;
+  if (enTerraza()) {   // en el mirador: al cojín más cercano, mirando hacia afuera
+    const c = mundo.mirador.cojinPara(p.x, p.z);
+    viendo = { ...c, panorama: true, llegando: true, tPaso: 6, n: 0 }; aro.visible = false;
+    yo.camino = [{ x: c.x, z: c.z }]; yo.correrCamino = false;
+    yo.alLlegar = () => {
+      yo.g.rotation.y = Math.atan2(c.mira.x - c.x, c.mira.z - c.z);
+      if (yo.expresar("SentadoPiso")) { viendo.llegando = false; cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.42; yo.g.userData.alturaCara = 0.95; }
+      else viendo = null;
+    };
+    return;
+  }
+  const s = mundo.asientoPara(p.x, p.z); if (!s) return;
   viendo = { ...s, llegando: true }; aro.visible = false;
   yo.irA({ x: s.x, z: s.z }, () => {
     yo.g.rotation.y = Math.atan2(s.mira.x - yo.g.position.x, s.mira.z - yo.g.position.z);
@@ -129,13 +142,21 @@ btnSentarse.onclick = () => {
   });
 };
 const sentado = () => !!viendo && !viendo.llegando && yo.expresion === "SentadoPiso";
+const enTerraza = () => { const p = yo.g.position, r = Math.hypot(p.x, p.z); return Math.abs(p.y - MIRADOR.y1) < 0.4 && r < MIRADOR.ri + 0.2; };
 function revisarAsiento() {
-  if (viendo && (viendo.llegando ? !yo.camino.length && !yo.alLlegar : yo.expresion !== "SentadoPiso")) { viendo = null; ajustar(); }
-  const ver = !mirador && !!zona && (zona.id === "auditorio" || zona.id === "escenario");
+  if (viendo && (viendo.llegando ? !yo.camino.length && !yo.alLlegar : yo.expresion !== "SentadoPiso")) { viendo = null; yo.g.userData.alturaCara = 1.7; ajustar(); }
+  const terraza = !mirador && enTerraza();
+  if (!mirador) {   // en la terraza solo queda el botón de sentarse (no se enciman)
+    const h = terraza || zona?.id !== "isla";
+    if ($("#historia").hidden !== h) $("#historia").hidden = h;
+    if ($("#mirador").hidden !== h) $("#mirador").hidden = h;
+  }
+  const ver = terraza || !mirador && !!zona && (zona.id === "auditorio" || zona.id === "escenario");
   if (btnSentarse.hidden === ver) btnSentarse.hidden = !ver;
-  const txt = sentado() ? "⬆️ Levantarse" : "🪑 Sentarse a ver";
+  const txt = sentado() ? "⬆️ Levantarse" : terraza ? "🧘 Sentarse a ver el panorama" : "🪑 Sentarse a ver";
   if (btnSentarse.textContent !== txt) btnSentarse.textContent = txt;
-  if (btnEnfocar.hidden === sentado()) btnEnfocar.hidden = !sentado();
+  const enf = sentado() && !viendo.panorama;
+  if (btnEnfocar.hidden === enf) btnEnfocar.hidden = !enf;
   const tx2 = verCerca ? "🧘 Ver mi personaje" : "🔍 Pantalla centrada";
   if (btnEnfocar.textContent !== tx2) btnEnfocar.textContent = tx2;
 }
@@ -177,6 +198,14 @@ function ponerSol(p) {
 }
 function colocarCamara(dt) {
   const p = yo.g.position;
+  if (sentado() && viendo.panorama) {
+    objetivo.set(p.x, p.y + 1.4, p.z);   // la cámara arriba de tu hombro: se ve por encima del barandal
+    dirCam.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+    camera.position.copy(objetivo).addScaledVector(dirCam, 2.1);
+    if (Math.abs(camera.fov - 55) > 0.1) { camera.fov += (55 - camera.fov) * 0.15; camera.updateProjectionMatrix(); }
+    camera.lookAt(objetivo.x - dirCam.x * 8, objetivo.y - dirCam.y * 8 + 1.2, objetivo.z - dirCam.z * 8); yo.g.visible = true;
+    mundo.cielo.position.copy(camera.position); ponerSol(p); return;
+  }
   if (sentado()) { camaraSentado(p); mundo.cielo.position.copy(camera.position); ponerSol(p); return; }
   if (mirador) {
     // si no estás girando la vista, la cámara se acomoda sola detrás de ti, mirando hacia donde vas
@@ -268,7 +297,7 @@ canvas.addEventListener("pointermove", (e) => {
   toque.movio = true; cam.arrastre = true;
   const mx = e.clientX - toque.lx, my = e.clientY - toque.ly; toque.lx = e.clientX; toque.ly = e.clientY;
   if (mirador) { mirador.libre = 5; cam.yaw -= mx * 0.006; cam.pitch = Math.min(1.35, Math.max(-0.9, cam.pitch + my * 0.004)); return; }
-  cam.yaw -= mx * 0.006; cam.pitch = Math.min(1.1, Math.max(0.08, cam.pitch + my * 0.004));
+  cam.yaw -= mx * 0.006; cam.pitch = Math.min(1.1, Math.max(sentado() && viendo.panorama ? -0.35 : 0.08, cam.pitch + my * 0.004));
 });
 const finToque = (e) => {
   if (e.pointerId !== toque.id) return;
@@ -723,6 +752,40 @@ function revisarAurora() {
   if ($("#preguntar").hidden === ver) $("#preguntar").hidden = !ver;
 }
 
+// ---------- la saliente del mirador: caminas a la punta, saltas y las palomas te bajan al pasto del paseo ----------
+let avisoSaliente = false;
+function aterrizaje() {
+  const d = dirSaliente(), a0 = Math.atan2(d.z, d.x);
+  for (const r of [42, 45, 39, 48]) for (const da of [0.17, -0.17, 0.22, -0.22, 0.12, -0.12]) {   // a un lado del camino: en el pasto
+    const x = Math.cos(a0 + da) * r, z = Math.sin(a0 + da) * r;
+    if (!choca(x, z, mundo.solidos) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([u, v]) => !choca(x + u, z + v, mundo.solidos))) return { x, z, y: mundo.altura(x, z) };
+  }
+  return { x: d.x * 44, z: d.z * 44, y: mundo.altura(d.x * 44, d.z * 44) };
+}
+function revisarSaliente() {
+  if (mirador || yo.vuelo || viendo || !mundo.mirador) return;
+  const p = yo.g.position;
+  if (Math.abs(p.y - MIRADOR.y1) > 0.4 || !enSaliente(p.x, p.z)) { if (Math.hypot(p.x, p.z) < MIRADOR.ri - 1) avisoSaliente = false; return; }
+  const k = avanceSaliente(p.x, p.z);
+  if (!avisoSaliente && k > 0.15) { avisoSaliente = true; aviso("🕊️ Camina hasta la punta y salta: las palomas te bajan", 4200); }
+  if (k > 0.83 && yo.andando) {
+    activarAudio(); cerrarModal(); panelGestos.hidden = true; aro.visible = false;
+    if (!recorrido.saltar(dirSaliente(), aterrizaje())) return;
+    // la cámara de lado y arriba (detrás quedaría bajo la saliente); a los 4 s se acomoda sola detrás de ti
+    const d = dirSaliente(); mirador = { libre: 4 }; cam.yaw = Math.atan2(d.x, d.z) + Math.PI + 0.75; cam.pitch = 0.55; enRecorrido(true);
+    $("#mirador").hidden = true;   // aquí no hay «Regresar ya»: las palomas ya te bajan
+  }
+}
+// sentado en el mirador: de vez en cuando pasan palomas volando enfrente o llega un colibrí a verte (de día)
+function avesDelPanorama(dt) {
+  if (!sentado() || !viendo.panorama) return;
+  if ((viendo.tPaso -= dt) > 0) return;
+  const p = yo.g.position, frente = { x: Math.sin(yo.g.rotation.y), z: Math.cos(yo.g.rotation.y) };
+  const dia = ciclo.E.noche < 0.5;
+  if (dia && viendo.n % 2 === 1) colibries.visitar(p, frente); else recorrido.pasan(p, frente);
+  viendo.n++; viendo.tPaso = 14 + Math.random() * 10;
+}
+
 // ---------- ciclo ----------
 let previo = performance.now();
 function cuadro(ahora) {
@@ -749,6 +812,8 @@ function cuadro(ahora) {
   fauna.update(dt, yo.g.position, milagro.levita);
   palomas.update(dt, yo.g.position, milagro.levita);
   recorrido.update(dt, t);
+  revisarSaliente();
+  avesDelPanorama(dt);
   if (mirador && !recorrido.activo) enRecorrido(false);
   if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
   mundo.interior.alumbrar(zona?.L || null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás

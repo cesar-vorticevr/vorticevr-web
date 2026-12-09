@@ -211,7 +211,7 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
   // llevado (recorrido aéreo): las palomas te mueven; tú solo vas sentado con las piernas cruzadas
   j.llevado = false;
   j.llevar = (si) => {
-    j.llevado = si; j.parar(); j.expresion = null; j.andando = false; j.vel = 0;
+    j.llevado = si; j.saltando = false; j.parar(); j.expresion = null; j.andando = false; j.vel = 0;
     j.anim?.poner(si ? "Respirar" : "Quieto", { fundido: 0.8 });
   };
   // la pose de levitar entra y sale poco a poco
@@ -221,8 +221,15 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
     const w = j.wLev * j.wLev * (3 - 2 * j.wLev);
     if (w > 0) poseLevitar(g, w, t);
   }
+  // saltar desde la saliente del mirador: el clip Saltar mientras caes, antes de que te agarren las palomas
+  j.saltando = false;
+  j.saltar = () => { j.llevar(true); j.saltando = true; j.anim?.poner("Saltar", { fundido: 0.12 }); };
   j.update = (dt, dir, t) => {
-    if (j.llevado) { j.andando = false; if (j.anim) { j.anim.poner("Respirar", { fundido: 0.8 }); j.anim.update(dt); } levitando(dt, t, true); return; }
+    if (j.llevado) {
+      j.andando = false;
+      if (j.anim) { if (!j.saltando) j.anim.poner("Respirar", { fundido: 0.8 }); j.anim.update(dt); }
+      levitando(dt, t, !j.saltando); return;
+    }
     if (j.vuelo) { volando(dt, dir, t); return; }
     const p = g.position, x0 = p.x, z0 = p.z; let dx = 0, dz = 0;
     if (dir) {

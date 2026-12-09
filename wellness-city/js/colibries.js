@@ -1,40 +1,20 @@
 // Isla Yaxché: colibríes que van de flor en flor por las jardineras del borde (r 90).
 // Vuelan rápido entre flores, se quedan suspendidos libando y, si pasas cerca, a veces llegan a verte a la cara.
-// De día; al anochecer se van (de noche están las mariposas). Todo en 3 dibujos: cuerpos instanciados y las dos alas.
+// De día; al anochecer se van (de noche están las mariposas). Modelo de Meshy (colibrí garganta rubí, hoja de 4 vistas en
+// docs/meshy/animales/colibri/) con esqueleto y aleteo de tools/colibri-rig.py; el clip Aletear se acelera (~17 aleteos por segundo).
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 
-const R_FLORES = 90;
+const R_FLORES = 90, VE = 60;   // se dibujan a menos de 60 m
 const azar = (a, b) => a + Math.random() * (b - a);
 const difAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-
-// cuerpo: verde tornasol, garganta roja, pico largo y oscuro, cola corta (mira a +z)
-function geoCuerpo() {
-  const pintar = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g; };
-  const quitarUV = (g) => { g.deleteAttribute("uv"); return g; };
-  const cuerpo = new THREE.SphereGeometry(0.045, 10, 8); cuerpo.scale(0.9, 0.85, 1.6);
-  const cabeza = new THREE.SphereGeometry(0.032, 10, 8); cabeza.translate(0, 0.025, 0.07);
-  const garganta = new THREE.SphereGeometry(0.026, 8, 6); garganta.translate(0, 0.005, 0.072);
-  const pico = new THREE.CylinderGeometry(0.0025, 0.006, 0.085, 6); pico.rotateX(Math.PI / 2); pico.translate(0, 0.024, 0.14);
-  const cola = new THREE.ConeGeometry(0.022, 0.07, 6); cola.rotateX(-Math.PI / 2); cola.scale(1, 0.4, 1); cola.translate(0, -0.005, -0.1);
-  const ojoI = new THREE.SphereGeometry(0.007, 6, 4); ojoI.translate(-0.022, 0.035, 0.085);
-  const ojoD = ojoI.clone(); ojoD.translate(0.044, 0, 0);
-  return mergeGeometries([
-    pintar(quitarUV(cuerpo), "#2f9e6e"), pintar(quitarUV(cabeza), "#3aa877"), pintar(quitarUV(garganta), "#d6304a"),
-    pintar(quitarUV(pico), "#24201c"), pintar(quitarUV(cola), "#1d5e48"), pintar(quitarUV(ojoI), "#111111"), pintar(quitarUV(ojoD), "#111111"),
-  ]);
-}
+const cargador = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/"));
 
 export function crearColibries(scene, { ligero, cantidad }) {
   const N = cantidad ?? (ligero ? 6 : 10);
-  const ESC = 1.5;   // un poco más grandes que en la vida real, para que se vean
-  const cuerpos = new THREE.InstancedMesh(geoCuerpo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35 }), N);
-  // alas: planos translúcidos con la bisagra en el cuerpo; aletean tan rápido que se ven como un borrón
-  const gD = new THREE.PlaneGeometry(0.11, 0.035); gD.translate(0.055, 0, 0); gD.rotateX(-Math.PI / 2); gD.translate(0.02, 0.02, 0.01);
-  const gI = gD.clone(); gI.scale(-1, 1, 1);
-  const matAla = new THREE.MeshBasicMaterial({ color: "#d9efe6", transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
-  const alaD = new THREE.InstancedMesh(gD, matAla, N), alaI = new THREE.InstancedMesh(gI, matAla, N);
-  for (const m of [cuerpos, alaD, alaI]) { m.frustumCulled = false; scene.add(m); }
+  const ESC = 1.6;   // un poco más grandes que en la vida real (24 cm de alas), para que se vean
 
   const flor = (a, lado) => ({ x: Math.cos(a) * (R_FLORES + lado * 0.75), y: azar(0.9, 1.25), z: Math.sin(a) * (R_FLORES + lado * 0.75), a, cx: Math.cos(a) * R_FLORES, cz: Math.sin(a) * R_FLORES });
   const C = [];
@@ -42,9 +22,17 @@ export function crearColibries(scene, { ligero, cantidad }) {
     const a = (i / N) * Math.PI * 2 + azar(-0.2, 0.2), f = flor(a, Math.random() < 0.5 ? -1 : 1);
     C.push({ pos: new THREE.Vector3(f.x, f.y, f.z), desde: new THREE.Vector3(), meta: f, estado: "libar", espera: azar(1, 4), u: 0, dura: 1, rumbo: Math.atan2(f.cx - f.x, f.cz - f.z), fase: Math.random() * 9, curioso: 0 });
   }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qz = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
-  const OCULTO = new THREE.Matrix4().makeScale(0, 0, 0);
   let visibles = true;
+  // el modelo: un clon con su esqueleto por colibrí
+  cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}colibri.glb`, import.meta.url).href).then((gltf) => {
+    const clip = gltf.animations.find((a) => a.name === "Aletear");
+    for (const c of C) {
+      const g = clonarEsqueleto(gltf.scene); g.scale.setScalar(ESC); g.rotation.order = "YXZ";
+      g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
+      const mezcla = new THREE.AnimationMixer(g), a = mezcla.clipAction(clip); a.play(); a.time = Math.random() * clip.duration;
+      c.g = g; c.mezcla = mezcla; c.aleteo = a; scene.add(g);
+    }
+  }).catch(() => {});
 
   function volarA(c, meta, dura) { c.desde.copy(c.pos); c.meta = meta; c.u = 0; c.dura = dura; c.estado = "volar"; }
   function siguiente(c) {
@@ -55,9 +43,17 @@ export function crearColibries(scene, { ligero, cantidad }) {
 
   return {
     aves: C,
+    // uno llega a verte (sentado en el mirador): vuela desde sus flores y se queda suspendido frente a ti
+    visitar(p, frente) {
+      const c = C.filter((c) => c.estado !== "verte").sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0];
+      if (!c) return;
+      c.curioso = 1;
+      const meta = { x: p.x + frente.x * 1.1, y: p.y + 1.1, z: p.z + frente.z * 1.1, a: c.meta.a };
+      volarA(c, meta, Math.min(9, Math.max(2, c.pos.distanceTo(new THREE.Vector3(meta.x, meta.y, meta.z)) / 9)));
+    },
     update(dt, t, yo, noche = 0) {
       const ver = noche < 0.6;
-      if (ver !== visibles) { visibles = ver; cuerpos.visible = alaD.visible = alaI.visible = ver; }
+      if (ver !== visibles) { visibles = ver; for (const c of C) if (c.g) c.g.visible = ver; }
       if (!ver) return;
       const adelante = { x: Math.sin(yo.rotation.y), z: Math.cos(yo.rotation.y) }, py = yo.position;
       for (let i = 0; i < N; i++) {
@@ -88,16 +84,16 @@ export function crearColibries(scene, { ligero, cantidad }) {
           }
         }
         // si está viéndote y te mueves, te sigue un poquito
-        if (c.estado === "verte") { const mx = py.x + adelante.x * 1.2, mz = py.z + adelante.z * 1.2; c.pos.x += (mx - c.pos.x) * Math.min(1, dt * 1.5); c.pos.z += (mz - c.pos.z) * Math.min(1, dt * 1.5); c.meta.y = py.y + 1.7; }
-        const inclina = c.estado === "volar" ? 0.35 : -0.15;
-        q.setFromEuler(e.set(inclina, c.rumbo, 0, "YXZ"));
-        s.setScalar(ESC);
-        m4.compose(c.pos, q, s); cuerpos.setMatrixAt(i, m4);
-        const flap = Math.sin(t * 70 + c.fase) * 1.1;
-        m4.compose(c.pos, qa.copy(q).multiply(qz.setFromAxisAngle(Z, flap)), s); alaD.setMatrixAt(i, m4);
-        m4.compose(c.pos, qa.copy(q).multiply(qz.setFromAxisAngle(Z, -flap)), s); alaI.setMatrixAt(i, m4);
+        if (c.estado === "verte") { const mx = py.x + adelante.x * 1.2, mz = py.z + adelante.z * 1.2; c.pos.x += (mx - c.pos.x) * Math.min(1, dt * 1.5); c.pos.z += (mz - c.pos.z) * Math.min(1, dt * 1.5); c.meta.y = py.y + (yo.userData.alturaCara ?? 1.7); }
+        if (!c.g) continue;
+        const cerca = dYo < VE; c.g.visible = cerca;
+        if (!cerca) continue;
+        // el modelo ya viene inclinado como suspendido; al volar de flor en flor se echa hacia adelante
+        const inclina = c.estado === "volar" ? 0.55 * Math.sin(Math.min(1, c.u) * Math.PI) : 0;
+        c.g.position.copy(c.pos); c.g.rotation.set(inclina, c.rumbo, Math.sin(t * 2.3 + c.fase) * 0.05);
+        c.aleteo.timeScale = c.estado === "volar" ? 3.6 : 4.4;
+        c.mezcla.update(dt);
       }
-      cuerpos.instanceMatrix.needsUpdate = alaD.instanceMatrix.needsUpdate = alaI.instanceMatrix.needsUpdate = true;
     },
   };
 }

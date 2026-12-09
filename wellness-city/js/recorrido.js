@@ -131,17 +131,86 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
     alAvisar("🕊️ Las palomas te regresan", 3000);
   }
 
+  // Saltar desde la saliente del mirador: saltas hacia afuera, caes un momento y, en corto, llegan las palomas, te agarran y te
+  // bajan con cuidado (levitando) al pasto del paseo, dentro del círculo. Usa el mismo final que el recorrido (te dejan y se van).
+  const LLEGAN_SALTO = 1.05;
+  function saltar(dir, aterriza) {
+    if (r) return false;
+    const p = yo.g.position, P0 = p.clone(), v0 = new THREE.Vector3(dir.x * 3.3, 3.0, dir.z * 3.3);
+    const bal = (t, out = new THREE.Vector3()) => out.set(P0.x + v0.x * t, P0.y + v0.y * t - 4.9 * t * t, P0.z + v0.z * t);
+    const S = { x: aterriza.x, y: aterriza.y, z: aterriza.z }, A = bal(LLEGAN_SALTO);
+    // te agarran, frenan la caída y planean hacia afuera y abajo, en una curva suave
+    const curva = new THREE.CatmullRomCurve3([
+      A.clone(), new THREE.Vector3(A.x + dir.x * 3, A.y - 1.2, A.z + dir.z * 3),
+      new THREE.Vector3((A.x + S.x) / 2 + dir.z * 4, (A.y + S.y) / 2 + 1, (A.z + S.z) / 2 - dir.x * 4),
+      new THREE.Vector3(S.x - dir.x * 3, S.y + 2.2, S.z - dir.z * 3), new THREE.Vector3(S.x, S.y + 0.7, S.z)], false, "centripetal");
+    yo.g.rotation.y = Math.atan2(dir.x, dir.z); yo.saltar();
+    const n = ligero ? 7 : 11, ps = palomas.escolta(n);
+    ps.forEach((d, i) => {   // ya venían cerca: llegan de los lados y de arriba en un segundo
+      const a = azar(0, Math.PI * 2), lejos = azar(7, 12);
+      d.desde = new THREE.Vector3(A.x + Math.cos(a) * lejos, A.y + azar(3, 7), A.z + Math.sin(a) * lejos);
+      d.ang = (i / n) * Math.PI * 2 + azar(-0.2, 0.2); d.rad = azar(0.9, 1.6); d.alto = azar(0, 2.2);
+      d.w = azar(0.5, 0.85); d.fase = azar(0, 6.28); d.retraso = azar(0, 0.25);
+      d.g.position.copy(d.desde); d.prev = d.g.position.clone(); d.ultima = new THREE.Vector3();
+    });
+    r = { S, curva, largo: curva.getLength(), s: 0, t: 0, ps, avisados: new Set(mundo.destinos.map((d) => d.nombre)), regresa: true, fin: 0, estallo: false,
+      salto: { bal, llegan: LLEGAN_SALTO } };
+    alAvisar("🕊️ ¡Las palomas te atrapan!", 3000);
+    return true;
+  }
+
+  // Mientras estás sentado en el mirador, a veces pasa una parvada de palomas volando enfrente de ti
+  let pasando = null;
+  function pasan(c, frente) {
+    if (pasando || r) return false;
+    const lado = Math.random() < 0.5 ? 1 : -1, sx = -frente.z * lado, sz = frente.x * lado, d = azar(7, 12), h = azar(-1, 2.5);
+    const pts = [
+      new THREE.Vector3(c.x + frente.x * (d + 8) - sx * 40, c.y + h + 6, c.z + frente.z * (d + 8) - sz * 40),
+      new THREE.Vector3(c.x + frente.x * d - sx * 12, c.y + h + 1.5, c.z + frente.z * d - sz * 12),
+      new THREE.Vector3(c.x + frente.x * (d - 1.5), c.y + h, c.z + frente.z * (d - 1.5)),
+      new THREE.Vector3(c.x + frente.x * d + sx * 12, c.y + h + 1, c.z + frente.z * d + sz * 12),
+      new THREE.Vector3(c.x + frente.x * (d + 10) + sx * 40, c.y + h + 7, c.z + frente.z * (d + 10) + sz * 40)];
+    const curva = new THREE.CatmullRomCurve3(pts, false, "centripetal"), n = ligero ? 4 : 6;
+    const ps = palomas.escolta(n);
+    ps.forEach((q, i) => { q.of = new THREE.Vector3(azar(-1.6, 1.6), azar(-0.8, 0.8), azar(-1.6, 1.6)); q.retraso = i * 0.12 + azar(0, 0.2); q.fase = azar(0, 6); q.prev = new THREE.Vector3(); q.g.visible = false; });
+    pasando = { curva, largo: curva.getLength(), t: 0, ps };
+    return true;
+  }
+  function moverPasan(dt, t) {
+    if (!pasando) return;
+    pasando.t += dt;
+    let todas = true;
+    for (const q of pasando.ps) {
+      const u = ((pasando.t - q.retraso) * 9) / pasando.largo;
+      if (u >= 1) { q.g.visible = false; continue; }
+      todas = false;
+      if (u < 0) continue;
+      pasando.curva.getPointAt(u, pos).add(q.of); pos.y += Math.sin(t * 2 + q.fase) * 0.15;
+      if (!q.g.visible) { q.g.visible = true; q.prev.copy(pos); }
+      const dx = pos.x - q.prev.x, dy = pos.y - q.prev.y, dz = pos.z - q.prev.z, h = Math.hypot(dx, dz);
+      if (h > 1e-4) { q.g.rotation.y = Math.atan2(dx, dz); q.g.rotation.x = -Math.atan2(dy, h) * 0.6; }
+      q.g.position.copy(pos); q.prev.copy(pos);
+      const planea = Math.sin(t * 0.8 + q.fase) > 0.4;
+      q.poner(planea ? "Planear" : "Aletear", planea ? 1 : 1.3); q.mezcla.update(dt);
+    }
+    if (todas && pasando.t > 2) { palomas.quitar(pasando.ps); pasando = null; }
+  }
+
   const pos = new THREE.Vector3(), tan = new THREE.Vector3(), v = new THREE.Vector3();
   function update(dt, t) {
+    moverPasan(dt, t);
     if (!r) { magia.update(dt, t, yo.g.position, 0, [], 0); return; }   // las últimas chispas se apagan solas
     r.t += dt;
     const p = yo.g.position;
     // 1) llegan las palomas; 2) te elevan y te llevan por la ruta; 3) te dejan y se van
     let k = 0;   // 0..1: qué tan «agarrado» estás (brillo y anillo de palomas)
     if (!r.fin) {
-      if (r.t > LLEGAN) {
+      const llegan = r.salto ? r.salto.llegan : LLEGAN;
+      if (r.t > llegan) {
+        if (r.salto && yo.saltando) { yo.saltando = false; }
         const hecho = r.s, falta = r.largo - r.s;
-        const vel = Math.min(VEL, Math.sqrt(2 * ACEL * hecho) + 0.6, Math.sqrt(2 * ACEL * falta) + 0.35);
+        const vel = r.salto ? Math.min(4.2, 2.2 + hecho * 0.6, Math.sqrt(2 * 0.7 * falta) + 0.3)
+          : Math.min(VEL, Math.sqrt(2 * ACEL * hecho) + 0.6, Math.sqrt(2 * ACEL * falta) + 0.35);
         r.s = Math.min(r.largo, r.s + vel * dt);
         if (r.s >= r.largo - 0.01) { r.fin = r.t; alAvisar("🕊️ De vuelta en tierra", 2500); }
       }
@@ -149,11 +218,12 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
       r.curva.getPointAt(u, pos);
       // antes de salir flotas poquito, ya rodeado de palomas
       const flota = r.t < LLEGAN ? suave((r.t - 2) / (LLEGAN - 2)) * 0.7 : 0.7;
-      if (r.s === 0) pos.y = r.S.y + flota;
+      if (r.salto && r.t <= r.salto.llegan) r.salto.bal(r.t, pos);   // el salto: vas cayendo
+      else if (r.s === 0 && !r.salto) pos.y = r.S.y + flota;
       p.copy(pos); p.y += Math.sin(t * 1.3) * 0.15 * Math.min(1, r.s / 20);
       r.curva.getTangentAt(Math.min(0.999, u), tan);
       if (r.s > 0.5) yo.g.rotation.y = Math.atan2(tan.x, tan.z);
-      k = Math.min(1, r.t / LLEGAN);
+      k = Math.min(1, r.t / llegan);
       // lo que vas viendo
       for (const d of mundo.destinos) {
         if (r.s < 30 || r.avisados.has(d.nombre) || Math.hypot(d.x - p.x, d.z - p.z) > 42) continue;
@@ -167,8 +237,9 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
     }
     yo.brillar(0.28 * k);
     // el momento mágico: cuando ya te rodean, un destello y te elevas
-    if (!r.estallo && r.t > LLEGAN - 0.5) { r.estallo = true; magia.estallido(p); alMagia(); }
-    const sube = r.fin ? 0 : Math.max(0, 1 - Math.abs(r.t - (LLEGAN + 1.2)) / 2.4);
+    const llegan = r.salto ? r.salto.llegan : LLEGAN;
+    if (!r.estallo && r.t > llegan - (r.salto ? 0.05 : 0.5)) { r.estallo = true; magia.estallido(p); alMagia(); }
+    const sube = r.fin ? 0 : Math.max(0, 1 - Math.abs(r.t - (llegan + 1.2)) / 2.4);
     magia.update(dt, t, p, k, r.ps.map((d) => d.g.position), sube);
 
     for (const d of r.ps) {
@@ -177,7 +248,7 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
       // su lugar en el anillo que te rodea (gira y sube y baja suave)
       const lugar = v.set(p.x + Math.cos(d.ang) * d.rad, p.y + d.alto + Math.sin(t * 1.7 + d.fase) * 0.25, p.z + Math.sin(d.ang) * d.rad);
       if (!r.fin) {
-        const u = suave((r.t - d.retraso) / (LLEGAN - 1.4));
+        const u = suave((r.t - d.retraso) / (r.salto ? r.salto.llegan - d.retraso : LLEGAN - 1.4));
         if (u < 1) g.copy(d.desde).lerp(lugar, u); else g.copy(lugar);
         if (u < 1) g.y += Math.sin(u * Math.PI) * 3;   // llegan en curva, desde arriba
       } else {
@@ -190,7 +261,7 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
       const dx = g.x - d.prev.x, dy = g.y - d.prev.y, dz = g.z - d.prev.z, h = Math.hypot(dx, dz);
       if (h > 1e-4) { d.g.rotation.y = Math.atan2(dx, dz); d.g.rotation.x = -Math.atan2(dy, h) * 0.6; d.g.rotation.z = -0.35; }
       d.prev.copy(g);
-      const planea = !r.fin && r.t > LLEGAN && Math.sin(t * 0.6 + d.fase) > 0.55;
+      const planea = !r.fin && r.t > llegan && Math.sin(t * 0.6 + d.fase) > 0.55;
       d.poner(planea ? "Planear" : "Aletear", planea ? 1 : 1.25);
       d.mezcla.update(dt);
     }
@@ -205,7 +276,9 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
   }
 
   return {
-    iniciar, regresar, update,
+    iniciar, regresar, update, saltar, pasan,
+    get pasando() { return !!pasando; },
+    get estadoPasan() { return pasando; },
     get activo() { return !!r; },
     get enTierra() { return !!r && !!r.fin; },
     get rumbo() { return r ? yo.g.rotation.y : 0; },

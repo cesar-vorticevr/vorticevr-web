@@ -62,6 +62,13 @@ export function crearLuz({ renderer, scene, camera, alta }) {
     gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     gtao.blendIntensity = 0.9;
+    // la sombra de contacto no ve los brillos (sprites y planos transparentes sin profundidad): si no, salía un cuadro oscuro
+    // alrededor del halo del sol del árbol y del aura del recorrido
+    const ocultar = gtao.overrideVisibility.bind(gtao);
+    gtao.overrideVisibility = () => {
+      ocultar();
+      scene.traverse((o) => { const m = o.material; if (o.isSprite || (m && !Array.isArray(m) && m.transparent && m.depthWrite === false)) o.visible = false; });
+    };
     composer.addPass(gtao);
     composer.addPass(new OutputPass());
     composer.addPass(new ShaderPass(COLOR));
