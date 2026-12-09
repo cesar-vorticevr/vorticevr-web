@@ -218,7 +218,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
     marco.holes.push(rectRedondo(new THREE.Path(), -hx, hy0, hx, hy1, 0.38));
     est(extruir(marco, fondo), matMuro, 0, 0, zF);
     est(new THREE.PlaneGeometry(2 * hx, hy1 - hy0), m.marcoLuz, 0, (hy0 + hy1) / 2, zF + 0.02, { sombra: false });
-    const cw = pro ? 0.95 : 0.46, ch = pro ? 7.2 : 4.9, cy = pro ? 0.85 + ch / 2 : 0.55 + ch / 2;
+    const cw = pro ? 0.95 : 0.46, ch = Math.min(pro ? 7.2 : 4.9, H - 1.2), cy = pro ? 0.85 + ch / 2 : 0.55 + ch / 2;
     const geoCel = new THREE.PlaneGeometry(cw, ch), uvC = geoCel.attributes.uv;
     for (let i = 0; i < uvC.count; i++) uvC.setXY(i, (uvC.getX(i) * cw) / 0.9, (uvC.getY(i) * ch) / 1.8);
     [-1, 1].forEach((s) => {
@@ -239,7 +239,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
       solidoInv(g, ancho, 1.3, 0, z0 + 0.63);
     }
     // --- centro: tapete, monolito y lo que va encima ---
-    const mz = pro ? -0.3 : 0, mw = pro ? 3.0 : 2.3, mh = pro ? 0.9 : 0.82, md = pro ? 1.5 : 1.25;
+    const mz = pro ? 0.55 : 0.2, mw = pro ? 3.0 : 2.3, mh = pro ? 0.9 : 0.82, md = pro ? 1.5 : 1.25;
     L.mono = { z: mz, w: mw, d: md };
     const tw = pro ? 7.6 : 5.4, td = (tw * 704) / 1024;
     est(new THREE.PlaneGeometry(tw, td), m.tapete, 0, 0.066, mz, { rx: -Math.PI / 2, sombra: false });
@@ -264,7 +264,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
       yLuz = H - 0.03; rLuz = ((a - 2 * e) / 2) * Math.SQRT2;
       est(new THREE.CylinderGeometry(rLuz, rLuz * 1.25, yLuz - mh, 4, 1, true), m.haz, 0, (yLuz + mh) / 2, mz, { ry: Math.PI / 4, sombra: false });
     } else {
-      const r = 3.3, alto = 1.4, y0 = H - alto, th = 0.3, ky = (alto - 0.06) / ((r - 0.02) * Math.cos(th));   // la bóveda cabe bajo la losa
+      const r = Math.min(3.3, D / 2 - 0.55), alto = 1.2, y0 = H - alto, th = 0.3, ky = (alto - 0.06) / ((r - 0.02) * Math.cos(th));   // la bóveda cabe bajo la losa
       const tambor = new THREE.CylinderGeometry(r, r, alto, 48, 1, true), uvT = tambor.attributes.uv;
       for (let i = 0; i < uvT.count; i++) uvT.setXY(i, (uvT.getX(i) * 2 * Math.PI * r) / 3, (uvT.getY(i) * alto) / 3);
       est(tambor, m.tambor, 0, y0 + alto / 2, mz - 0.2);
@@ -281,22 +281,22 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
     // --- lámparas colgantes (cuelgan de las vigas o de la cúpula) ---
     const yViga = H - 0.32;
     if (pro) {
-      sumar(lamparas, g, 0, 5.5, mz - 0.2, { tipo: "grande", s: 0.85, arriba: H - 0.4 });
-      sumar(lamparas, g, -4.6, 5.3, 4, { tipo: "calado", s: 1.0, arriba: yViga });
-      sumar(lamparas, g, 4.6, 5.6, 4, { tipo: "tejido", s: 1.15, arriba: yViga });
+      sumar(lamparas, g, 0, H - 1.55, mz - 0.2, { tipo: "grande", s: 0.7, arriba: H - 0.4 });
+      sumar(lamparas, g, -W * 0.36, H - 1.4, D * 0.3, { tipo: "calado", s: 0.9, arriba: yViga });
+      sumar(lamparas, g, W * 0.36, H - 1.2, D * 0.3, { tipo: "tejido", s: 1.0, arriba: yViga });
     } else {
-      sumar(lamparas, g, -2.5, 3.75, 1.5, { tipo: "tejido", s: 0.95, arriba: yViga });
-      sumar(lamparas, g, 2.6, 3.95, -1.5, { tipo: "calado", s: 0.9, arriba: yViga });
-      sumar(lamparas, g, 3.5, 4.35, 1.5, { tipo: "calado", s: 0.62, arriba: yViga });
+      sumar(lamparas, g, -W * 0.26, 3.75, D * 0.2, { tipo: "tejido", s: 0.95, arriba: yViga });
+      sumar(lamparas, g, W * 0.27, 3.95, -D * 0.2, { tipo: "calado", s: 0.9, arriba: yViga });
+      sumar(lamparas, g, W * 0.36, 4.35, D * 0.2, { tipo: "calado", s: 0.62, arriba: yViga });
     }
     // --- macetones: palmas al fondo, monstera (y en el Pro un olivo) junto a la entrada ---
     const maceta = (x, z, tipo, s) => { sumar(macetas, g, x, 0, z, { tipo, s }); solidoInv(g, 0.9 * s, 0.9 * s, x, z); };
     if (pro) {
-      [-1, 1].forEach((s) => maceta(s * 7.25, -5.45, "palma", 1.15));
-      maceta(-7.3, 7.0, "olivo", 1.2); maceta(7.3, 7.0, "monstera", 1.15);
+      [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), -(D / 2 - 0.75), "palma", 1.05));
+      maceta(-(W / 2 - 0.85), D / 2 - 0.85, "olivo", 1.1); maceta(W / 2 - 0.85, D / 2 - 0.85, "monstera", 1.05);
       // bancas curvas de chukum con cojines de lino, mirando al monolito
       for (const [a0, a1] of [[Math.PI * 0.8, Math.PI * 1.2], [-Math.PI * 0.2, Math.PI * 0.2]]) {
-        const r = 4.6, b = new THREE.Group(); b.position.set(0, 0, mz); g.add(b);
+        const r = W / 2 - 1.7, b = new THREE.Group(); b.position.set(0, 0, mz); g.add(b);
         const pieza = (geo, mt) => { const o = new THREE.Mesh(geo, mt); o.castShadow = o.receiveShadow = sombras; o.userData.est = true; b.add(o); return o; };
         pieza(geoSector(r - 0.32, r + 0.3, a0, a1, 0.42), matMuro);
         pieza(geoSector(r + 0.14, r + 0.34, a0, a1, 0.88), matMuro);
@@ -305,8 +305,8 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
         solidoInv(g, 0.8, 2 * r * Math.sin((a1 - a0) / 2), cx, mz + cz, -am);
       }
     } else {
-      [-1, 1].forEach((s) => maceta(s * 4.25, -4.5, "palma", 1));
-      [-1, 1].forEach((s) => maceta(s * 4.35, 4.95, "monstera", 0.85));
+      [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), -(D / 2 - 0.75), "palma", 1));
+      [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), D / 2 - 0.8, "monstera", 0.85));
     }
   }
 
