@@ -132,7 +132,7 @@ export function crearCiclo({ scene, mundo, hemi, sol, ligero, reloj }) {
       }
       // faroles
       mundo.interior?.noche(n); mundo.mirador?.noche(n);   // haz del tragaluz y lámparas de los locales
-      const f = mundo.faroles; f.focoMat.emissiveIntensity = n * 2.4; f.haloMat.opacity = n * 0.8; f.halos.visible = n > 0.02;
+      const f = mundo.faroles; f.uLuz.value = n; f.haloMat.opacity = n * 0.35; f.halos.visible = n > 0.02; f.charco.material.opacity = n * 0.55; f.charco.visible = n > 0.02;
       // el árbol brilla desde adentro de noche (y mucho con el milagro)
       if (!matsArbol && mundo.arbol.modelo) {
         matsArbol = [];

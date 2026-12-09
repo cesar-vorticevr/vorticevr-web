@@ -13,7 +13,6 @@ import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
 import { crearMariposas } from "./mariposas.js";
 import { crearColibries } from "./colibries.js";
 import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
-import { HISTORIA } from "./historia.js";
 import { crearLuz } from "./luz.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -76,8 +75,6 @@ const milagro = crearMilagro({
 // la hora de la isla (México), arriba
 const relojEl = $("#reloj"); let relojTxt = "";
 function pintarReloj() { const txt = `🕐 ${textoHora(ciclo.hora)} · México`; if (txt !== relojTxt) relojEl.textContent = relojTxt = txt; }
-// botón de prueba: el milagro cuando quieras, sin esperar a las 4:20
-$("#probar-milagro").onclick = () => { activarAudio(); milagro.iniciar(); };
 // en el milagro las mariposas te elevan al sol del árbol y vuelas por la isla; 10 s antes de terminar bajas despacio
 // (primero llegan las mariposas y te rodean; luego levitas poco a poco; arriba brillas; al final bajas despacio)
 let avisoMariposas = false;
@@ -93,28 +90,17 @@ function volarEnMilagro() {
 // ---------- cámara en tercera persona (cerca del personaje) ----------
 const cam = { yaw: 0, pitch: 0.06, dist: tactil ? 5 : 4.4, distAhora: 4.6, arrastre: false };
 const objetivo = new THREE.Vector3(), rayCam = new THREE.Raycaster(), dirCam = new THREE.Vector3();
-// Recorrido aéreo (recorrido.js): las palomas te rodean y te llevan volando por toda la isla. Mientras dura, `mirador` no es nulo:
+// Las palomas te llevan (recorrido.js; hoy solo al saltar de la saliente del mirador). Mientras dura, `mirador` no es nulo:
 // no caminas ni tocas el suelo (sin joystick ni gestos) y solo giras la vista; la cámara se vuelve sola detrás de ti si no la mueves.
-const TXT_RECORRIDO = "🕊️ Dar recorrido aéreo";
+// (9 dic 2026: César quitó los botones de recorrido aéreo, historia y probar milagro.)
 let mirador = null;
-function alternarMirador() {
-  activarAudio();
-  if (recorrido.activo) { recorrido.regresar(); return; }
-  if (yo.vuelo || viendo || !recorrido.iniciar()) return;
-  cerrarModal(); panelGestos.hidden = true; aro.visible = false;
-  mirador = { libre: 0 }; cam.pitch = 0.3;
-  enRecorrido(true);
-}
+function alternarMirador() { if (recorrido.activo) recorrido.regresar(); }
 function enRecorrido(si) {
   scene.fog.far = si ? 700 : NIEBLA[1]; scene.fog.near = si ? 360 : NIEBLA[0];
   camera.far = si ? 900 : 440; camera.updateProjectionMatrix();
   document.body.classList.toggle("en-mirador", si);
-  $("#mirador").textContent = si ? "🕊️ Regresar ya" : TXT_RECORRIDO;
-  $("#historia").hidden = si || zona?.id !== "isla";
-  if (!si) { mirador = null; $("#mirador").hidden = zona?.id !== "isla"; cam.pitch = 0.3; }
+  if (!si) { mirador = null; cam.pitch = 0.3; }
 }
-$("#mirador").onclick = alternarMirador;
-$("#historia").onclick = () => modal(HISTORIA);
 // ---------- sentarse a ver una pantalla (auditorio y escenario chico) ----------
 // Caminas a la grada o cojín más cercano, te sientas y la cámara se pone detrás de ti con la pantalla centrada. Moverte te levanta.
 let viendo = null;
@@ -146,11 +132,6 @@ const enTerraza = () => { const p = yo.g.position, r = Math.hypot(p.x, p.z); ret
 function revisarAsiento() {
   if (viendo && (viendo.llegando ? !yo.camino.length && !yo.alLlegar : yo.expresion !== "SentadoPiso")) { viendo = null; yo.g.userData.alturaCara = 1.7; ajustar(); }
   const terraza = !mirador && enTerraza();
-  if (!mirador) {   // en la terraza solo queda el botón de sentarse (no se enciman)
-    const h = terraza || zona?.id !== "isla";
-    if ($("#historia").hidden !== h) $("#historia").hidden = h;
-    if ($("#mirador").hidden !== h) $("#mirador").hidden = h;
-  }
   const ver = terraza || !mirador && !!zona && (zona.id === "auditorio" || zona.id === "escenario");
   if (btnSentarse.hidden === ver) btnSentarse.hidden = !ver;
   const txt = sentado() ? "⬆️ Levantarse" : terraza ? "🧘 Sentarse a ver el panorama" : "🪑 Sentarse a ver";
@@ -414,9 +395,7 @@ const saludados = new Set();
 function cambiarZona(z) {
   if (zona && z.id === zona.id && z.L === zona.L) return;
   zona = z; $("#zona").textContent = z.nombre; barraLocal();
-  $("#mirador").hidden = z.id !== "isla" && !mirador;
-  $("#historia").hidden = z.id !== "isla" || !!mirador;
-  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🌳 Árbol de la vida: da un recorrido aéreo con las palomas para ver toda la Isla Yaxché", 3600); }
+  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🪜 Sube por la rampa al mirador del árbol", 3600); }
   const L = z.L;
   if (L && !saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`¡Bienvenido a ${L.m.nombre}! Si necesitas algo, toca «Información» abajo.`, 3600); }
 }
@@ -727,14 +706,13 @@ const PREGUNTAS = [
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
     <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los jardines o al muelle.</li>
     <li><b>💃</b>: bailes, gestos y cambiar de personaje. Si bailas, la gente se acerca a bailar contigo.</li>
-    <li><b>✨ Probar milagro</b>: el espectáculo del árbol, cuando quieras.</li>
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
-    <li>En el árbol salen <b>📜 Historia de Yaxché</b> y <b>🕊️ Dar recorrido aéreo</b> (las palomas te llevan volando por toda la isla).</li>
+    <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
     <li>En el auditorio y el escenario chico, <b>🪑 Sentarse a ver</b>.</li>
     <li>Dentro de un local: <b>Catálogo</b>, <b>Información</b> y 🔊 para el sonido. Toca un producto para ver su ficha.</li></ul>`],
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
   ["¿Qué hay hoy?", () => `<p>Eventos de hoy (hora de México):</p><ul>${EVENTOS.map((e) => `<li><b>${textoHora(e.h)}</b> · ${e.titulo} · ${e.lugar}</li>`).join("")}</ul><p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>`],
-  ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio. Si no quieres esperar, toca <b>✨ Probar milagro</b>.</p>`],
+  ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio.</p>`],
   ["¿A dónde puedo ir?", () => `<p>Toca un lugar y te llevo:</p>${botonesDestino()}`],
 ];
 function hablarAurora(i = -1) {
@@ -773,7 +751,6 @@ function revisarSaliente() {
     if (!recorrido.saltar(dirSaliente(), aterrizaje())) return;
     // la cámara de lado y arriba (detrás quedaría bajo la saliente); a los 4 s se acomoda sola detrás de ti
     const d = dirSaliente(); mirador = { libre: 4 }; cam.yaw = Math.atan2(d.x, d.z) + Math.PI + 0.75; cam.pitch = 0.55; enRecorrido(true);
-    $("#mirador").hidden = true;   // aquí no hay «Regresar ya»: las palomas ya te bajan
   }
 }
 // sentado en el mirador: de vez en cuando pasan palomas volando enfrente o llega un colibrí a verte (de día)

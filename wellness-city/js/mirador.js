@@ -55,7 +55,7 @@ export function bloqueaMirador(x, z, y = 0) {
   const r = Math.hypot(x, z);
   if (r >= LIM) return false;
   if (y < M.paso && Math.hypot(x - SD.x * SALIENTE.col, z - SD.z * SALIENTE.col) < 0.55) return true;   // columna de la saliente
-  return nivelMirador(x, z, y) === null;                         // sin piso a tu altura: barandal, tronco, orillas de la saliente o bajo la rampa                         // sin piso a tu altura: barandal, tronco o bajo la rampa
+  return nivelMirador(x, z, y) === null;                         // sin piso a tu altura: barandal, tronco, orillas de la saliente o bajo la rampa                      
 }
 
 // ---------- dibujo ----------
@@ -110,17 +110,18 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
   const pasamanos = (pts, radio, mat) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, radio, 6), mat); g.add(m); };
   const ALTO_B = 1.05;
   for (const [r, lado] of [[M.ro - 0.08, "fuera"], [M.ri + 0.08, "dentro"]]) {
-    const fin = lado === "dentro" ? TOTAL - llegada : TOTAL, paso = 1.7 / r, arriba = [], medio = [];
-    for (let th = 0; th <= fin + 1e-6; th += paso) {
+    const fin = lado === "dentro" ? TOTAL - llegada : TOTAL, n = Math.ceil((fin * r) / 1.7), arriba = [], medio = [];
+    for (let k = 0; k <= n; k++) {   // el último poste cae justo en el final (si no, el remate quedaba flotando)
+      const th = (fin * k) / n;
       const y = alto(th), p = pos(r, th, y); postes.push([p.x, y, p.z, ALTO_B]);
       arriba.push(pos(r, th, y + ALTO_B)); medio.push(pos(r, th, y + 0.5));
     }
     pasamanos(arriba, 0.055, matPoste); pasamanos(medio, 0.022, matPoste);
   }
   { // terraza: barandal de afuera menos donde llega la rampa, y uno bajo junto al tronco
-    const r = M.ri - 0.08, a1 = llegada + 0.12, pts = [], pm = [];
+    const r = M.ri - 0.08, pts = [], pm = [];   // la rampa llega a la terraza en th ∈ [2π − llegada, 2π]: ahí queda abierto
     const hueco = Math.asin((SALIENTE.ancho / 2 + 0.15) / r);
-    for (const [ta, tb] of [[a1, SALIENTE.th - hueco], [SALIENTE.th + hueco, DOS_PI - 0.05]]) {
+    for (const [ta, tb] of [[0, SALIENTE.th - hueco], [SALIENTE.th + hueco, DOS_PI - llegada - 0.06]]) {
       const pts = [], pm = [];
       for (let k = 0, n = Math.max(1, Math.ceil(((tb - ta) * r) / 1.7)); k <= n; k++) { const th = ta + ((tb - ta) * k) / n, p = pos(r, th, M.y1); postes.push([p.x, M.y1, p.z, ALTO_B]); pts.push(pos(r, th, M.y1 + ALTO_B)); pm.push(pos(r, th, M.y1 + 0.5)); }
       pasamanos(pts, 0.055, matPoste); pasamanos(pm, 0.022, matPoste);
@@ -128,8 +129,10 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     const ri = M.ti + 0.06, pi = [];
     for (let th = 0; th <= DOS_PI + 0.01; th += 1.6 / ri) { const p = pos(ri, th, M.y1); postes.push([p.x, M.y1, p.z, 0.7]); pi.push(pos(ri, th, M.y1 + 0.7)); }
     pasamanos(pi, 0.05, matPoste);
-    // remate de la rampa (al llegar arriba) y del arranque
-    for (const [th, y] of [[TOTAL, M.y1], [0, 0]]) { const a = pos(M.ri, th, y), b = pos(M.ro, th, y); if (th) pasamanos([a.clone().setY(y + ALTO_B), b.clone().setY(y + ALTO_B)], 0.055, matPoste); }
+    { // remate donde termina la rampa: cierra el final con postes, pasamanos y cuerda
+      const a = pos(M.ri - 0.08, TOTAL, M.y1), b = pos(M.ro - 0.08, TOTAL, M.y1);   // el poste de adentro es el primero del barandal de la terraza
+      for (const [h, rad] of [[ALTO_B, 0.055], [0.5, 0.022]]) pasamanos([a.clone().setY(M.y1 + h), b.clone().setY(M.y1 + h)], rad, matPoste);
+    }
   }
   {
     const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.075, 1, 8).translate(0, 0.5, 0), matPoste, postes.length), o = new THREE.Object3D();
@@ -162,16 +165,12 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     g.add(mens);
   }
 
-  // --- faroles de barro calado colgando del pasamanos de afuera y alrededor de la terraza ---
+  // --- faroles colgantes (la vaina de caliza de Meshy, lampara-e; los pone mundo.js) del pasamanos de afuera y alrededor de la terraza ---
   const faroles = [];
   for (let th = 0.4; th < TOTAL; th += 0.75) faroles.push(pos(M.ro + 0.25, th, alto(th) + 0.75));
-  for (let th = llegada + 0.4; th < DOS_PI - 0.2; th += 0.62) if (Math.abs(th - SALIENTE.th) > 0.3) faroles.push(pos(M.ri + 0.2, th, M.y1 + 0.75));
-  const matBarroF = new THREE.MeshStandardMaterial({ color: "#b8683f", roughness: 0.8, emissive: "#ff9a4a", emissiveIntensity: 0 });
-  const perfil = [[0, -0.22], [0.12, -0.2], [0.17, -0.08], [0.17, 0.08], [0.12, 0.17], [0.05, 0.22], [0.02, 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
-  const imF = new THREE.InstancedMesh(new THREE.LatheGeometry(perfil, 12), matBarroF, faroles.length), o2 = new THREE.Object3D();
-  faroles.forEach((p, i) => { o2.position.copy(p); o2.updateMatrix(); imF.setMatrixAt(i, o2.matrix); }); g.add(imF);
+  for (let th = 0.4; th < DOS_PI - llegada - 0.3; th += 0.62) if (Math.abs(th - SALIENTE.th) > 0.3) faroles.push(pos(M.ri + 0.2, th, M.y1 + 0.75));
   const gB = new THREE.BufferGeometry().setFromPoints(faroles);
-  const matHalo = new THREE.PointsMaterial({ map: texBrillo("#ffb45e"), size: 1.6, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const matHalo = new THREE.PointsMaterial({ map: texBrillo("#ffb45e"), size: 1.1, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const halos = new THREE.Points(gB, matHalo); g.add(halos);
 
   // --- tiempo compartido para que telas y listones se mezan ---
@@ -248,7 +247,7 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.15, side: THREE.DoubleSide, roughness: 1 }); mecer(mat, 0.02);
     const n = 14, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 2.2, 1, 4).translate(0, -1.1, 0), mat, n), o = new THREE.Object3D();
-    for (let i = 0; i < n; i++) { const a = llegada + 0.5 + (i / n) * (DOS_PI - llegada - 0.8), p = pos(M.ri + 0.04, a, M.y1 - G); if (Math.abs(a - SALIENTE.th) < 0.3) { o.scale.setScalar(0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); o.scale.setScalar(1); continue; } o.position.copy(p); o.rotation.set(0, -(M.a0 + a) + Math.PI / 2, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
+    for (let i = 0; i < n; i++) { const a = 0.5 + (i / n) * (DOS_PI - llegada - 0.8), p = pos(M.ri + 0.04, a, M.y1 - G); if (Math.abs(a - SALIENTE.th) < 0.3) { o.scale.setScalar(0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); o.scale.setScalar(1); continue; } o.position.copy(p); o.rotation.set(0, -(M.a0 + a) + Math.PI / 2, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
     fases(im, n); g.add(im);
   }
 
@@ -256,7 +255,7 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
   const cojines = [];
   {
     const n = ligero ? 14 : 22, lista = [];
-    for (let i = 0; i < n; i++) { const th = llegada + 0.35 + (i / n) * (DOS_PI - llegada - 0.5); lista.push(th); }
+    for (let i = 0; i < n; i++) { const th = 0.35 + (i / n) * (DOS_PI - llegada - 0.5); lista.push(th); }
     const COLS = ["#efe4d2", "#d9a38a", "#e8d6b5", "#b9c7a4", "#cf8f6e"];
     const im = new THREE.InstancedMesh(cojinGeo(0.8, 0.18, 0.7), new THREE.MeshStandardMaterial({ roughness: 0.95 }), n);
     const re = new THREE.InstancedMesh(cojinGeo(0.72, 0.2, 0.44, { respaldo: true }), new THREE.MeshStandardMaterial({ roughness: 0.95 }), n);
@@ -273,7 +272,7 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
     ["#b5523b", "#e9d3ae", "#2e8f86", "#e9d3ae", "#c2185b", "#e9d3ae", "#d9a03f"].forEach((col, k) => { x.fillStyle = col; x.beginPath(); x.arc(128, 128, 126 - k * 17, 0, DOS_PI); x.fill(); });
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const tap = new THREE.InstancedMesh(new THREE.CircleGeometry(0.9, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }), 5);
-    for (let i = 0; i < 5; i++) { const th = llegada + 0.9 + (i / 5) * (DOS_PI - llegada - 1.2), p = pos((M.ti + M.ri) / 2, th, M.y1 + 0.035); o.position.copy(p); o.rotation.set(0, 0, 0); o.updateMatrix(); tap.setMatrixAt(i, o.matrix); }
+    for (let i = 0; i < 5; i++) { const th = 0.9 + (i / 5) * (DOS_PI - llegada - 1.2), p = pos((M.ti + M.ri) / 2, th, M.y1 + 0.035); o.position.copy(p); o.rotation.set(0, 0, 0); o.updateMatrix(); tap.setMatrixAt(i, o.matrix); }
     g.add(tap);
   }
 
@@ -305,8 +304,9 @@ export function crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojin
   return {
     grupo: g, columnas, cojines,
     cojinPara(x, z) { return cojines.reduce((a, c) => (Math.hypot(x - c.x, z - c.z) < Math.hypot(x - a.x, z - a.z) ? c : a)); },
-    destino: (() => { const p = pos((M.ti + M.ri) / 2, llegada + 0.6, M.y1); return { x: p.x, z: p.z, y: M.y1 }; })(),
+    destino: (() => { const p = pos((M.ti + M.ri) / 2, DOS_PI - llegada * 0.5, M.y1); return { x: p.x, z: p.z, y: M.y1 }; })(),
     update(t) { uT.value = t; },
-    noche(n) { matBarroF.emissiveIntensity = 0.15 + n * 1.6; matHalo.opacity = n * 0.85; halos.visible = n > 0.02; },
+    colgantes: faroles,
+    noche(n) { matHalo.opacity = n * 0.6; halos.visible = n > 0.02; },
   };
 }
