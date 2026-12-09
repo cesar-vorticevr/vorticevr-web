@@ -188,7 +188,7 @@ function colocarCamara(dt) {
     objetivo.set(p.x, p.y + 1.0, p.z);
     dirCam.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
     camera.position.copy(objetivo).addScaledVector(dirCam, 7);
-    camera.position.y = Math.max(camera.position.y, mundo.altura(camera.position.x, camera.position.z) + 0.4);
+    camera.position.y = Math.max(camera.position.y, mundo.altura(camera.position.x, camera.position.z, camera.position.y) + 0.4);
     camera.lookAt(objetivo); yo.g.visible = true;
     ponerSol(p); mundo.cielo.position.copy(camera.position);
     return;
@@ -684,7 +684,7 @@ function transportar(d) {
   const f = $("#destello"); f.classList.remove("on", "dorado"); void f.offsetWidth; f.classList.add("on");
   setTimeout(() => {
     yo.parar(); yo.expresion = null; viendo = null; aro.visible = false;
-    yo.g.position.set(d.x, mundo.altura(d.x, d.z), d.z); yo.g.rotation.y = d.yaw + Math.PI;
+    yo.g.position.set(d.x, mundo.altura(d.x, d.z, d.y ?? 0), d.z); yo.g.rotation.y = d.yaw + Math.PI;
     cam.yaw = d.yaw; cam.pitch = 0.3;
     if (d.aviso) aviso(d.aviso, 4600); else aviso(`${d.icono} ${d.nombre}`);
   }, 380);

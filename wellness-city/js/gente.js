@@ -21,8 +21,9 @@ export function figura(color, sombras) {
 // y el límite de la isla (hasta donde se puede entrar al agua).
 // Se mueve por eje para resbalar sobre los muros.
 const difAng = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-export function choca(x, z, solidos) {
+export function choca(x, z, solidos, y = 0) {
   for (const s of solidos) {
+    if (s.tipo === "nivel") { if (s.bloquea(x, z, y)) return true; continue; }
     if (s.tipo === "limite") { if (!s.dentro(x, z)) return true; continue; }
     if (s.tipo === "disco") { if (Math.hypot(x - s.cx, z - s.cz) < s.r + RADIO) return true; continue; }
     if (s.tipo === "anillo") {
@@ -37,9 +38,10 @@ export function choca(x, z, solidos) {
 }
 export function mover(p, dx, dz, solidos) {
   const x0 = p.x, z0 = p.z;
-  if (choca(p.x, p.z, solidos)) { p.x += dx; p.z += dz; return true; }   // si quedó dentro de algo, puede salir
-  if (!choca(p.x + dx, p.z, solidos)) p.x += dx;
-  if (!choca(p.x, p.z + dz, solidos)) p.z += dz;
+  const y = p.y || 0;
+  if (choca(p.x, p.z, solidos, y)) { p.x += dx; p.z += dz; return true; }   // si quedó dentro de algo, puede salir
+  if (!choca(p.x + dx, p.z, solidos, y)) p.x += dx;
+  if (!choca(p.x, p.z + dz, solidos, y)) p.z += dz;
   return Math.hypot(p.x - x0, p.z - z0) > 1e-4;
 }
 
@@ -167,7 +169,7 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
   };
   function volando(dt, dir, t) {
     const v = j.vuelo, p = g.position, x0 = p.x, z0 = p.z, k = v.k; let dx = 0, dz = 0;
-    const suelo = mundo.altura(p.x, p.z);
+    const suelo = mundo.altura(p.x, p.z, p.y);
     if (!v.baja) {
       const lento = Math.min(1, k * 1.5);   // mientras subes te mueves despacio
       if (k > 0.15 && dir) { j.parar(); const vel = (dir.correr ? VUELO_RAPIDO : VUELO) * lento; dx = dir.x * vel * dt; dz = dir.z * vel * dt; }
@@ -242,7 +244,7 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
       girarHacia(g, dx, dz, Math.min(1, dt * 12));
       if (!j.andando && j.camino.length) { j.atorado = (j.atorado || 0) + dt; if (j.atorado > 0.6) { j.atorado = 0; j.parar(); } } else j.atorado = 0;
     }
-    p.y += (mundo.altura(p.x, p.z) - p.y) * Math.min(1, dt * 14);   // gradas, playa y muelle
+    p.y += (mundo.altura(p.x, p.z, p.y) - p.y) * Math.min(1, dt * 14);   // gradas, playa, muelle y el mirador
     const v = dt > 0 ? Math.hypot(p.x - x0, p.z - z0) / dt : 0;
     j.vel += (v - j.vel) * Math.min(1, dt * 10);
     if (j.anim) {

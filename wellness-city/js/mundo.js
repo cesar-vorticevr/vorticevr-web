@@ -16,6 +16,7 @@ import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { crearInterior, rectRedondo } from "./interior.js";
 import { crearPalmas } from "./palmas.js";
+import { crearMirador, nivelMirador, bloqueaMirador, MIRADOR } from "./mirador.js";
 import { mata, lavanda, copa, mallaBarro, matBarro, guia, flor, cojin as cojinGeo } from "./follaje.js";
 import { texEstela, texBanderola, alfaBanderola, texPapel, texFlores, texViga, texMedallon } from "./marca-evento.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
@@ -86,7 +87,9 @@ export function orilla(x, z) {
   if (r < c) return MAR * ((r - (c - w)) / w);
   return Math.max(-4, MAR - (r - c) * 0.1);
 }
-export function altura(x, z) {
+// y (opcional): tu altura actual; en el mirador del árbol la rampa se encima y el piso depende de en qué vuelta vas
+export function altura(x, z, y) {
+  if (y !== undefined) { const ym = nivelMirador(x, z, y); if (ym !== null) return ym; }
   if (enMuelle(x, z)) return escalon(x, z) ?? MUELLE.y;
   const yp = enPuente(x, z); if (yp !== null) return yp;
   const d = Math.hypot(x - AUD.x, z - AUD.z);
@@ -319,15 +322,15 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // Modelo de Meshy (modelos/arbol-de-la-vida.glb): ceiba de caliza tallada con vetas de oro viejo, copa de hojas talladas y
   // una esfera de luz en la cima (propuesta A, docs/meshy/mundo-wc/luxury/escultura-conceptos.png y escultura-caliza/).
   // Mientras llega se ve el de bloques; luego se quita.
-  // 26 m de alto; a lo ancho se angosta (K_X) para que las raíces quepan en la isla (r 20) y dejen paso alrededor (~r 10),
-  // y de lado se le da fondo (K_Z) porque el modelo viene aplanado y se ve desde los 6 puentes.
-  const ALTO_ARBOL = 26, K_X = 0.75, K_Z = 0.75 * 1.45, R_RAIZ = 8;
+  // 26 m de alto y redonda (Meshy con 4 vistas); a lo ancho al 90% para que las raíces (r ~6.6) no se metan en la rampa del mirador.
+  const ALTO_ARBOL = 26, K_X = 0.9, K_Z = 0.9, R_RAIZ = MIRADOR.ro + 0.4;   // R_RAIZ: hasta dónde llega el mirador
   const arbolBloques = new THREE.Group(); scene.add(arbolBloques);
   const tronco = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 16, 18), mat(C.tronco));
   tronco.position.set(0, 8, 0); tronco.castShadow = sombras; arbolBloques.add(tronco);
-  solidos.push({ tipo: "disco", cx: 0, cz: 0, r: R_RAIZ });   // las raíces bajas llegan a ~r 10
+  solidos.push({ tipo: "disco", cx: 0, cz: 0, r: 3.2 });   // el tronco (también volando)
+  solidos.push({ tipo: "nivel", bloquea: bloqueaMirador });   // el mirador: rampa, terraza y barandales (gente.js choca con y)
   // para que la cámara no atraviese el árbol: base y tronco invisibles
-  [[R_RAIZ - 1, R_RAIZ - 1, 3, 1.5], [3, 4.5, 20, 13]].forEach(([r0, r1, h, y]) => {
+  [[5.4, 5.8, 3, 1.5], [2.6, 3.6, 20, 13]].forEach(([r0, r1, h, y]) => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 16), mat(C.tronco)); c.position.y = y; c.visible = false;
     scene.add(c); c.updateMatrixWorld(); muros.push(c);
   });
@@ -363,10 +366,10 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
             diffuseColor.rgb = mix(cc, l * vec3(1.07, 1.0, 0.86), 0.4 * (1.0 - smoothstep(0.8, 0.9, s2))); }`).replace("#include <emissivemap_fragment>", `#ifdef USE_EMISSIVEMAP
           vec3 ec = texture2D(emissiveMap, vEmissiveMapUv).rgb;
           float sat = 1.0 - ec.b / max(max(ec.r, ec.g), 1e-3);
-          totalEmissiveRadiance *= ec * (0.06 + 3.0 * smoothstep(0.84, 0.93, sat));
+          totalEmissiveRadiance *= ec * (0.06 + 3.0 * smoothstep(0.84, 0.93, sat) * step(ec.g, ec.r * 1.02));   // oro: rojo >= verde (las hojas verdes no)
         #endif`);
       };
-      o.material.customProgramCacheKey = () => "ceiba-oro-2";
+      o.material.customProgramCacheKey = () => "ceiba-oro-3";
     });
     // la esfera de la cima: se mide en el modelo (lo de arriba del todo) y se le pone encima una luz que siempre brilla
     const pos = [], v = new THREE.Vector3(); m.updateMatrixWorld(true);
@@ -1559,6 +1562,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     scene.add(mallaBarro(uva, { tiempo: tiempoAgua, sombras, mece: 0.03, matrices: especies.uva }));
   }
 
+  // ---------- mirador del árbol: rampa en espiral, terraza y adornos bohemios (mirador.js) ----------
+  const mirador = crearMirador(scene, { matMadera, matMuro, sombras, ligero, cojinGeo, texBrillo, muros });
+
   // ---------- estela de Yaxché: a un lado del árbol (entre el puente sur y el del sureste), con las dos caras talladas ----------
   {
     const a = 62 * RAD, rr = 13, p = enAng(rr, a), W = 2.0, H = W * 1.85, D = 0.34;
@@ -1921,7 +1927,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   let reloj = 0, relojCarga = 1;
   function animar(t, dt, yo) {
-    tiempoAgua.value = t;
+    tiempoAgua.value = t; mirador.update(t);
     if (portadaMedallon) portadaMedallon.rotation.y = Math.sin(t * 0.6) * 0.05;
     reloj += dt; relojCarga += dt;
     if (relojCarga > 0.5) {
@@ -1945,6 +1951,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     return [
       d("👋", "Llegada · Bienvenida", MUELLE.inicio.x, MUELLE.inicio.z, 0, 0),
       d("🌳", "Árbol de la vida", 0, R.isla - 3, 0, 0),
+      d("🪜", "Mirador del árbol", mirador.destino.x, mirador.destino.z, mirador.destino.x * 4, mirador.destino.z * 4, { y: mirador.destino.y }),
       d("🎤", "Auditorio · escenario principal", AUD.x + 4.5, AUD.z + AUD.r1 + 2.5, AUD.x, AUD.fondo),
       d("🎶", "Escenario chico", spotVer.x, spotVer.z, spotMira.x, spotMira.z),
       ...JARDINES.map((J) => { const p = enAng(J.r - J.rj - 5, J.a), c = enAng(J.r, J.a); return d(J.nombre.split(" ")[0], J.nombre.split(" ").filter(Boolean).slice(1).join(" "), p.x, p.z, c.x, c.z); }),
@@ -1952,5 +1959,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { interior, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }
