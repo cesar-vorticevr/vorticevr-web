@@ -309,7 +309,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* botón de gestos: la foto de tu personaje en un aro de oro (10 dic 2026, César: el icono de palitos no) */
 .expresar { padding: 0; overflow: hidden; border: 2px solid #c9a25a; box-shadow: 0 0 0 3px rgba(255, 250, 243, .9), 0 0 0 4px rgba(201, 162, 90, .55), var(--sombra); }
 .expresar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; border-radius: 50%; display: block; }
-.expresar img { transform: scale(2.6); transform-origin: 50% 13%; border-radius: 0; }
+.expresar img { transform: scale(3.6); transform-origin: 50% 4%; border-radius: 0; }   /* la cara completa, con todo y cabeza */
 .expresar { background: #f6efe3; }
 
 /* auditorio y escenario chico: silenciar el video y a las personas del área */

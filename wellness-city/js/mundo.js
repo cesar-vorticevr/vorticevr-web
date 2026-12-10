@@ -205,7 +205,7 @@ function nivelTerraza(x, z, y) {
     const enEsc = lx > e.x0 - 0.05 && lx < e.x1 - 0.1 && lz < e.z0 + 0.3 && lz > e.z1;
     if (enEsc) { const ye = TERR.y * Math.min(1, Math.max(0, (e.z0 - lz) / (e.z0 - e.z1))); return Math.abs(ye - y) <= PASO_LOCAL ? ye : null; }
     const enDes = lx > dk.x - 0.4 && lx < e.x1 - 0.15 && lz <= e.z1 + 0.05 && lz > dk.z0 + 0.15;
-    const enDeck = Math.abs(p.x) < dk.x - 0.2 && lz > dk.z0 + 0.2 && lz < dk.z1 - 0.2;
+    const enDeck = Math.abs(p.x) < dk.x - 0.2 && lz > dk.z0 + 0.2 && lz < dk.z1 - 0.2 && !(lx < -2.7 && lx > -6.2 && lz < dk.z0 + 1.0);   // la jardinera del ala sin escalinata choca
     if (y > 3) return (enDeck || enDes) && Math.abs(TERR.y - y) <= PASO_LOCAL ? TERR.y : null;
     if (enDes) return null;   // abajo del descanso: la torre de piedra
     return undefined;
@@ -427,7 +427,7 @@ export const GAL = { paso: 6 * RAD, ancho: 9 * RAD, rIn: 61.0, rOut: 74.4, alto:
   centros: [[-90 * RAD, "Galería del norte"], [0, "Galería del oriente"], [180 * RAD, "Galería del poniente"]] };
 // los pabellones Pro con terraza (pabellonTerraza): 3 a cada lado de la entrada sur y uno en cada hueco del norte, entre galerías.
 // deck: la terraza en metros del local (x a cada lado, z de atrás al frente); esc: la escalinata (x del costado, z de abajo a arriba).
-export const TERR = { angulos: [42.5, 58.5, 74.5, 105.5, 121.5, 137.5, -45, -135].map((g) => g * RAD), y: 5.92, deck: { x: 6.5, z0: -3.9, z1: 4.4 }, esc: { x0: 6.7, x1: 8.5, z0: 5.6, z1: -2.6 } };
+export const TERR = { angulos: [42.5, 58.5, 74.5, 105.5, 121.5, 137.5, -45, -135].map((g) => g * RAD), y: 6.0, deck: { x: 6.5, z0: -3.9, z1: 4.4 }, esc: { x0: 6.7, x1: 8.5, z0: 6.4, z1: -1.5 } };   // y 6.0: arriba de lo que asoma del local (se veían rayas)
 GAL.angulos = GAL.centros.flatMap(([c]) => [-1, 1].flatMap((s) => [0, 1, 2].map((i) => c + s * (GAL.paso + (i + 0.5) * GAL.ancho))));
 function lugares() {
   const s = [], ry = (ang) => Math.atan2(-Math.cos(ang), -Math.sin(ang));
@@ -1170,7 +1170,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       [2.75, 6.1].forEach((x) => [zA, zB2].forEach((z) => barra(new THREE.Vector3(s * x, yT, z), new THREE.Vector3(s * x, yP, z), 0.11, C.madera)));
       [zA, zB2].forEach((z) => caja(3.65, 0.22, 0.16, C.madera, s * 4.42, yP + 0.11, z, o));
       for (let x = 2.85; x < 6.2; x += 0.3) caja(0.07, 0.12, zB2 - zA + 1.1, C.madera, s * x, yP + 0.3 + 0.16 * Math.sin(x * 2.1), (zA + zB2) / 2, o);
-      // jardinera corrida atrás, en cada ala
+      // jardinera corrida atrás, solo en el ala sin escalinata (en la otra estorbaba la llegada)
+      if (s === ls) return;
       caja(3.2, 0.5, 0.6, matMuro, s * 4.45, yT + 0.25, dk.z0 + 0.55, { ...o, tam: 1.6 });
       caja(3.24, 0.04, 0.64, matOro, s * 4.45, yT + 0.52, dk.z0 + 0.55, o);
       caja(3.05, 0.04, 0.46, matTierra, s * 4.45, yT + 0.5, dk.z0 + 0.55, o);
@@ -1182,10 +1183,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     [-1.7, 0, 1.7].forEach((x, i) => [0.4, 2.0].forEach((z, j) => { const p = w(x, z); cojinesTerr.push([p.x, yT + 0.1, p.z, L.ry + (i - 1) * 0.15, lino[(i + j * 2) % 4]]); asientos.push({ x: p.x, z: p.z, y: yT, mira: miraT, piso: true }); }));
     // jardín al pie: calatheas y helechos junto a la puerta, pachiras atrás
     [-1, 1].forEach((s) => {
-      [[s * (P / 2 + 0.9), dk.z1 + 0.3, "calathea", 1.4], [s * 4.9, dk.z1 + 0.5, "helecho", 1.5], [s * 7.2, dk.z0 - 1.2, "pachira", 2.6]].forEach(([lx, lzz, tipo, ee]) => {
-        if (tipo !== "pachira" && s === ls && Math.abs(lx) > 4.6) return;   // la escalinata empieza ahí
-        const p = w(lx, lzz); plantasLocales.push({ tipo, x: p.x, z: p.z, e: ee, ry: Math.random() * 6.28 });
-      });
+      const xc = s * 4.1, zc = dk.z1 + 0.75;
+      caja(2.6, 0.45, 0.95, matMuro, xc, 0.225, zc, { padre: g, solido: false, muro: false, tam: 1.6 });
+      caja(2.64, 0.04, 0.99, matOro, xc, 0.46, zc, { padre: g, solido: false, muro: false });
+      caja(2.42, 0.04, 0.77, matTierra, xc, 0.44, zc, { padre: g, solido: false, muro: false });
+      solidoInv(g, 2.6, 0.95, xc, zc);
+      [[s * 3.3, "calathea", 1.2], [s * 4.2, "helecho", 1.25], [s * 5.0, "calathea", 1.1]].forEach(([lx, tipo, ee]) => { const p = w(lx, zc); plantasLocales.push({ tipo, x: p.x, z: p.z, y: 0.44, e: ee, ry: Math.random() * 6.28 }); });
+      if (s !== ls) { solidoInv(g, 0.9, 0.9, s * 7.2, dk.z0 - 1.2); const p = w(s * 7.2, dk.z0 - 1.2); plantasLocales.push({ tipo: "pachira", x: p.x, z: p.z, e: 2.6, ry: Math.random() * 6.28 }); }
     });
   }
   // El edificio: dos tramos curvos (3 locales cada uno) a los lados del paso. Muro de atrás y de las puntas de caliza, techo con
