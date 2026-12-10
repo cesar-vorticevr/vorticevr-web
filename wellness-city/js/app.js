@@ -359,6 +359,7 @@ const posPt = new THREE.Vector3(), mira = new THREE.Vector3();
 // del local, la escalera del gran pabellón), las de su fachada; las de patrocinadores, en su zona. En los caminos no suena nada.
 function puedeSonar(pt, p) {
   if (pt.L.silencio || !pt.mesh.parent) return Infinity;
+  if (pt.L.evento) { if (zona?.id !== pt.L.evento) return Infinity; pt.mesh.getWorldPosition(posPt); return Math.hypot(posPt.x - p.x, posPt.z - p.z) * 0.2; }   // la sala completa: gana el evento
   if (pt.L.patrocinio) { if (zona?.id !== "patrocinios") return Infinity; }
   else {
     const L = zona?.L, mio = !!L && (L === pt.L || (!!L.gran && L.gran === pt.L));   // en un gran pabellón: cada piso aparte
@@ -375,7 +376,7 @@ function sonidos(dt) {
   const p = yo.g.position;
   if (elegida && puedeSonar(elegida, p) === Infinity) elegida = null;
   let mejor = elegida, puntos = Infinity;
-  if (!mejor) for (const pt of mundo.pantallas) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
+  if (!mejor) for (const pt of [...mundo.pantallas, ...salasPt]) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
   // un poco de "pegajosidad" para que no brinque entre dos pantallas parecidas
   if (audioActivo && mejor !== audioActivo && !elegida) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
   if (mejor !== audioActivo) {
@@ -442,7 +443,7 @@ let zona = null;
 const saludados = new Set();
 function cambiarZona(z) {
   if (zona && z.id === zona.id && z.L === zona.L && z.parte === zona.parte) return;
-  zona = z; $("#zona").textContent = z.nombre; barraLocal();
+  zona = z; $("#zona").textContent = z.nombre; barraLocal(); pintarSala();
   // métricas: el local cuenta con su portal; cada piso de un gran pabellón es un lugar aparte
   const Lz = z.L, M = Lz?.gran ? Lz.gran.m : Lz?.m;
   metricas.entrar(Lz ? (Lz.gran ? `gran:${M.id}:${Lz.piso}` : `local:${M.id}`) : `zona:${z.id}`, { nombre: z.nombre, marca: M?.id || null });
@@ -464,6 +465,20 @@ function barraLocal() {
   $("#lb-sonido").setAttribute("aria-label", L.silencio ? "Activar el sonido del local" : "Silenciar el local");
 }
 $("#lb-sonido").onclick = () => zona?.L && alternarSilencio(zona.L);
+// Auditorio y escenario chico (10 dic 2026, César): el video del evento suena solo dentro de la sala; dos botones silencian
+// el video y a las personas del área (las voces de los visitantes, cuando haya chat de voz). Se recuerda en wcb-sala.
+const sala = leer("wcb-sala", { video: false, personas: false });
+const salasPt = Object.entries(mundo.evento.pantallas || {}).map(([id, mesh], k) => ({ L: { evento: id, get silencio() { return sala.video; }, m: { id: `evento-${id}`, nombre: id } }, mesh, nota: 40 + k * 3, nombre: "Video del evento" }));
+const salaBarra = document.createElement("div"); salaBarra.id = "sala-barra"; salaBarra.className = "sala-barra"; salaBarra.hidden = true;
+salaBarra.innerHTML = '<button data-s="video"></button><button data-s="personas"></button>'; document.body.appendChild(salaBarra);
+function pintarSala() {
+  const enSala = zona?.id === "auditorio" || zona?.id === "escenario"; salaBarra.hidden = !enSala;
+  const [bv, bp] = salaBarra.querySelectorAll("button");
+  bv.textContent = sala.video ? "Activar video" : "Silenciar video"; bv.classList.toggle("off", sala.video);
+  bp.textContent = sala.personas ? "Escuchar personas" : "Silenciar personas"; bp.classList.toggle("off", sala.personas);
+}
+salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sala[b.dataset.s] = !sala[b.dataset.s]; localStorage.setItem("wcb-sala", JSON.stringify(sala)); metricas.clic(`silenciar_${b.dataset.s}`); activarAudio(); pintarSala(); };
+window.silencioPersonas = () => sala.personas;
 $("#lb-catalogo").onclick = () => zona?.L && catalogo(zona.L.m);
 $("#lb-info").onclick = () => zona?.L && enLocal(zona.L, zona.L.anteInfo, () => robotInfo(zona.L));
 $("#lb-arreglo").onclick = () => zona?.L && editorArreglo(zona.L);

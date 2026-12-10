@@ -617,7 +617,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }).catch((e) => console.warn("Árbol de la vida: se queda el de bloques", e));
 
   // la señal de eventos en vivo: se ve en la pantalla gigante del auditorio y en la del escenario chico
-  const evento = { anuncio: null };   // si hay anuncio (p. ej. el milagro de las 4:20), sale en vez del evento de prueba
+  const evento = { anuncio: null, pantallas: {} };   // si hay anuncio (p. ej. el milagro de las 4:20), sale en vez del evento de prueba
   const ev = { canvas: document.createElement("canvas") }; ev.canvas.width = 640; ev.canvas.height = 360;
   ev.tex = new THREE.CanvasTexture(ev.canvas); ev.tex.colorSpace = THREE.SRGBColorSpace;
   const matEv = new THREE.MeshBasicMaterial({ map: ev.tex, toneMapped: false, fog: false });
@@ -1600,7 +1600,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // pantalla de 32 × 18 m, a la altura que le da la fachada de Meshy parada en el fondo del foso
   const PW = 32, PH = (PW * 9) / 16, PY = AUD.piso + altoPantFachada(PW), PZ = AUD.fondo + 0.5;
   // (marco, remate, torres, tarima y gradas con cojines: auditorioDeAutor)
-  const pantAud = pantallaEvento(scene, PW, 0, PY, PZ + 0.15);
+  const pantAud = pantallaEvento(scene, PW, 0, PY, PZ + 0.15); evento.pantallas.auditorio = pantAud;
   letrero("🎤  Auditorio · eventos en vivo", 7.5, 3.6, -95, 7);
 
   // ---------- escenario chico (este): la misma fachada de Meshy, tarima, gradas con cojines y palapas ----------
@@ -1703,7 +1703,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     piso(uvMundo(new THREE.CircleGeometry(11, 36), TAM.laja), matLaja, 0, 0, 0.03, spotG);
 
     // fachada de Meshy: el pórtico de caliza (el mismo del auditorio, más chico)
-    const pantSpot = pantallaEvento(spotG, E.pw, 0, E.py, -7.25);
+    const pantSpot = pantallaEvento(spotG, E.pw, 0, E.py, -7.25); evento.pantallas.escenario = pantSpot;
     fachadaEscenario(spotG, E.pw, 0, E.py, -7.25);
 
     // tarima de tzalam en media luna, sobre un zócalo remetido con una tira de luz (parece que flota)

@@ -311,3 +311,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .expresar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; border-radius: 50%; display: block; }
 .expresar img { transform: scale(2.6); transform-origin: 50% 13%; border-radius: 0; }
 .expresar { background: #f6efe3; }
+
+/* auditorio y escenario chico: silenciar el video y a las personas del área */
+.sala-barra { position: fixed; z-index: 12; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 66px); transform: translateX(-50%); display: flex; gap: 8px; padding: 6px; border-radius: 999px; background: rgba(255, 250, 243, .55); border: 1px solid rgba(201, 162, 90, .55); backdrop-filter: blur(10px); box-shadow: 0 8px 24px rgba(47, 39, 33, .16); animation: sube2 .3s ease-out; }
+.sala-barra[hidden] { display: none; }
+.sala-barra button { padding: 8px 16px; border-radius: 999px; font-family: Cinzel, serif; font-size: .74rem; letter-spacing: .05em; color: var(--tinta); background: rgba(255, 255, 255, .55); border: 1px solid rgba(201, 162, 90, .35); transition: background .25s, border-color .25s; }
+.sala-barra button:hover { border-color: var(--oro); background: #fff; }
+.sala-barra button.off { background: color-mix(in srgb, var(--oro) 28%, white); border-color: var(--oro); }
+.inmersivo:not(.despierto) .sala-barra { opacity: 0; filter: blur(6px); visibility: hidden; pointer-events: none; transition: opacity .6s ease, filter .6s ease, visibility 0s .6s; }
+.sala-barra { transition: opacity .45s ease, filter .45s ease, visibility 0s; }
