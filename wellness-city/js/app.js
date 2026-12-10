@@ -505,18 +505,27 @@ function cerrarModal() { $("#modal").hidden = true; $("#modal-caja").innerHTML =
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") cerrarModal(); });
 
 // ---------- expresiones: bailes y gestos (moverte las termina) ----------
-let baileSig = 0;
+// Bailar (10 dic 2026, César): un solo botón que combina varios bailes; cada ~9 s cambia al siguiente mientras sigas bailando
+const MIS_BAILES = ["Baile6", "Baile1", "Baile9", "Baile5"];
+let baileSig = 0, tBaile = 0;
 function bailar(clip) {
   if (!yo.anim) { aviso("Tu personaje todavía está llegando…"); return; }
-  if (!clip) { clip = BAILES[baileSig % BAILES.length][0]; baileSig++; }
+  clearTimeout(tBaile);
+  if (clip === "bailar") {
+    const c = MIS_BAILES[baileSig++ % MIS_BAILES.length]; aro.visible = false; yo.expresar(c);
+    tBaile = setTimeout(() => { if (yo.expresion === c) bailar("bailar"); }, 9000);
+    return;
+  }
   aro.visible = false; yo.expresar(clip);
 }
+// el botón lleva la foto de tu personaje en un aro de oro
+function fotoBoton() { const id = yo.personaje?.id || leer(K.personaje, null) || PERSONAJES[0].id; $("#expresar img").src = `modelos/personajes/fotos/${id}.jpg`; }
 const panelGestos = $("#gestos");
 panelGestos.innerHTML = `
   <small class="g-titulo">Gestos</small>
-  <div class="g-fila">${GESTOS.map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}</div>
+  <div class="g-fila">${GESTOS.filter(([c]) => ["Saludar", "Corazon", "Reverencia", "Festejar", "Encogerse"].includes(c)).map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}<button data-clip="bailar">Bailar</button></div>
   <button class="g-personaje" data-personaje>Cambiar personaje</button>
-  <p class="nota">Muévete para terminar el gesto<span class="solo-compu"> · Shift para correr</span></p>`;
+  <p class="nota">Muévete para terminar el gesto o el baile<span class="solo-compu"> · Shift para correr</span></p>`;
 $("#expresar").onclick = () => { panelGestos.hidden = !panelGestos.hidden; activarAudio(); };
 panelGestos.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -524,13 +533,14 @@ panelGestos.addEventListener("click", (e) => {
   if (b.dataset.personaje !== undefined) elegirPersonaje(false); else bailar(b.dataset.clip);
 });
 canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
+fotoBoton();
 function elegirPersonaje(primera) {
   const caja = modal(`<h2>${primera ? "¿Con quién recorres la Isla Yaxché?" : "Cambiar personaje"}</h2>
     <p class="suave">Elige tu personaje. Lo puedes cambiar cuando quieras en el botón de tu personaje, abajo a la derecha.</p>
     <div class="personajes">${PERSONAJES.map((p) => `<button data-id="${p.id}" class="${p.id === yo.personaje?.id ? "activo" : ""}"><img src="modelos/personajes/fotos/${p.id}.jpg" alt=""><b>${p.nombre}</b></button>`).join("")}</div>`);
   caja.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => {
     localStorage.setItem(K.personaje, JSON.stringify(b.dataset.id));
-    cerrarModal(); yo.vestir(b.dataset.id).then(() => yo.expresar("Saludar"));
+    cerrarModal(); yo.vestir(b.dataset.id).then(() => { yo.expresar("Saludar"); fotoBoton(); }); $("#expresar img").src = `modelos/personajes/fotos/${b.dataset.id}.jpg`;
   }));
 }
 

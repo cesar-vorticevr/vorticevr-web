@@ -305,3 +305,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .barra, .local-barra, .ir, .expresar, .ayuda, .mirador, .pisos, .gestos { transition: opacity .45s ease, filter .45s ease, visibility 0s; }
 .inmersivo:not(.despierto) :is(.barra, .local-barra, .ir, .expresar, .ayuda, .mirador, .pisos, .gestos, .medidor) { opacity: 0; filter: blur(6px); visibility: hidden; pointer-events: none; transition: opacity .6s ease, filter .6s ease, visibility 0s .6s; }
 @media (prefers-reduced-motion: reduce) { .inmersivo :is(.barra, .local-barra, .ir, .expresar, .ayuda, .mirador, .pisos, .gestos) { transition: none; } }
+
+/* botón de gestos: la foto de tu personaje en un aro de oro (10 dic 2026, César: el icono de palitos no) */
+.expresar { padding: 0; overflow: hidden; border: 2px solid #c9a25a; box-shadow: 0 0 0 3px rgba(255, 250, 243, .9), 0 0 0 4px rgba(201, 162, 90, .55), var(--sombra); }
+.expresar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; border-radius: 50%; display: block; }
+.expresar img { transform: scale(2.6); transform-origin: 50% 13%; border-radius: 0; }
+.expresar { background: #f6efe3; }
