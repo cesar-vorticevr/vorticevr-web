@@ -136,21 +136,25 @@ const sentado = () => !!viendo && !viendo.llegando && yo.expresion === "SentadoP
 // Sentarse en bancas y cojines (10 dic 2026, César): cerca de uno sale un botón redondo junto a Gestos; caminas, te sientas mirando
 // al centro (monolito o pantalla) y al moverte te levantas.
 const btnSentar = document.createElement("button"); btnSentar.id = "sentar"; btnSentar.className = "sentar"; btnSentar.hidden = true; btnSentar.setAttribute("aria-label", "Sentarse");
-btnSentar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13.5c0-1.2 1-2 2.2-2h9.6c1.2 0 2.2.8 2.2 2V15H5z"/><path d="M6.5 11.5V8.2C6.5 6.4 8 5 9.8 5h4.4c1.8 0 3.3 1.4 3.3 3.2v3.3M6.5 15v3.5M17.5 15v3.5"/></svg><small>Sentarse</small>';
+// sillón de frente con una flecha: abajo para sentarte, arriba para levantarte (César: sin letras; el de antes parecía carro)
+const SILLON = '<path d="M6 11V6.5C6 5.1 7.1 4 8.5 4h7C16.9 4 18 5.1 18 6.5V11"/><path d="M4 11.5c0-.8.7-1.5 1.5-1.5S7 10.7 7 11.5V14h10v-2.5c0-.8.7-1.5 1.5-1.5s1.5.7 1.5 1.5V17H4z"/><path d="M6 17v3M18 17v3"/>';
+const ICONO_SENTAR = { abajo: `<svg viewBox="0 0 24 24" aria-hidden="true">${SILLON}<path class="flecha" d="M12 5.5v5M9.8 8.4 12 10.6l2.2-2.2"/></svg>`, arriba: `<svg viewBox="0 0 24 24" aria-hidden="true">${SILLON}<path class="flecha" d="M12 10.6v-5M9.8 7.7 12 5.5l2.2 2.2"/></svg>` };
+btnSentar.innerHTML = ICONO_SENTAR.abajo;
 document.body.appendChild(btnSentar);
 let asientoMio = null;
 btnSentar.onclick = () => {
   if (yo.expresion === "SentadoBanca" || yo.expresion === "SentadoPiso") { yo.expresion = null; return; }
   const p = yo.g.position, s = mundo.asientoCerca(p.x, p.z, p.y); if (!s) return;
-  asientoMio = s; aro.visible = false;
-  yo.camino = [{ x: s.x, z: s.z }]; yo.correrCamino = false;
-  yo.alLlegar = () => { yo.g.rotation.y = Math.atan2(s.mira.x - s.x, s.mira.z - s.z); yo.expresar(s.piso ? "SentadoPiso" : "SentadoBanca"); };
+  // te acomoda directo en el lugar (caminando, el choque de la banca no te dejaba llegar y nunca te sentabas)
+  asientoMio = s; aro.visible = false; yo.camino = []; yo.alLlegar = null;
+  yo.g.position.x = s.x; yo.g.position.z = s.z; yo.g.position.y = s.y;
+  yo.g.rotation.y = Math.atan2(s.mira.x - s.x, s.mira.z - s.z); yo.expresar(s.piso ? "SentadoPiso" : "SentadoBanca");
 };
 function revisarSentar() {
   const p = yo.g.position, sent = yo.expresion === "SentadoBanca" || (asientoMio && yo.expresion === "SentadoPiso");
   const ver = !mirador && !viendo && (sent || (!yo.camino.length && !!mundo.asientoCerca(p.x, p.z, p.y)));
   if (btnSentar.hidden === ver) btnSentar.hidden = !ver;
-  const t = sent ? "Levantarse" : "Sentarse"; if (btnSentar.lastChild.textContent !== t) btnSentar.lastChild.textContent = t;
+  const t = sent ? "arriba" : "abajo"; if (btnSentar.dataset.f !== t) { btnSentar.dataset.f = t; btnSentar.innerHTML = ICONO_SENTAR[t]; btnSentar.setAttribute("aria-label", sent ? "Levantarse" : "Sentarse"); btnSentar.title = sent ? "Levantarse" : "Sentarse"; }
   if (!sent && asientoMio && !yo.camino.length && !yo.alLlegar) asientoMio = null;
 }
 const enTerraza = () => { const p = yo.g.position, r = Math.hypot(p.x, p.z); return Math.abs(p.y - MIRADOR.y1) < 0.4 && r < MIRADOR.ri + 0.2; };

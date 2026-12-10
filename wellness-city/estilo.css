@@ -336,3 +336,5 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sentar svg { width: 22px; height: 22px; fill: none; stroke: #a9823d; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sentar small { font-family: Cinzel, serif; font-size: .5rem; letter-spacing: .06em; color: var(--tinta); }
 .inmersivo:not(.despierto) .sentar { opacity: 0; visibility: hidden; pointer-events: none; }
+.sentar svg { width: 28px; height: 28px; stroke-width: 1.5; }
+.sentar svg .flecha { stroke: #6f5427; stroke-width: 1.9; }

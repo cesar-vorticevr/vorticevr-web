@@ -1102,8 +1102,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     // jardinera colgada al frente, por fuera del barandal: helechos que se asoman al paseo (César: lo verde arriba aporta valor)
     caja(2 * dk.x - 0.4, 0.6, 0.5, matMuro, 0, yT - 0.02, dk.z1 + 0.33, { ...o, tam: 1.6 });
     caja(2 * dk.x - 0.36, 0.04, 0.54, matOro, 0, yT + 0.29, dk.z1 + 0.33, o);
-    caja(2 * dk.x - 0.56, 0.04, 0.36, matTierra, 0, yT + 0.27, dk.z1 + 0.33, o);
-    for (let x = -dk.x + 0.75; x < dk.x - 0.5; x += 1.15) { const p = w(x, dk.z1 + 0.33); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yT + 0.27, e: 1.05, ry: Math.random() * 6.28 }); }
+    caja(2 * dk.x - 0.56, 0.04, 0.4, matTierra, 0, yT + 0.32, dk.z1 + 0.33, o);   // la tierra arriba del filete (antes el oro la tapaba)
+    for (let x = -dk.x + 0.75; x < dk.x - 0.5; x += 1.15) { const p = w(x, dk.z1 + 0.33); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yT + 0.33, e: 1.05, ry: Math.random() * 6.28 }); }
     caja(2 * dk.x + 0.08, 0.5, 0.12, matMuro, 0, yT - 0.25, dk.z1 + 0.04, { ...o, tam: 3 }); caja(2 * dk.x + 0.08, 0.5, 0.12, matMuro, 0, yT - 0.25, dk.z0 - 0.04, { ...o, tam: 3 });
     [-1, 1].forEach((s) => caja(0.12, 0.5, lz, matMuro, s * (dk.x + 0.04), yT - 0.25, cz, { ...o, tam: 3 }));
     caja(2 * dk.x + 0.1, 0.04, 0.14, matOro, 0, yT - 0.5, dk.z1 + 0.05, o);
@@ -1133,7 +1133,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     baranda(-xi, dk.z1 - 0.12, xi, dk.z1 - 0.12);                     // al frente
     baranda(-ls * xi, dk.z0 + 0.12, -ls * xi, dk.z1 - 0.12);         // el costado sin escalinata
     baranda(ls * xi, e.z1, ls * xi, dk.z1 - 0.12);                   // el costado de la escalinata, hasta el descanso
-    baranda(-xi, dk.z0 + 0.12, ls * (e.x1 - 0.12), dk.z0 + 0.12);    // atrás (con el descanso)
+    baranda(-ls * xi, dk.z0 + 0.12, ls * (e.x1 - 0.12), dk.z0 + 0.12);    // atrás, de orilla a orilla (con el descanso)
     baranda(ls * (e.x1 - 0.12), dk.z0 + 0.12, ls * (e.x1 - 0.12), e.z1);   // el descanso, por fuera
     // --- escalinata: escalones de caliza con huella de teca, muro inclinado con pasamanos de oro y descanso en torre ---
     const n = 32, sube = yT / n, huella = (e.z0 - e.z1) / n, xs = (ls * (e.x0 + e.x1)) / 2, we = e.x1 - e.x0;
@@ -1179,7 +1179,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         const yM = yP - 1.15 - (k % 2) * 0.3, pz = zB2;
         barra(new THREE.Vector3(s * x, yM + 0.3, pz), new THREE.Vector3(s * x, yP, pz), 0.012, matOro);
         const mac = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.17, 0.32, 18), matMuro); mac.position.set(s * x, yM + 0.16, pz); mac.userData.est = true; g.add(mac);
-        caja(0.4, 0.02, 0.4, matTierra, s * x, yM + 0.31, pz, o);
+        caja(0.4, 0.02, 0.4, matTierra, s * x, yM + 0.3, pz, o);
         const p = w(s * x, pz); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yM + 0.3, e: 0.75, ry: Math.random() * 6.28 });
       });
       [zA, zB2].forEach((z) => caja(3.65, 0.22, 0.16, C.madera, s * 4.42, yP + 0.11, z, o));
@@ -1188,8 +1188,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if (s === ls) return;
       caja(3.2, 0.5, 0.6, matMuro, s * 4.45, yT + 0.25, dk.z0 + 0.55, { ...o, tam: 1.6 });
       caja(3.24, 0.04, 0.64, matOro, s * 4.45, yT + 0.52, dk.z0 + 0.55, o);
-      caja(3.05, 0.04, 0.46, matTierra, s * 4.45, yT + 0.5, dk.z0 + 0.55, o);
-      for (let k = 0; k < 4; k++) { const p = w(s * (3.15 + k * 0.85), dk.z0 + 0.55); plantasLocales.push({ tipo: k % 2 ? "helecho" : "calathea", x: p.x, z: p.z, y: yT + 0.5, e: k % 2 ? 1.1 : 0.95, ry: Math.random() * 6.28 }); }
+      caja(3.05, 0.04, 0.5, matTierra, s * 4.45, yT + 0.55, dk.z0 + 0.55, o);
+      for (let k = 0; k < 4; k++) { const p = w(s * (3.15 + k * 0.85), dk.z0 + 0.55); plantasLocales.push({ tipo: k % 2 ? "helecho" : "calathea", x: p.x, z: p.z, y: yT + 0.56, e: k % 2 ? 1.1 : 0.95, ry: Math.random() * 6.28 }); }
     });
     // cojines de lino frente a la pantalla
     const lino = ["#efe6d4", "#dccbaa", "#c9a27a", "#e9dcc3"];
@@ -1200,9 +1200,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const xc = s * 4.1, zc = dk.z1 + 0.75;
       caja(2.6, 0.45, 0.95, matMuro, xc, 0.225, zc, { padre: g, solido: false, muro: false, tam: 1.6 });
       caja(2.64, 0.04, 0.99, matOro, xc, 0.46, zc, { padre: g, solido: false, muro: false });
-      caja(2.42, 0.04, 0.77, matTierra, xc, 0.44, zc, { padre: g, solido: false, muro: false });
+      caja(2.42, 0.04, 0.81, matTierra, xc, 0.49, zc, { padre: g, solido: false, muro: false });
       solidoInv(g, 2.6, 0.95, xc, zc);
-      [[s * 3.3, "calathea", 1.2], [s * 4.2, "helecho", 1.25], [s * 5.0, "calathea", 1.1]].forEach(([lx, tipo, ee]) => { const p = w(lx, zc); plantasLocales.push({ tipo, x: p.x, z: p.z, y: 0.44, e: ee, ry: Math.random() * 6.28 }); });
+      [[s * 3.3, "calathea", 1.2], [s * 4.2, "helecho", 1.25], [s * 5.0, "calathea", 1.1]].forEach(([lx, tipo, ee]) => { const p = w(lx, zc); plantasLocales.push({ tipo, x: p.x, z: p.z, y: 0.5, e: ee, ry: Math.random() * 6.28 }); });
       if (s !== ls) { solidoInv(g, 0.9, 0.9, s * 7.2, dk.z0 - 1.2); const p = w(s * 7.2, dk.z0 - 1.2); plantasLocales.push({ tipo: "pachira", x: p.x, z: p.z, e: 2.6, ry: Math.random() * 6.28 }); }
     });
   }
