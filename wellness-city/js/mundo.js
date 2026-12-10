@@ -6,7 +6,7 @@
 //   locales  20 en círculo (r 66…82), con la puerta hacia el árbol. Los 8 Pro flanquean los ejes: 2 junto a la entrada,
 //            2 junto al paso norte, 2 al este y 2 al oeste
 //   afuera   seto en r 90 con dos puertas. Al norte, el auditorio hundido con la pantalla gigante; al sur, la playa con el
-//            muelle de llegada y los juegos; al este, el escenario chico con cojines. Jardines hasta la orilla (COSTA).
+//            muelle de llegada y las pantallas de patrocinadores; al este, el escenario chico con cojines. Jardines hasta la orilla (COSTA).
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -1610,7 +1610,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     return { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal };
   }
 
-  // ---------- playa (sur): camino desde la puerta, juegos y el muelle de llegada (pendones y palmas en marcaEvento y la selva) ----------
+  // ---------- playa (sur): camino desde la puerta, patrocinadores y el muelle de llegada (pendones y palmas en marcaEvento y la selva) ----------
   franja(0, R.seto + 0.5, 0, MUELLE.z0 + 1, 5, "sascab");
   letrero("🏖️  Playa y muelle", 0, 3.6, 100, 6);
   // ---------- muelle de llegada (concepto aprobado: docs/meshy/mundo-wc/muelle/concepto-1.jpg) ----------
@@ -1741,14 +1741,27 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       solidoInv(scene, E.n * E.paso, 0.3, x, z, -E.ang);
     });
   }
-  // juegos, junto a la playa (próximamente)
+  // pantallas de los patrocinadores, junto a la playa (10 dic 2026: donde iba la zona de juegos). Cuatro monolitos de caliza
+  // con filete de oro, de cara al camino del muelle; cada uno rota entre las marcas que más pagan (grandes pabellones y Pro)
   piso(uvMundo(plano(44, 16), TAM.laja), matLaja, -40, 100, 0.03); piso(uvMundo(plano(44, 16), TAM.laja), matLaja, 40, 100, 0.03);
-  const pedestal = new THREE.CylinderGeometry(2.2, 2.4, 0.6, 24);
-  [["🧠 Trivia en grupo", -50], ["🗺️ Búsqueda del tesoro", -30], ["🌬️ Respira", 30], ["🏁 Carrera", 50]].forEach(([t, x]) => {
-    const p = new THREE.Mesh(pedestal, mat("#e8f4f1")); p.position.set(x, 0.3, 100); p.receiveShadow = sombras; p.userData.est = true; scene.add(p);
-    letrero(t, x, 3.2, 100, 5.4); letrero("Próximamente", x, 2.3, 100, 3);
-  });
-  letrero("🎮  Zona de juegos", -40, 5.2, 92, 7); letrero("🎮  Zona de juegos", 40, 5.2, 92, 7);
+  {
+    const lista = [...marcas.filter((m) => m.gran), ...marcas.filter((m) => m.pro && !m.gran)];
+    const W = 6.4, H = (W * 9) / 16, Y0 = 1.5;
+    [-50, -30, 30, 50].forEach((x, k) => {
+      const z = 100, ry = Math.atan2(0 - x, 124 - z), P = new THREE.Group(); P.position.set(x, altura(x, z), z); P.rotation.y = ry; scene.add(P);
+      caja(W + 1.0, Y0, 1.1, matMuro, 0, Y0 / 2, 0, { padre: P, tam: 1.6 });                                    // zócalo
+      caja(W + 0.8, H + 0.8, 0.55, matMuro, 0, Y0 + H / 2, 0, { padre: P, solido: false, tam: 1.6 });         // marco
+      caja(W + 1.3, 0.16, 1.25, matMuro, 0, Y0 + H + 0.48, 0, { padre: P, solido: false, muro: false, tam: 1.6 });   // cornisa
+      [1, -1].forEach((v) => caja(W + 0.28, 0.07, 0.08, matOro, 0, Y0 + H / 2 + v * (H / 2 + 0.14), 0.3, { padre: P, solido: false, muro: false }));
+      [1, -1].forEach((v) => caja(0.07, H + 0.35, 0.08, matOro, v * (W / 2 + 0.14), Y0 + H / 2, 0.3, { padre: P, solido: false, muro: false }));
+      caja(W + 1.05, 0.06, 1.15, matOro, 0, Y0 + 0.02, 0, { padre: P, solido: false, muro: false });
+      placa("PATROCINADOR OFICIAL", P, 0, Y0 * 0.5, 0.56, 3.6, { color: "#9a7426", peso: 600, tam: 80 });
+      placa("WELLNESS BUSINESS SUMMIT", P, 0, Y0 + H / 2, -0.29, 5, { color: "#9a7426", peso: 600, tam: 80 }).rotation.y = Math.PI;
+      const patro = { i: 90 + k, silencio: false, patrocinio: true, get m() { return lista[(Math.floor(Date.now() / 12000) + k) % lista.length]; } };
+      pantalla(P, W, 0, Y0 + H / 2, 0.29, { L: patro, variante: k % 2 ? 1 : 3, nombre: "Pantalla de patrocinadores", nota: 90 + k, exterior: true });
+    });
+    letrero("Patrocinadores", -40, 6.4, 92, 6); letrero("Patrocinadores", 40, 6.4, 92, 6);
+  }
 
   // ---------- jardines de afuera: temazcal, laberinto, cenote y mirador (JARDINES) ----------
   // Cada uno es un grupo con su +z hacia el mar y su -z hacia la isla (por ahí se entra, entre dos pendones de patrocinador).
@@ -1987,7 +2000,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1 + 4 || (Math.abs(x) < AUD.r1 && z < AUD.z)) return { id: "auditorio", nombre: "Auditorio" };
     if (Math.hypot(x - spotCentro.x, z - spotCentro.z) < 14) return { id: "escenario", nombre: "Escenario chico" };
     if (enMuelle(x, z)) return { id: "muelle", nombre: "Muelle" };
-    if (z > 90 && z < 110 && Math.abs(x) > 16 && Math.abs(x) < 64) return { id: "juegos", nombre: "Zona de juegos" };
+    if (z > 90 && z < 110 && Math.abs(x) > 16 && Math.abs(x) < 64) return { id: "patrocinios", nombre: "Patrocinadores" };
     if (z > 0 && r > COSTA(a) - PLAYA(a) - 3) return { id: "playa", nombre: r > COSTA(a) ? "En el agua" : "Playa" };
     return { id: "jardin", nombre: "Jardines de la isla" };
   }
