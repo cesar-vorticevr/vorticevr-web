@@ -1039,7 +1039,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(cw, GAL.alto - H, 0.3, matMuro, 0, H - 0.1 + (GAL.alto - H) / 2, D / 2, { padre: g, solido: false, tam: 3 });
     // el marco va 2 cm adentro del hueco (al ras, la teca y el muro se peleaban y se veían rayas)
     [-1, 1].forEach((s) => caja(0.26, 3.16, 0.46, C.madera, s * (P / 2 + 0.11), 1.58, D / 2, { padre: g, muro: false }));
-    caja(P + 0.48, 0.26, 0.46, C.madera, 0, 3.11, D / 2, o);
+    caja(P + 0.48, 0.22, 0.5, C.madera, 0, 3.07, D / 2, o);   // abajo del marco de la pantalla (3.2) y más al frente: no comparten cara
     const pw = 4.0, ph = (pw * 9) / 16, py = 3.4 + ph / 2;
     caja(pw + 0.4, ph + 0.4, 0.14, matMuro, 0, py, zF, { ...o, tam: 1.6 });
     caja(pw + 0.5, 0.05, 0.18, matOro, 0, py - ph / 2 - 0.22, zF + 0.01, o); caja(pw + 0.5, 0.05, 0.18, matOro, 0, py + ph / 2 + 0.22, zF + 0.01, o);
