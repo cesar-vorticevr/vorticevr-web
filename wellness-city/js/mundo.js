@@ -747,9 +747,27 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // piezas de Meshy (arco, techo, jardinera, banca, limonero, farol): un solo dibujo por pieza para los 20 locales.
   // Medidas en metros: a (ancho, x), h (alto), f (fondo, z); la que falte va en proporción. y es la base.
   // jardinera de piedra (caja con textura) con buganvilias atrás y lavanda al frente (instanciadas en armarJardineras)
-  const matPiedra = new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#d9c4a0", roughness: 1 }), jardineras = [];
+  const matPiedra = new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#f2e8d6", roughness: 0.85 }), jardineras = [];
+  // jardinera de autor (10 dic 2026, César: las cajas se veían pobres): cápsula de caliza crema con el borde redondeado y los
+  // costados que se abren un poco hacia arriba, filete de oro en la orilla y tierra oscura. Una geometría por largo; todas se
+  // unen por material con las piezas fijas (un dibujo por material).
+  const geoJard = new Map(), matTierra = new THREE.MeshStandardMaterial({ color: "#3b2c22", roughness: 1 });
+  function formaJard(largo) {
+    if (geoJard.has(largo)) return geoJard.get(largo);
+    const W = 1.2, r = W / 2, cap = (l, w) => { const f = new THREE.Shape(), rr = w / 2, x = l / 2 - rr; f.moveTo(-x, -rr); f.lineTo(x, -rr); f.absarc(x, 0, rr, -Math.PI / 2, Math.PI / 2); f.lineTo(-x, rr); f.absarc(-x, 0, rr, Math.PI / 2, Math.PI * 1.5); return f; };
+    const cuerpo = new THREE.ExtrudeGeometry(cap(largo - 0.16, W - 0.16), { depth: 0.42, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 4, curveSegments: 14 });
+    const p = cuerpo.attributes.position; for (let k = 0; k < p.count; k++) { const t = Math.max(0, Math.min(1, (p.getZ(k) + 0.1) / 0.62)), e = 0.9 + 0.1 * t; p.setX(k, p.getX(k) * (1 + (e - 1) * (r * 2) / largo)); p.setY(k, p.getY(k) * e); }
+    const uv = cuerpo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 1.6, uv.getY(k) / 1.6);
+    cuerpo.rotateX(-Math.PI / 2).translate(0, 0.1, 0); cuerpo.computeVertexNormals();
+    const tierra = new THREE.ShapeGeometry(cap(largo - 0.3, W - 0.3), 14).rotateX(-Math.PI / 2).translate(0, 0.6, 0);
+    const pts = cap(largo - 0.06, W - 0.06).getSpacedPoints(80).map((q) => new THREE.Vector3(q.x, 0.63, -q.y));
+    const filete = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.03, 6, true);
+    const r2 = { cuerpo, tierra, filete }; geoJard.set(largo, r2); return r2;
+  }
   function jardinera(g, x, z, largo, ry) {
-    caja(largo, 0.6, 1.1, matPiedra, x, 0.3, z, { padre: g, muro: false, ry, tam: 2 });
+    const G3 = formaJard(largo);
+    [[G3.cuerpo, matPiedra], [G3.tierra, matTierra], [G3.filete, matOro]].forEach(([geo, mt]) => { const m = new THREE.Mesh(geo, mt); m.position.set(x, 0, z); m.rotation.y = ry; m.userData.est = true; m.receiveShadow = sombras; g.add(m); });
+    solidoInv(g, largo, 1.2, x, z, ry);
     jardineras.push({ g, x, z, largo, ry });
   }
   // las jardineras llevan plantas de Poly Haven (hojas modeladas): calatheas atrás y helechos al frente. Sin sombra (son
@@ -757,12 +775,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function armarJardineras() {
     if (!jardineras.length) return;
     const lista = [], v = new THREE.Vector3(), az = (a, b) => a + Math.random() * (b - a);
-    jardineras.forEach((j) => {
+    jardineras.forEach((j, n) => {
       j.g.updateMatrixWorld();
       const c = Math.cos(j.ry), sn = Math.sin(j.ry), en = (lx, lz) => { v.set(j.x + lx * c + lz * sn, 0.6, j.z - lx * sn + lz * c); return j.g.localToWorld(v.clone()); };
       const nC = Math.max(1, Math.round(j.largo / (ligero ? 1.6 : 1.1))), nH = Math.max(2, Math.round(j.largo / (ligero ? 1.1 : 0.75)));
       for (let i = 0; i < nC; i++) { const p = en(((i + 0.5) / nC - 0.5) * (j.largo - 0.8) + az(-0.1, 0.1), -0.18); lista.push({ tipo: "calathea", x: p.x, y: p.y, z: p.z, e: az(2.0, 2.5), ry: az(0, 6.28) }); }
       for (let i = 0; i < nH; i++) { const p = en(((i + 0.5) / nH - 0.5) * (j.largo - 0.5) + az(-0.08, 0.08), 0.25); lista.push({ tipo: "helecho", x: p.x, y: p.y, z: p.z, e: az(1.7, 2.1), ry: az(0, 6.28) }); }
+      if (j.largo > 3 && n % 4 === 0) { const p = en(az(-0.6, 0.6), -0.1); lista.push({ tipo: "pachira", x: p.x, y: p.y, z: p.z, e: az(2.2, 2.7), ry: az(0, 6.28) }); }   // una pachira de vez en cuando, para que no se vea parejo
     });
     plantas(scene, lista, { sombra: false });
   }
@@ -1029,8 +1048,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     modelosLocal.push({ L, tipo: sl.tipo });
     // la puerta: pasillo de la caja a la abertura del modelo, con marco de teca y umbral de travertino
     const zP = zB(-M3.puerta), largoP = zP + 0.35 - D / 2, zcP = (zP + 0.35 + D / 2) / 2;
-    [-1, 1].forEach((s) => caja(0.3, T.hP + 0.3, largoP, C.madera, s * (P / 2 + 0.15), (T.hP + 0.3) / 2, zcP, { padre: g, muro: false }));
-    caja(P + 0.9, 0.3, largoP, C.madera, 0, T.hP + 0.15, zcP, { padre: g, solido: false, muro: false });
+    // el marco va 2 cm adentro del hueco del muro y del modelo (al ras, las dos caras se peleaban y se veían rayas)
+    [-1, 1].forEach((s) => caja(0.3, T.hP + 0.3, largoP + 0.04, C.madera, s * (P / 2 + 0.13), (T.hP + 0.3) / 2, zcP, { padre: g, muro: false }));
+    caja(P + 0.9, 0.3, largoP + 0.04, C.madera, 0, T.hP + 0.13, zcP, { padre: g, solido: false, muro: false });
     piso(planoTex(P + 0.6, largoP, 2.4), matPisoLocal, 0, zcP, 0.06, g);
     // bisel delgado: alrededor se ve la luz escondida del nicho (interior.js)
     caja(T.pant + 0.14, (T.pant * 9) / 16 + 0.14, 0.2, C.oscuro, 0, T.pantY, -D / 2 + 0.26, { padre: g, solido: false, muro: false });

@@ -269,7 +269,8 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
     solidoInv(g, mw * 0.8, md * 0.8, 0, mz);
     // logo de la marca en un atril de tzalam, un frasco ámbar en un plato de piedra y un jarrón con buganvilias
     caja(0.5, 0.05, 0.18, tzalam, -0.12, mh + 0.025, mz + 0.08, { padre: g, solido: false, muro: false });
-    logo(g, -0.12, mh + 0.29, mz + 0.1, 0.42, im);
+    // el logo (o la imagen 1:1 que suba la marca) por los dos lados del atril
+    logo(g, -0.12, mh + 0.29, mz + 0.106, 0.42, im); logo(g, -0.12, mh + 0.29, mz + 0.094, 0.42, im).rotation.y = Math.PI;
     est(new THREE.CylinderGeometry(0.13, 0.15, 0.03, 20), m.piedra, 0.28, mh + 0.015, mz + 0.05);
     est(new THREE.CylinderGeometry(0.05, 0.055, 0.18, 14), m.ambar, 0.28, mh + 0.12, mz + 0.05);
     est(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 8), m.tapa, 0.28, mh + 0.235, mz + 0.05);
