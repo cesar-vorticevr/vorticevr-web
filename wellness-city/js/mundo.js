@@ -1087,9 +1087,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       // techo: losa de caliza y canto con filete de oro
       const losa = new THREE.ExtrudeGeometry(sector(rIn, rOut, a0, a1), { depth: 0.55, bevelEnabled: false, curveSegments: 1 });
       uvMundo(losa, 3); losa.rotateX(-Math.PI / 2); losa.translate(0, yS, 0); fija(losa, matMuro);
-      // azotea de caliza (10 dic 2026, César: los árboles que salían del techo no tenían sentido) con una jardinera corrida al
-      // frente: murete de caliza, tierra y helechos que se asoman por la orilla; las pachiras van en el suelo, detrás
-      const azotea = new THREE.ShapeGeometry(sector(rIn + 0.4, rOut - 0.4, a0 + 0.004, a1 - 0.004)); uvMundo(azotea, 3); azotea.rotateX(-Math.PI / 2); azotea.translate(0, alto + 0.02, 0); fija(azotea, matMuro, { sombra: false });
+      // azotea verde (César: el techo verde aporta valor) sin árboles (los que salían del techo no tenían sentido): pasto con matas
+      // bajas y una jardinera corrida al frente (murete de caliza, tierra y helechos que se asoman); las pachiras van en el suelo, detrás
+      const azotea = new THREE.ShapeGeometry(sector(rIn + 0.4, rOut - 0.4, a0 + 0.004, a1 - 0.004)); uvMundo(azotea, TAM.pasto); azotea.rotateX(-Math.PI / 2); azotea.translate(0, alto + 0.02, 0); fija(azotea, matPasto, { sombra: false });
       fija(banda(rIn + 1.6, alto, 0.42, a0 + 0.004, a1 - 0.004, muroDoble), muroDoble);
       const tierra = new THREE.ShapeGeometry(sector(rIn + 0.05, rIn + 1.6, a0 + 0.004, a1 - 0.004)); uvMundo(tierra, 0.9); tierra.rotateX(-Math.PI / 2); tierra.translate(0, alto + 0.36, 0); fija(tierra, matTierra, { sombra: false });
       fija(banda(rIn - 0.02, yS - 0.05, 1.02, a0, a1, muroDoble), muroDoble);   // el canto sube y es el frente de la jardinera
@@ -1123,7 +1123,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         [rF + 0.3, rIn + 0.55].forEach((r) => columnas.push([r * Math.cos(a), r * Math.sin(a)]));
         const rj = rIn - 1.9; jardinera(scene, rj * Math.cos(a), rj * Math.sin(a), 2.6, -a - Math.PI / 2);
       }
-      // helechos en la jardinera del frente y pachiras en el suelo, atrás (se asoman por encima del techo)
+      // helechos en la jardinera del frente, matas bajas en el pasto de la azotea y pachiras en el suelo, atrás (se asoman por encima)
+      for (let k = 0; k < 6; k++) { const a = a0 + ((k + 0.5) * (a1 - a0)) / 6, r = rIn + 4 + (k % 3) * 2.8; verdes.push({ tipo: k % 2 ? "calathea" : "helecho", x: r * Math.cos(a), y: alto, z: r * Math.sin(a), e: 1.4 + Math.random() * 0.5 }); }
       for (let s = 1.2; s < (a1 - a0) * rIn - 0.8; s += 2.3) { const a = a0 + s / rIn; verdes.push({ tipo: "helecho", x: (rIn + 0.8) * Math.cos(a), y: alto + 0.34, z: (rIn + 0.8) * Math.sin(a), e: 1.5 + Math.random() * 0.4 }); }
       for (let k = 0; k < 4; k++) { const a = a0 + ((k + 0.5) * (a1 - a0)) / 4, r = rOut + 3.2 + (k % 2) * 1.6; verdes.push({ tipo: "pachira", x: r * Math.cos(a), z: r * Math.sin(a), e: 7.4 + Math.random() * 1.4 }); }
     });
