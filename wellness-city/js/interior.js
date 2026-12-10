@@ -284,7 +284,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
       }
       est(new THREE.PlaneGeometry(a - 2 * e, a - 2 * e), m.cielo, 0, H - 0.02, mz, { rx: Math.PI / 2, sombra: false });
       yLuz = H - 0.03; rLuz = ((a - 2 * e) / 2) * Math.SQRT2;
-      est(new THREE.CylinderGeometry(rLuz, rLuz * 1.25, yLuz - mh, 4, 1, true), m.haz, 0, (yLuz + mh) / 2, mz, { ry: Math.PI / 4, sombra: false });
+      // sin el haz visible (10 dic 2026, César: estorbaba para ver la pantalla principal); la luz sigue (SpotLight)
     } else {
       const r = Math.min(3.3, D / 2 - 0.55), alto = 1.2, y0 = H - alto, th = 0.3, ky = (alto - 0.06) / ((r - 0.02) * Math.cos(th));   // la bóveda cabe bajo la losa
       const tambor = new THREE.CylinderGeometry(r, r, alto, 48, 1, true), uvT = tambor.attributes.uv;
@@ -296,7 +296,6 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
       const anillo = new THREE.TorusGeometry(r + 0.06, 0.12, 8, 48); est(anillo, matMuro, 0, y0, mz - 0.2, { rx: Math.PI / 2 });
       rLuz = (r - 0.02) * Math.sin(th); yLuz = y0 + (r - 0.02) * Math.cos(th) * ky;
       est(new THREE.CircleGeometry(rLuz + 0.05, 32), m.cielo, 0, yLuz + 0.01, mz - 0.2, { rx: Math.PI / 2, sombra: false });
-      est(new THREE.CylinderGeometry(rLuz, rLuz * 1.5, yLuz - mh, 32, 1, true), m.haz, 0, (yLuz + mh) / 2, mz - 0.1, { sombra: false });
     }
     est(new THREE.PlaneGeometry(mw * 0.95, md * 0.9), m.charco, 0, mh + 0.012, mz, { rx: -Math.PI / 2, sombra: false });
     est(new THREE.PlaneGeometry(rLuz * 3.6, rLuz * 3.2), m.charco, 0, 0.075, mz + 0.2, { rx: -Math.PI / 2, sombra: false });

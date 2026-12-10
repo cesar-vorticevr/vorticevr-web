@@ -405,8 +405,11 @@ export function acomodo(n, modo, largo, alto) {
 // Los 20 lugares en círculo: 22 posiciones, sin la del sur (paso a la playa) ni la del norte (paso al auditorio)
 // Galería en cinta (10 dic 2026, plano de 34 marcas, docs/plan-isla-34-marcas.md): un edificio curvo de un piso con 6 locales,
 // 3 a cada lado de un paso abierto. La de prueba va al norte (el paso es el camino al auditorio); quita 8 lugares del anillo.
-export const GAL = { centro: -90 * RAD, paso: 6 * RAD, ancho: 9 * RAD, rIn: 61.0, rOut: 74.4, alto: 7.6, fuera: [7, 8, 9, 10, 12, 13, 14, 15] };
-GAL.angulos = [-1, 1].flatMap((s) => [0, 1, 2].map((i) => GAL.centro + s * (GAL.paso + (i + 0.5) * GAL.ancho))).sort((a, b) => a - b);
+// 10 dic 2026 (César: "me gustaron, déjalos así ya en todos"): las tres galerías, norte, oriente y poniente. Del anillo solo
+// quedan los 2 Pro junto a la entrada sur (k 1 y 21), hasta que lleguen las casas del árbol.
+export const GAL = { paso: 6 * RAD, ancho: 9 * RAD, rIn: 61.0, rOut: 74.4, alto: 7.6, fuera: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+  centros: [[-90 * RAD, "Galería del norte"], [0, "Galería del oriente"], [180 * RAD, "Galería del poniente"]] };
+GAL.angulos = GAL.centros.flatMap(([c]) => [-1, 1].flatMap((s) => [0, 1, 2].map((i) => c + s * (GAL.paso + (i + 0.5) * GAL.ancho))));
 function lugares() {
   const s = [], ry = (ang) => Math.atan2(-Math.cos(ang), -Math.sin(ang));
   for (let k = 0; k < 22; k++) {
@@ -1034,8 +1037,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     L.huella = { x: 5.4, z0: -L.T.D / 2 - 0.9, z1: L.T.D / 2 + 0.3 };   // las rutas no cruzan el edificio (libre)
     const { D, H, P } = L.T, zF = D / 2 + 0.16, cw = 2 * R.frente * Math.sin(GAL.ancho / 2) + 0.2, o = { padre: g, solido: false, muro: false };
     caja(cw, GAL.alto - H, 0.3, matMuro, 0, H - 0.1 + (GAL.alto - H) / 2, D / 2, { padre: g, solido: false, tam: 3 });
-    [-1, 1].forEach((s) => caja(0.26, 3.2, 0.42, C.madera, s * (P / 2 + 0.13), 1.6, D / 2, { padre: g, muro: false }));
-    caja(P + 0.52, 0.26, 0.42, C.madera, 0, 3.1, D / 2, o);
+    // el marco va 2 cm adentro del hueco (al ras, la teca y el muro se peleaban y se veían rayas)
+    [-1, 1].forEach((s) => caja(0.26, 3.16, 0.46, C.madera, s * (P / 2 + 0.11), 1.58, D / 2, { padre: g, muro: false }));
+    caja(P + 0.48, 0.26, 0.46, C.madera, 0, 3.11, D / 2, o);
     const pw = 4.0, ph = (pw * 9) / 16, py = 3.4 + ph / 2;
     caja(pw + 0.4, ph + 0.4, 0.14, matMuro, 0, py, zF, { ...o, tam: 1.6 });
     caja(pw + 0.5, 0.05, 0.18, matOro, 0, py - ph / 2 - 0.22, zF + 0.01, o); caja(pw + 0.5, 0.05, 0.18, matOro, 0, py + ph / 2 + 0.22, zF + 0.01, o);
@@ -1057,8 +1061,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // columnas orgánicas de caliza entre local y local (al frente y en la orilla del portal), piso de travertino en el portal con
   // filete de oro en el umbral (ahí empieza el local) y jardineras curvas al pie de las columnas.
   function armarGaleria() {
-    const { rIn, rOut, alto, paso, ancho, centro } = GAL, rF = R.frente, yS = alto - 0.55;
-    const tramos = [[centro - paso - 3 * ancho, centro - paso], [centro + paso, centro + paso + 3 * ancho]];
+    const { rIn, rOut, alto, paso, ancho } = GAL, rF = R.frente, yS = alto - 0.55;
+    const tramos = GAL.centros.flatMap(([centro]) => [[centro - paso - 3 * ancho, centro - paso], [centro + paso, centro + paso + 3 * ancho]]);
     const sector = (r0, r1, a0, a1, n = 40) => {
       const sh = new THREE.Shape();
       for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; i ? sh.lineTo(r1 * Math.cos(a), -r1 * Math.sin(a)) : sh.moveTo(r1 * Math.cos(a), -r1 * Math.sin(a)); }
@@ -1140,7 +1144,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   const pros = marcas.filter((m) => m.pro), normales = marcas.filter((m) => !m.pro && !m.gran);
   lugares().forEach((sl) => {
-    const m = sl.tipo === "pro" ? pros.shift() : normales.shift(); if (!m) return;
+    const m = sl.gal ? normales.shift() || pros.pop() : sl.tipo === "pro" ? pros.shift() : normales.shift();   // la galería: primero las normales, luego Pro if (!m) return;
     const T = TIPOS[sl.tipo], { W, D, H, P } = T;
     const g = new THREE.Group(); g.position.set(sl.x, 0, sl.z); g.rotation.y = sl.ry; scene.add(g);
     const L = { i: locales.length, m, g, T, pro: sl.tipo === "pro", x: sl.x, z: sl.z, ry: sl.ry, ang: sl.ang, cos: Math.cos(sl.ry), sin: Math.sin(sl.ry), pantallas: [], silencio: false };
@@ -2138,7 +2142,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
 
   // ---------- zonas, rutas y lugares ----------
-  const enGaleria = (x, z) => { const r = Math.hypot(x, z); return r > GAL.rIn - 2.5 && r < GAL.rOut && Math.abs(difAng(GAL.centro, Math.atan2(z, x))) < GAL.paso + 3 * GAL.ancho; };
+  const enGaleria = (x, z) => { const r = Math.hypot(x, z), a = Math.atan2(z, x); if (r < GAL.rIn - 2.5 || r > GAL.rOut) return null; return GAL.centros.find(([c]) => Math.abs(difAng(c, a)) < GAL.paso + 3 * GAL.ancho)?.[1] || null; };
   function zonaDe(x, z, y = 0) {
     const G = granEn(x, z);
     if (G && G.dentro(x, z)) { const n = G.pisoDe(y); return { id: "local", parte: "dentro", nombre: `${G.m.nombre} · ${GRAN.nombres[n]}`, L: G.niveles[n] }; }
@@ -2146,7 +2150,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (G && y < 6) { const p = G.aLocal(x, z); if (Math.abs(p.x) < 12 && p.z >= GRAN.dentro.z1 && p.z < 19) return { id: "local", parte: "portal", nombre: G.m.nombre, L: G.niveles[0] }; }
     for (const L of locales) if (L.dentro(x, z)) return { id: "local", parte: "dentro", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
     for (const L of locales) if (L.enPortal(x, z)) return { id: "local", parte: "portal", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
-    if (enGaleria(x, z)) return { id: "galeria", nombre: "Galería del norte" };
+    { const g = enGaleria(x, z); if (g) return { id: "galeria", nombre: g }; }
     const r = Math.hypot(x, z), a = Math.atan2(z, x);
     if (r < R.isla + 0.5) return { id: "isla", nombre: "Árbol de la vida" };
     if (r < R.agua) return { id: "puente", nombre: z < 0 ? "Puente de las ramas" : "Puente de las raíces" };
