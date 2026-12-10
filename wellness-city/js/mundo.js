@@ -403,14 +403,20 @@ export function acomodo(n, modo, largo, alto) {
 }
 
 // Los 20 lugares en círculo: 22 posiciones, sin la del sur (paso a la playa) ni la del norte (paso al auditorio)
+// Galería en cinta (10 dic 2026, plano de 34 marcas, docs/plan-isla-34-marcas.md): un edificio curvo de un piso con 6 locales,
+// 3 a cada lado de un paso abierto. La de prueba va al norte (el paso es el camino al auditorio); quita 8 lugares del anillo.
+export const GAL = { centro: -90 * RAD, paso: 6 * RAD, ancho: 9 * RAD, rIn: 61.0, rOut: 74.4, alto: 7.6, fuera: [7, 8, 9, 10, 12, 13, 14, 15] };
+GAL.angulos = [-1, 1].flatMap((s) => [0, 1, 2].map((i) => GAL.centro + s * (GAL.paso + (i + 0.5) * GAL.ancho))).sort((a, b) => a - b);
 function lugares() {
-  const s = [];
+  const s = [], ry = (ang) => Math.atan2(-Math.cos(ang), -Math.sin(ang));
   for (let k = 0; k < 22; k++) {
-    if (k === 0 || k === 11) continue;
+    if (k === 0 || k === 11 || GAL.fuera.includes(k)) continue;
     const ang = (90 + (k * 360) / 22) * RAD, tipo = PRO_K.includes(k) ? "pro" : "normal", rc = R.frente + TIPOS[tipo].D / 2 + (tipo === "pro" ? 2.5 : 0);
-    s.push({ tipo, ang, x: rc * Math.cos(ang), z: rc * Math.sin(ang), ry: Math.atan2(-Math.cos(ang), -Math.sin(ang)) });
+    s.push({ tipo, ang, x: rc * Math.cos(ang), z: rc * Math.sin(ang), ry: ry(ang) });
   }
-  return s;
+  // la galería primero: se queda con las primeras marcas normales
+  const rc = R.frente + TIPOS.normal.D / 2;
+  return [...GAL.angulos.map((ang) => ({ tipo: "normal", gal: true, ang, x: rc * Math.cos(ang), z: rc * Math.sin(ang), ry: ry(ang) })), ...s];
 }
 const enAng = (r, a) => ({ x: r * Math.cos(a), z: r * Math.sin(a) });
 const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -1021,6 +1027,117 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       }).catch((e) => console.warn("Locales: sin modelo", tipo, e));
     })]);
   }
+  // ---------- galería en cinta (GAL): fachada de cada local y el edificio curvo que los une ----------
+  // Fachada (el frente del local, z = D/2, mira al árbol): puerta con marco de teca, dos verticales 9:16 a los lados, la pantalla
+  // 16:9 encima con marco de caliza y el logo en un medallón de oro arriba. El muro sube hasta el techo de la galería.
+  function fachadaGaleria(L, g, im) {
+    L.huella = { x: 5.4, z0: -L.T.D / 2 - 0.9, z1: L.T.D / 2 + 0.3 };   // las rutas no cruzan el edificio (libre)
+    const { D, H, P } = L.T, zF = D / 2 + 0.16, cw = 2 * R.frente * Math.sin(GAL.ancho / 2) + 0.2, o = { padre: g, solido: false, muro: false };
+    caja(cw, GAL.alto - H, 0.3, matMuro, 0, H - 0.1 + (GAL.alto - H) / 2, D / 2, { padre: g, solido: false, tam: 3 });
+    [-1, 1].forEach((s) => caja(0.26, 3.2, 0.42, C.madera, s * (P / 2 + 0.13), 1.6, D / 2, { padre: g, muro: false }));
+    caja(P + 0.52, 0.26, 0.42, C.madera, 0, 3.1, D / 2, o);
+    const pw = 4.0, ph = (pw * 9) / 16, py = 3.4 + ph / 2;
+    caja(pw + 0.4, ph + 0.4, 0.14, matMuro, 0, py, zF, { ...o, tam: 1.6 });
+    caja(pw + 0.5, 0.05, 0.18, matOro, 0, py - ph / 2 - 0.22, zF + 0.01, o); caja(pw + 0.5, 0.05, 0.18, matOro, 0, py + ph / 2 + 0.22, zF + 0.01, o);
+    caja(pw + 0.08, ph + 0.08, 0.04, C.oscuro, 0, py, zF + 0.08, o);
+    L.pantallas.push(pantalla(g, pw, 0, py, zF + 0.11, { L, variante: 3, nombre: "Pantalla de la fachada", nota: L.i * 3 + 1, exterior: true }));
+    const vw = 1.15, vh = (vw * 16) / 9, vy = 0.45 + vh / 2;
+    [-1, 1].forEach((s) => {
+      caja(vw + 0.26, vh + 0.26, 0.12, matMuro, s * 3.3, vy, zF, { ...o, tam: 1.6 });
+      caja(vw + 0.32, 0.05, 0.16, matOro, s * 3.3, vy + vh / 2 + 0.15, zF + 0.01, o);
+      anuncio(atVert, im, vw, vh, matTotem, g, s * 3.3, vy, zF + 0.075);
+    });
+    const r = 0.5, my = py + ph / 2 + 0.2 + r;
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 10, 40), matOro); aro.position.set(0, my, zF + 0.06); g.add(aro);
+    const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.08, 40), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(0, my, zF + 0.02); g.add(disco);
+    logoCirculo(g, im, r - 0.07, 0, my, zF + 0.075, 0);
+  }
+  // El edificio: dos tramos curvos (3 locales cada uno) a los lados del paso. Muro de atrás y de las puntas de caliza, techo con
+  // azotea verde (pasto, matas y pachiras que salen por óculos), plafón de teca ondulado sobre el portal con luces empotradas,
+  // columnas orgánicas de caliza entre local y local (al frente y en la orilla del portal), piso de travertino en el portal con
+  // filete de oro en el umbral (ahí empieza el local) y jardineras curvas al pie de las columnas.
+  function armarGaleria() {
+    const { rIn, rOut, alto, paso, ancho, centro } = GAL, rF = R.frente, yS = alto - 0.55;
+    const tramos = [[centro - paso - 3 * ancho, centro - paso], [centro + paso, centro + paso + 3 * ancho]];
+    const sector = (r0, r1, a0, a1, n = 40) => {
+      const sh = new THREE.Shape();
+      for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; i ? sh.lineTo(r1 * Math.cos(a), -r1 * Math.sin(a)) : sh.moveTo(r1 * Math.cos(a), -r1 * Math.sin(a)); }
+      for (let i = n; i >= 0; i--) { const a = a0 + ((a1 - a0) * i) / n; sh.lineTo(r0 * Math.cos(a), -r0 * Math.sin(a)); }
+      return sh;
+    };
+    const fija = (geo, m, { muro = false, sombra = true } = {}) => { const o = new THREE.Mesh(geo, m); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; o.userData.muro = muro; scene.add(o); return o; };
+    // banda curva (muro o canto): cilindro abierto con la textura a escala real
+    const banda = (r, y0, h, a0, a1, m, tam = 3) => {
+      const geo = new THREE.CylinderGeometry(r, r, h, Math.max(8, Math.round((a1 - a0) * r / 1.2)), 1, true, Math.PI / 2 - a1, a1 - a0), uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (a1 - a0) * r) / tam, (uv.getY(i) * h) / tam);
+      geo.translate(0, y0 + h / 2, 0); return geo;
+    };
+    const muroDoble = matMuro.clone(); muroDoble.side = THREE.DoubleSide;
+    const teca = matMadera.clone(); teca.side = THREE.DoubleSide; teca.color.set("#e2c6a2");
+    const luces = [], columnas = [], oculos = [], verdes = [];
+    const perfil = [[0.62, 0], [0.5, 0.35], [0.4, 1.4], [0.36, 3.2], [0.4, 5.2], [0.52, 6.6], [0.7, alto]].map(([r, y]) => new THREE.Vector2(r, y));
+    const geoCol = new THREE.LatheGeometry(perfil, 20); { const uv = geoCol.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.9, (uv.getY(i) * alto) / 3); }
+    const anilloOro = new THREE.TorusGeometry(0.47, 0.045, 8, 28).rotateX(Math.PI / 2);
+    tramos.forEach(([a0, a1]) => {
+      const n = Math.round(((a1 - a0) * rF) / 0.45);
+      // techo: losa de caliza, canto con filete de oro y azotea de pasto
+      const losa = new THREE.ExtrudeGeometry(sector(rIn, rOut, a0, a1), { depth: 0.55, bevelEnabled: false, curveSegments: 1 });
+      uvMundo(losa, 3); losa.rotateX(-Math.PI / 2); losa.translate(0, yS, 0); fija(losa, matMuro);
+      const pasto = new THREE.ShapeGeometry(sector(rIn + 0.5, rOut - 0.5, a0 + 0.006, a1 - 0.006)); uvMundo(pasto, TAM.pasto); pasto.rotateX(-Math.PI / 2); pasto.translate(0, alto + 0.02, 0); fija(pasto, matPasto, { sombra: false });
+      fija(banda(rIn - 0.02, yS - 0.05, 0.6, a0, a1, muroDoble), muroDoble);
+      [yS + 0.02, alto - 0.04].forEach((y) => fija(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 24; return new THREE.Vector3((rIn - 0.06) * Math.cos(a), y, (rIn - 0.06) * Math.sin(a)); })), 48, 0.045, 6, false), matOro, { sombra: false }));
+      // pretil bajo de caliza alrededor de la azotea
+      fija(banda(rOut + 0.02, yS, 0.55 + 0.45, a0, a1, muroDoble), muroDoble);
+      // muro de atrás (cierra los huecos entre local y local) y las puntas
+      fija(banda(rOut, 0, alto, a0, a1, muroDoble), muroDoble, { muro: true });
+      [a0, a1].forEach((a) => {
+        const l = rOut - rF + 0.3, rc = (rOut + rF - 0.3) / 2, c = caja(0.5, alto, l, matMuro, rc * Math.cos(a), alto / 2, rc * Math.sin(a), { ry: Math.atan2(-Math.cos(a), -Math.sin(a)), tam: 3 });
+        c.rotation.y = -a + Math.PI / 2;
+      });
+      // plafón de teca ondulado sobre el portal (rIn → frente), las ondas corren a lo largo de la curva
+      { const nr = 6, pos = [], uvs = [], idx = [];
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= nr; j++) {
+          const a = a0 + ((a1 - a0) * i) / n, r = rIn + ((rF + 0.1 - rIn) * j) / nr, s = (a - a0) * rF;
+          const y = yS - 0.05 - 0.5 * (0.5 + 0.5 * Math.sin((s / 5.2) * Math.PI * 2)) * (1 - j / nr);   // ondas hondas afuera, al ras junto a la fachada
+          pos.push(r * Math.cos(a), y, r * Math.sin(a)); uvs.push(s / 2.4, (r - rIn) / 2.4);
+          if (i % 3 === 1 && j === 3) luces.push([r * Math.cos(a), y - 0.02, r * Math.sin(a)]);
+        }
+        for (let i = 0; i < n; i++) for (let j = 0; j < nr; j++) { const k = i * (nr + 1) + j; idx.push(k, k + nr + 1, k + 1, k + 1, k + nr + 1, k + nr + 2); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+        fija(geo, teca, { sombra: false });
+      }
+      // piso del portal: travertino, con el filete de oro del umbral en la orilla
+      const pp = new THREE.ShapeGeometry(sector(rIn - 0.3, rF + 0.3, a0, a1)); uvMundo(pp, 2.4); pp.rotateX(-Math.PI / 2); pp.translate(0, 0.045, 0); fija(pp, matPisoLocal, { sombra: false });
+      fija(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 24; return new THREE.Vector3((rIn - 0.3) * Math.cos(a), 0.05, (rIn - 0.3) * Math.sin(a)); })), 48, 0.04, 6, false), matOro, { sombra: false });
+      // columnas: entre local y local, al frente y en la orilla del portal (con jardinera curva al pie, del lado del paseo)
+      for (let k = 0; k <= 3; k++) {
+        const a = a0 + k * ancho;
+        [rF + 0.3, rIn + 0.55].forEach((r) => columnas.push([r * Math.cos(a), r * Math.sin(a)]));
+        const rj = rIn - 1.9; jardinera(scene, rj * Math.cos(a), rj * Math.sin(a), 2.6, -a - Math.PI / 2);
+      }
+      // azotea: matas de calathea y helecho y dos óculos con su pachira
+      for (let k = 0; k < 3; k++) {
+        const a = a0 + (k + 0.5) * ancho;
+        [[rIn + 2.2, -0.3], [rIn + 2.4, 0.32], [rOut - 1.6, 0]].forEach(([r, da]) => verdes.push({ tipo: k % 2 ? "helecho" : "calathea", x: r * Math.cos(a + da * ancho), y: alto, z: r * Math.sin(a + da * ancho), e: 1.6 + Math.random() * 0.6 }));
+      }
+      [a0 + ancho, a1 - ancho].forEach((a) => oculos.push({ x: (rOut - 3.4) * Math.cos(a), z: (rOut - 3.4) * Math.sin(a) }));
+    });
+    columnas.forEach(([x, z]) => {
+      const c = new THREE.Mesh(geoCol, matMuro); c.position.set(x, 0, z); c.castShadow = c.receiveShadow = sombras; c.userData.est = true; c.userData.muro = true; scene.add(c);
+      [0.32, alto - 1.3].forEach((y) => { const o = new THREE.Mesh(anilloOro, matOro); o.position.set(x, y, z); o.scale.setScalar(y < 1 ? 1.05 : 1.12); o.userData.est = true; scene.add(o); });
+      solidoInv(scene, 0.95, 0.95, x, z);
+    });
+    oculos.forEach(({ x, z }) => {
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.16, 10, 36).rotateX(Math.PI / 2), matMuro); aro.position.set(x, alto + 0.12, z); aro.userData.est = true; scene.add(aro);
+      const fil = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.035, 6, 36).rotateX(Math.PI / 2), matOro); fil.position.set(x, alto + 0.2, z); fil.userData.est = true; scene.add(fil);
+      verdes.push({ tipo: "pachira", x, y: alto, z, e: 4.6 + Math.random() * 0.8 });
+    });
+    // luces empotradas del plafón: discos cálidos (de noche brillan más, con las lámparas)
+    const geoLuz = new THREE.CircleGeometry(0.13, 16).rotateX(Math.PI / 2), matLuzP = new THREE.MeshBasicMaterial({ color: "#ffe2a8" });
+    const li = new THREE.InstancedMesh(geoLuz, matLuzP, luces.length), m4 = new THREE.Matrix4();
+    luces.forEach(([x, y, z], k) => li.setMatrixAt(k, m4.makeTranslation(x, y, z))); scene.add(li);
+    plantas(scene, verdes, { sombra: !ligero });
+  }
   const pros = marcas.filter((m) => m.pro), normales = marcas.filter((m) => !m.pro && !m.gran);
   lugares().forEach((sl) => {
     const m = sl.tipo === "pro" ? pros.shift() : normales.shift(); if (!m) return;
@@ -1044,18 +1161,21 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if (zv + 0.15 > hueco[0] && zv - 0.15 < hueco[1]) continue;
       caja(W - 0.3, 0.32, 0.3, C.madera, 0, H - 0.16, zv, { padre: g, solido: false, muro: false });
     }
-    modelosLocal.push({ L, tipo: sl.tipo });
+    if (!sl.gal) modelosLocal.push({ L, tipo: sl.tipo });
     // la puerta: pasillo de la caja a la abertura del modelo, con marco de teca y umbral de travertino
     const zP = zB(-M3.puerta), largoP = zP + 0.35 - D / 2, zcP = (zP + 0.35 + D / 2) / 2;
+    if (!sl.gal) {
     // el marco va 2 cm adentro del hueco del muro y del modelo (al ras, las dos caras se peleaban y se veían rayas)
     [-1, 1].forEach((s) => caja(0.3, T.hP + 0.3, largoP + 0.04, C.madera, s * (P / 2 + 0.13), (T.hP + 0.3) / 2, zcP, { padre: g, muro: false }));
     caja(P + 0.9, 0.3, largoP + 0.04, C.madera, 0, T.hP + 0.13, zcP, { padre: g, solido: false, muro: false });
     piso(planoTex(P + 0.6, largoP, 2.4), matPisoLocal, 0, zcP, 0.06, g);
+    }
     // bisel delgado: alrededor se ve la luz escondida del nicho (interior.js)
     caja(T.pant + 0.14, (T.pant * 9) / 16 + 0.14, 0.2, C.oscuro, 0, T.pantY, -D / 2 + 0.26, { padre: g, solido: false, muro: false });
     L.pantallas.push(pantalla(g, T.pant, 0, T.pantY, -D / 2 + 0.37, { L, variante: 0, nombre: "Pantalla principal", nota: L.i * 3 }));
     // --- la marca por fuera, sobre los paneles negros del modelo, en medidas estándar ---
     const im = marcas.indexOf(m), zPan = zB(-M3.panel) + 0.05;
+    if (sl.gal) fachadaGaleria(L, g, im); else {
     // frente: pantalla 16:9 lo más grande que cabe en el panel, dos verticales 9:16 y el logo en el medallón
     { const [y, w, h] = M3.pant, alto = h * S - 0.1, ancho = Math.min(w * S - 0.1, (alto * 16) / 9);
       L.pantallas.push(pantalla(g, ancho, 0, y * S, zPan, { L, variante: 3, nombre: "Pantalla de la fachada", nota: L.i * 3 + 1, exterior: true })); }
@@ -1099,24 +1219,29 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         if (L.pro) a(s * 7.6, at - 0.4, "pachira", 2.8);
       });
     }
+    }
     interior.decorar(L, im);
     L.aMundo = (lx, lz) => ({ x: sl.x + lx * L.cos + lz * L.sin, z: sl.z - lx * L.sin + lz * L.cos });
     L.aLocal = (wx, wz) => { const dx = wx - sl.x, dz = wz - sl.z; return { x: dx * L.cos - dz * L.sin, z: dx * L.sin + dz * L.cos }; };
     L.dentro = (wx, wz) => { const p = L.aLocal(wx, wz); return Math.abs(p.x) < W / 2 - 0.2 && Math.abs(p.z) < D / 2 - 0.2; };
-    L.puertaFuera = L.aMundo(0, zB(-M3.fondo) + 1.2); L.puertaDentro = L.aMundo(0, D / 2 - 1.6);
-    L.anteInfo = L.aMundo(P / 2 + 1.2, zB(-M3.fondo) + 1.4);   // donde te paras para pedir información
+    const zFr = sl.gal ? D / 2 : zB(-M3.fondo);   // el frente por fuera (en la galería, la fachada)
+    L.gal = !!sl.gal;
+    L.puertaFuera = L.aMundo(0, zFr + (sl.gal ? 2.6 : 1.2)); L.puertaDentro = L.aMundo(0, D / 2 - 1.6);
+    L.anteInfo = L.aMundo(P / 2 + 1.2, zFr + 1.4);
+    // su portal: lo de enfrente de la puerta también es el local (suena su fachada, cuenta como visita)
+    L.enPortal = (wx, wz) => { const p = L.aLocal(wx, wz); return sl.gal ? Math.abs(p.x) < 5.15 && p.z > D / 2 - 0.2 && Math.hypot(wx, wz) > GAL.rIn - 0.3 : Math.abs(p.x) < W / 2 + 1.5 && p.z > zFr - 0.6 && p.z < zFr + 4; };   // donde te paras para pedir información
     L.antePantalla = L.aMundo(0, L.pro ? -1.1 : -2.0);   // entre el monolito y la pantalla
     L.ante = (lado) => L.aMundo(lado * (W / 2 - 2.8), 0);
     // su rama (o raíz): sale del puente más cercano de su mitad, se abre y llega a su puerta
     const mitad = Math.sin(sl.ang) < 0 ? -1 : 1;
     const b = PUENTES.filter((a) => Math.sign(Math.sin(a)) === mitad).sort((p, q) => Math.abs(difAng(p, sl.ang)) - Math.abs(difAng(q, sl.ang)))[0];
-    const p0 = enAng(R.agua + 1, b), c0 = enAng(46, b), p1 = enAng(Math.hypot(sl.x, sl.z) - zB(-M3.fondo) - 0.5, sl.ang);
+    const p0 = enAng(R.agua + 1, b), c0 = enAng(46, b), p1 = enAng(sl.gal ? GAL.rIn - 0.3 : Math.hypot(sl.x, sl.z) - zB(-M3.fondo) - 0.5, sl.ang);
     cinta((t) => ({ x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c0.x + t * t * p1.x, z: (1 - t) ** 2 * p0.z + 2 * (1 - t) * t * c0.z + t * t * p1.z }), L.pro ? 3.4 : 2.2);
     locales.push(L);
   });
   // tótems de chukum con pantalla vertical (9:16) en el paseo, entre local y local, mirando al árbol
   {
-    const orden = [...locales].sort((a, b) => a.ang - b.ang), paso = (360 / 22) * RAD, rT = R.frente - 2.2;
+    const orden = locales.filter((L) => !L.gal).sort((a, b) => a.ang - b.ang), paso = (360 / 22) * RAD, rT = R.frente - 2.2;
     orden.forEach((A, k) => {
       const B = orden[(k + 1) % orden.length], d = difAng(A.ang, B.ang);
       if (d <= 0 || d > paso * 1.2) return;   // no en los huecos de la entrada y del paso norte
@@ -1129,6 +1254,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       anuncio(atVert, marcas.indexOf((k % 2 ? A : B).m), 0.76, 1.35, matTotem, t, 0, 2.0, 0.275);
     });
   }
+  armarGaleria();
   // ---------- grandes pabellones de 3 pisos (GRAN): uno por cuadrante, donde estaban los jardines, con la escalera hacia el árbol ----------
   // Por fuera: el modelo de Meshy y, sobre sus paneles negros, la pantalla 16:9 del frente con dos verticales 9:16, una en cada
   // costado y otra atrás, el logo en el medallón del frente y en uno de oro atrás. Adentro, por piso (se arma al acercarte):
@@ -2012,10 +2138,15 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
 
   // ---------- zonas, rutas y lugares ----------
+  const enGaleria = (x, z) => { const r = Math.hypot(x, z); return r > GAL.rIn - 2.5 && r < GAL.rOut && Math.abs(difAng(GAL.centro, Math.atan2(z, x))) < GAL.paso + 3 * GAL.ancho; };
   function zonaDe(x, z, y = 0) {
     const G = granEn(x, z);
-    if (G && G.dentro(x, z)) { const n = G.pisoDe(y); return { id: "local", nombre: `${G.m.nombre} · ${GRAN.nombres[n]}`, L: G.niveles[n] }; }
-    for (const L of locales) if (L.dentro(x, z)) return { id: "local", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
+    if (G && G.dentro(x, z)) { const n = G.pisoDe(y); return { id: "local", parte: "dentro", nombre: `${G.m.nombre} · ${GRAN.nombres[n]}`, L: G.niveles[n] }; }
+    // el portal del gran pabellón: la escalera y el frente (suenan sus pantallas de fuera)
+    if (G && y < 6) { const p = G.aLocal(x, z); if (Math.abs(p.x) < 12 && p.z >= GRAN.dentro.z1 && p.z < 19) return { id: "local", parte: "portal", nombre: G.m.nombre, L: G.niveles[0] }; }
+    for (const L of locales) if (L.dentro(x, z)) return { id: "local", parte: "dentro", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
+    for (const L of locales) if (L.enPortal(x, z)) return { id: "local", parte: "portal", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
+    if (enGaleria(x, z)) return { id: "galeria", nombre: "Galería del norte" };
     const r = Math.hypot(x, z), a = Math.atan2(z, x);
     if (r < R.isla + 0.5) return { id: "isla", nombre: "Árbol de la vida" };
     if (r < R.agua) return { id: "puente", nombre: z < 0 ? "Puente de las ramas" : "Puente de las raíces" };
@@ -2197,5 +2328,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { grandes, GRAN, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }

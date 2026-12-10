@@ -1,0 +1,69 @@
+// Métricas por lugar (10 dic 2026, César: "saber cuántas personas entraron, el tiempo promedio y acumulado... cuántos clics").
+// Cada lugar de la isla (cada local con su portal, cada piso de un gran pabellón, el auditorio, el escenario, el muelle...)
+// lleva entradas, visitantes distintos (uid anónimo del navegador), tiempo acumulado dentro y clics por tipo. También cuenta
+// las sesiones y el flujo de un lugar a otro. No guarda datos personales (la tarjeta que el visitante decide compartir va
+// aparte, en wcb-contactos).
+// Por ahora se guarda en este navegador (wcb-metricas). SERVIDOR: cuando exista /api/wellness/eventos en el worker de
+// vorticevr-web (plan en docs/plan-isla-34-marcas.md), los eventos se mandan ahí cada ~20 s y al salir (sendBeacon).
+const K = "wcb-metricas", KU = "wcb-uid", SERVIDOR = null;
+const leer = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } };
+const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+
+export function crearMetricas() {
+  let uid = localStorage.getItem(KU);
+  if (!uid) { uid = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem(KU, uid); }
+  const d = leer();
+  d.lugares ||= {}; d.marcas ||= {}; d.flujo ||= {}; d.dias ||= {}; d.sesiones = (d.sesiones || 0) + 1; d.ms ||= 0;
+  const cola = [];
+  let actual = null, t0 = null, tSesion = performance.now(), sucio = true;
+  const lugar = (clave, info = {}) => (d.lugares[clave] ||= { nombre: info.nombre || clave, marca: info.marca || null, entradas: 0, uids: [], ms: 0, clics: {} });
+  const evento = (tipo, extra) => { cola.push({ t: Date.now(), uid, tipo, lugar: actual, ...extra }); sucio = true; };
+  // cierra el tiempo del lugar donde estás (al cambiar de lugar, al esconder la pestaña o al salir)
+  function cerrar() {
+    if (!actual || t0 === null) return;
+    const ms = performance.now() - t0; lugar(actual).ms += ms; t0 = null; sucio = true;
+    evento("tiempo", { ms: Math.round(ms) });
+  }
+  function entrar(clave, info) {
+    if (clave === actual) return;
+    cerrar();
+    if (actual && clave) { const f = `${actual}>${clave}`; d.flujo[f] = (d.flujo[f] || 0) + 1; }
+    actual = clave; if (!clave) return;
+    const l = lugar(clave, info); l.entradas++; if (!l.uids.includes(uid)) l.uids.push(uid);
+    if (info?.nombre) l.nombre = info.nombre;
+    const dia = (d.dias[hoy()] ||= {}); dia[clave] = (dia[clave] || 0) + 1;
+    t0 = document.hidden ? null : performance.now();
+    evento("entrada");
+  }
+  // un clic: cuenta en el lugar donde estás y, si es de una marca, también en la marca (aunque se abra desde otro lado)
+  function clic(tipo, marca = null) {
+    if (actual) { const c = lugar(actual).clics; c[tipo] = (c[tipo] || 0) + 1; }
+    if (marca) { const m = (d.marcas[marca] ||= { clics: {} }); m.clics[tipo] = (m.clics[tipo] || 0) + 1; }
+    evento("clic", { clic: tipo, marca });
+  }
+  function guardar() {
+    const abierto = actual && t0 !== null ? performance.now() - t0 : 0;
+    d.ms += performance.now() - tSesion; tSesion = performance.now();
+    if (actual && abierto) { lugar(actual).ms += abierto; t0 = performance.now(); }
+    localStorage.setItem(K, JSON.stringify(d)); sucio = false;
+    if (SERVIDOR && cola.length) { const lote = JSON.stringify(cola.splice(0)); navigator.sendBeacon?.(SERVIDOR, lote); } else cola.length = 0;
+  }
+  setInterval(() => sucio && guardar(), 20000);
+  addEventListener("visibilitychange", () => { if (document.hidden) { cerrar(); guardar(); } else if (actual) t0 = performance.now(); });
+  addEventListener("pagehide", () => { cerrar(); guardar(); });
+  // resumen de una marca: suma sus lugares (local o pisos del pabellón) y sus clics
+  function resumen(marca) {
+    const ls = Object.entries(d.lugares).filter(([, l]) => l.marca === marca);
+    const abierto = ls.some(([k]) => k === actual) && t0 !== null ? performance.now() - t0 : 0;
+    const entradas = ls.reduce((s, [, l]) => s + l.entradas, 0), ms = ls.reduce((s, [, l]) => s + l.ms, 0) + abierto;
+    const uids = new Set(ls.flatMap(([, l]) => l.uids)), clics = { ...(d.marcas[marca]?.clics || {}) };
+    return { entradas, visitantes: uids.size, ms, promedio: entradas ? ms / entradas : 0, clics, lugares: ls.map(([k, l]) => ({ clave: k, ...l })) };
+  }
+  // lo general de la isla (para el panel del evento)
+  function isla() {
+    const top = Object.entries(d.lugares).map(([k, l]) => ({ clave: k, nombre: l.nombre, entradas: l.entradas, ms: l.ms })).sort((a, b) => b.entradas - a.entradas);
+    const flujo = Object.entries(d.flujo).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    return { sesiones: d.sesiones, ms: d.ms, lugares: top, flujo };
+  }
+  return { uid, entrar, clic, resumen, isla, guardar, get actual() { return actual; }, datos: d };
+}

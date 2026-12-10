@@ -264,3 +264,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes vg-fondo { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vg-zoom { from { transform: scale(.25); opacity: 0; filter: brightness(1.8); } to { transform: scale(1); opacity: 1; filter: none; } }
 @media (prefers-reduced-motion: reduce) { #video-grande.abre, #video-grande.abre .vg-marco, #video-grande.cierra, #video-grande.cierra .vg-marco { animation: none; } }
+
+/* métricas de la marca (en ⚙️ del demo) */
+.metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0; }
+.metricas > div { background: color-mix(in srgb, var(--c, #d6ad4c) 10%, #fffaf2); border: 1px solid rgba(214, 173, 76, 0.45); border-radius: 12px; padding: 8px 10px; }
+.metricas small { display: block; font-size: 0.72rem; opacity: 0.75; }
+.metricas b { font-size: 1.15rem; }
+.metricas.clics b { font-size: 1rem; }

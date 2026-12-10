@@ -14,6 +14,8 @@ import { crearMariposas } from "./mariposas.js";
 import { crearColibries } from "./colibries.js";
 import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
 import { crearLuz } from "./luz.js";
+import { crearMetricas } from "./metricas.js";
+const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -343,11 +345,16 @@ function sonidoDe(pt) {
   const s = { g, oscs, apagado: 0 }; sonidosPt.set(pt, s); return s;
 }
 const posPt = new THREE.Vector3(), mira = new THREE.Vector3();
+// Cada lugar suena solo para quien está en él (10 dic 2026, César): adentro, sus pantallas de adentro; en su portal (el frente
+// del local, la escalera del gran pabellón), las de su fachada; las de patrocinadores, en su zona. En los caminos no suena nada.
 function puedeSonar(pt, p) {
   if (pt.L.silencio || !pt.mesh.parent) return Infinity;
-  const dentro = zona?.L === pt.L || (!!zona?.L?.gran && zona.L.gran === pt.L);   // en un gran pabellón: cada piso aparte
-  if (!pt.exterior && !dentro) return Infinity;                        // las de adentro solo se oyen adentro
-  if (pt.exterior && dentro) return Infinity;
+  if (pt.L.patrocinio) { if (zona?.id !== "patrocinios") return Infinity; }
+  else {
+    const L = zona?.L, mio = !!L && (L === pt.L || (!!L.gran && L.gran === pt.L));   // en un gran pabellón: cada piso aparte
+    if (!mio) return Infinity;
+    if (zona.parte === "portal" ? !pt.exterior : pt.exterior) return Infinity;
+  }
   pt.mesh.getWorldPosition(posPt);
   const d = Math.hypot(posPt.x - p.x, posPt.z - p.z);
   if (d > (pt.exterior ? 22 : 18)) return Infinity;
@@ -382,6 +389,7 @@ function sonidos(dt) {
   }
 }
 function tocarPantalla(pt) {
+  metricas.clic("pantalla", pt.L.m?.id);
   if (pt.L.silencio) alternarSilencio(pt.L, false);
   elegida = pt; verGrande(pt);
 }
@@ -394,7 +402,7 @@ const vgCanvas = vg.querySelector("canvas"), vgG = vgCanvas.getContext("2d");
 let vgPt = null, vgFase = 0, vgAnim = 0;
 function verGrande(pt) {
   if (vgPt) vgPt.grande = false;
-  vgPt = pt; pt.grande = true; vgFase = pt.fase ?? 0;
+  vgPt = pt; pt.grande = true; vgFase = pt.fase ?? 0; metricas.clic("video_grande", pt.L.m?.id);
   vg.hidden = false; vg.classList.remove("cierra"); void vg.offsetWidth; vg.classList.add("abre");
   cancelAnimationFrame(vgAnim); vgAnim = requestAnimationFrame(cuadroGrande);
 }
@@ -402,7 +410,7 @@ function cuadroGrande() {
   if (!vgPt) return;
   vgG.drawImage(vgPt.cv, 0, 0, 512, 288);
   const f = vgPt.fase ?? 0;
-  if (f + 0.5 < vgFase) return cerrarGrande();   // la barra volvió a empezar: terminó el video
+  if (f + 0.5 < vgFase) { metricas.clic("video_completo", vgPt.L.m?.id); return cerrarGrande(); }   // la barra volvió a empezar: terminó el video
   vgFase = f; vgAnim = requestAnimationFrame(cuadroGrande);
 }
 function cerrarGrande() {
@@ -423,8 +431,11 @@ function alternarSilencio(L, avisar = true) {
 let zona = null;
 const saludados = new Set();
 function cambiarZona(z) {
-  if (zona && z.id === zona.id && z.L === zona.L) return;
+  if (zona && z.id === zona.id && z.L === zona.L && z.parte === zona.parte) return;
   zona = z; $("#zona").textContent = z.nombre; barraLocal();
+  // métricas: el local cuenta con su portal; cada piso de un gran pabellón es un lugar aparte
+  const Lz = z.L, M = Lz?.gran ? Lz.gran.m : Lz?.m;
+  metricas.entrar(Lz ? (Lz.gran ? `gran:${M.id}:${Lz.piso}` : `local:${M.id}`) : `zona:${z.id}`, { nombre: z.nombre, marca: M?.id || null });
   if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🪜 Sube por la rampa al mirador del árbol", 3600); }
   const L = z.L;
   if (L && !saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`¡Bienvenido a ${L.m.nombre}! Si necesitas algo, toca «Información» abajo.`, 3600); }
@@ -523,6 +534,7 @@ function imagen(m, p, s = 320) {
 
 // Ficha del producto en pantalla completa
 function verProducto(m, p) {
+  metricas.clic("producto", m.id);
   const caja = modal(`
     <div class="ficha" style="--c:${m.color}">
       <img class="ficha-img" src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}">
@@ -543,6 +555,7 @@ function verProducto(m, p) {
 
 // Imagen de la galería en grande (con flechas para pasar)
 function verCartel(L, k) {
+  metricas.clic("galeria", L.m.id);
   const m = L.m, items = m.galeria, it = items[k];
   const c = document.createElement("canvas"); c.width = 1200; c.height = 800;
   const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, 1200, 800);   // sin fondo, el JPG sale con orilla negra
@@ -565,6 +578,7 @@ function verCartel(L, k) {
 
 // Catálogo completo de la marca, con buscador
 function catalogo(m) {
+  metricas.clic("catalogo", m.id);
   const caja = modal(`
     <div class="cat" style="--c:${m.color}">
       <div class="cat-cab"><h2>${m.icono} ${esc(m.nombre)}</h2><p>${esc(m.giro)} · ${m.productos.length} productos</p>
@@ -581,6 +595,7 @@ function catalogo(m) {
 
 // Información del local (de Vórtice VR)
 function robotInfo(L) {
+  metricas.clic("informacion", L.m.id);
   const m = L.m, a = ARREGLOS[L.arreglo];
   const caja = modal(`
     <div class="robot" style="--c:${m.color}">
@@ -610,6 +625,7 @@ function robotInfo(L) {
 
 // Intercambio de contactos: la marca comparte el suyo; tú decides qué compartes (con tu permiso)
 function contacto(m, p = null) {
+  metricas.clic("solicitar_info", m.id);
   const c = m.contacto;
   const caja = modal(`
     <div class="contacto" style="--c:${m.color}">
@@ -644,7 +660,7 @@ function contacto(m, p = null) {
     if (whatsapp && whatsapp.replace(/\D/g, "").length < 10) return (err.textContent = "Revisa tu WhatsApp (10 dígitos o más).");
     if (!d.ok) return (err.textContent = "Para enviarla, acepta compartir tus datos con la marca.");
     const lista = leer(K.contactos, []); lista.push({ marca: m.id, producto: p?.id || null, nombre, correo, whatsapp, fecha: new Date().toISOString() });
-    localStorage.setItem(K.contactos, JSON.stringify(lista));
+    localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id);
     cerrarModal(); aviso(`✅ Tu tarjeta le llegó a ${m.nombre}`);
   };
 }
@@ -666,6 +682,7 @@ function editorArreglo(L) {
         <label><input type="radio" name="modo" value="solo"${L.modo === "solo" ? " checked" : ""}> Mostrar solo los que tengo, más grandes</label>
       </div>
       <p class="nota">Demo: el arreglo se guarda en este navegador. En la versión real lo decide la marca desde su portal.</p>
+      ${htmlMetricas(m)}
     </div>`);
   let arr = L.arreglo;
   const aplicar = () => {
@@ -677,6 +694,18 @@ function editorArreglo(L) {
   };
   $$("[data-a]", caja).forEach((b) => (b.onclick = () => { arr = b.dataset.a; $$("[data-a]", caja).forEach((x) => x.classList.toggle("sel", x === b)); aplicar(); }));
   $$("input[name=modo]", caja).forEach((r) => (r.onchange = aplicar));
+}
+
+// Métricas de la marca (demo: lo de este navegador; en la versión real, de todos los visitantes, en el portal del expositor)
+const CLICS = { pantalla: "Toques a pantallas", video_grande: "Videos abiertos en grande", video_completo: "Videos vistos completos", producto: "Productos vistos", catalogo: "Catálogo abierto", galeria: "Imágenes de la galería", informacion: "«Información»", solicitar_info: "«Solicitar información»", tarjeta_enviada: "Tarjetas recibidas" };
+function duracion(ms) { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`; }
+function htmlMetricas(m) {
+  const r = metricas.resumen(m.id);
+  const fila = (t, v) => `<div><small>${t}</small><b>${v}</b></div>`;
+  return `<h3>Métricas de ${esc(m.nombre)}</h3>
+    <div class="metricas">${fila("Entradas", r.entradas)}${fila("Visitantes distintos", r.visitantes)}${fila("Tiempo promedio", duracion(r.promedio))}${fila("Tiempo acumulado", duracion(r.ms))}</div>
+    <div class="metricas clics">${Object.entries(CLICS).map(([k, t]) => fila(t, r.clics[k] || 0)).join("")}</div>
+    <p class="nota">Demo: cuenta solo las visitas de este navegador. El local cuenta desde su portal (el frente con su piso de travertino).</p>`;
 }
 
 // ---------- medidor (con ?prueba) ----------
@@ -939,4 +968,4 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
