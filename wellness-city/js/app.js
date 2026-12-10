@@ -518,6 +518,41 @@ function sonarMilagro() {
   });
 }
 // el despegue del recorrido aéreo: un destello dorado en la pantalla y un arpegio de campanitas que sube
+// ---------- pasos (10 dic 2026, César: que se escuchen apenas, como identidad de que estás ahí) ----------
+// Un roce corto de ruido filtrado por cada paso, muy bajito, con un tono distinto según el piso: laja o caliza (locales, isla del
+// árbol, paseo), madera (terrazas, mirador, muelle, puentes: cuando vas arriba del suelo), arena (la playa) y pasto o sascab.
+// Al correr los pasos van más seguido y un poquito más fuertes. Cada paso varía tantito para que no suene a máquina.
+let ruidoPasos = null, fasePaso = 0, ladoPaso = 0;
+function pisoBajoYo() {
+  const p = yo.g.position, suelo = mundo.altura(p.x, p.z);
+  if (zona?.L) return "piedra";
+  if (p.y > 0.3 || p.z > 127) return "madera";                       // terrazas, rampa, puentes, muelle
+  if (p.z > 106 && Math.abs(p.x) < 90) return "arena";
+  const r = Math.hypot(p.x, p.z); if (r < 60 || suelo < -1) return "piedra";   // isla del árbol, paseo, auditorio
+  return "pasto";
+}
+const SONIDO_PISO = {
+  piedra: { tipo: "bandpass", f: 1700, q: 0.9, dur: 0.07, vol: 0.022 },
+  madera: { tipo: "bandpass", f: 520, q: 1.6, dur: 0.1, vol: 0.03 },
+  arena: { tipo: "highpass", f: 1400, q: 0.4, dur: 0.14, vol: 0.016 },
+  pasto: { tipo: "bandpass", f: 2600, q: 0.5, dur: 0.09, vol: 0.012 },
+};
+function sonarPaso(corre) {
+  if (!audio || audio.state !== "running") return;
+  if (!ruidoPasos) { const n = Math.floor(audio.sampleRate * 0.25), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; ruidoPasos = b; }
+  const S = SONIDO_PISO[pisoBajoYo()], t0 = audio.currentTime + 0.005, var1 = 0.85 + Math.random() * 0.3;
+  const src = audio.createBufferSource(); src.buffer = ruidoPasos; src.playbackRate.value = var1;
+  const fl = audio.createBiquadFilter(); fl.type = S.tipo; fl.frequency.value = S.f * (ladoPaso ? 1.08 : 0.94) * var1; fl.Q.value = S.q;
+  const g = audio.createGain(), vol = S.vol * (corre ? 1.35 : 1) * (0.8 + Math.random() * 0.35), dur = S.dur * (corre ? 0.8 : 1);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(fl).connect(g).connect(audio.destination); src.start(t0, Math.random() * 0.1); src.stop(t0 + dur + 0.02);
+  ladoPaso ^= 1;
+}
+function pasos(dt) {
+  if (!yo.andando || yo.llevado || yo.vuelo || elevando || mirador || sentado()) { fasePaso = 0.6; return; }
+  fasePaso += dt * (yo.corre ? 2.9 : 1.85);   // pasos por segundo
+  if (fasePaso >= 1) { fasePaso -= 1; sonarPaso(yo.corre); }
+}
 function magiaRecorrido() {
   const f = $("#destello"); f.classList.remove("on", "dorado"); void f.offsetWidth; f.classList.add("on", "dorado");
   if (!audio) return;
@@ -996,6 +1031,7 @@ function cuadro(ahora) {
   revisarSaliente();
   revisarSalienteGran();
   elevar(dt);
+  pasos(dt);
   pintarPisos();
   avesDelPanorama(dt);
   if (mirador && !recorrido.activo) enRecorrido(false);
