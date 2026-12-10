@@ -1165,9 +1165,23 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 40), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(0, top + 0.1, zp + 0.02); g.add(disco);
       logoCirculo(g, im, r - 0.07, 0, top + 0.1, zp + 0.09, 0); }
     // --- pérgola en dos alas: postes y vigas de teca, listones ondulados ---
-    const zA = dk.z0 + 0.35, zB2 = 1.0, yP = yT + 3.3;
+    const zA = dk.z0 + 0.35, zB2 = 1.0, yP = yT + 4.2, matTeca = typeof C.madera === "string" ? mat(C.madera) : C.madera;   // (antes los postes recibían el color y no se dibujaban: la pérgola flotaba)
     [-1, 1].forEach((s) => {
-      [2.75, 6.1].forEach((x) => [zA, zB2].forEach((z) => barra(new THREE.Vector3(s * x, yT, z), new THREE.Vector3(s * x, yP, z), 0.11, C.madera)));
+      [2.75, 6.1].forEach((x) => [zA, zB2].forEach((z) => {
+        barra(new THREE.Vector3(s * x, yT + 0.4, z), new THREE.Vector3(s * x, yP + 0.2, z), 0.13, matTeca);
+        caja(0.42, 0.4, 0.42, matMuro, s * x, yT + 0.2, z, { ...o, tam: 1.6 });                 // base de caliza
+        caja(0.46, 0.04, 0.46, matOro, s * x, yT + 0.42, z, o);
+        // ménsulas en diagonal de teca hacia la viga
+        barra(new THREE.Vector3(s * x, yP - 0.75, z), new THREE.Vector3(s * (x + (x < 4 ? 0.7 : -0.7)), yP + 0.05, z), 0.06, matTeca);
+      }));
+      // macetas colgantes de caliza con helechos, de la viga del frente
+      [3.5, 4.45, 5.4].forEach((x, k) => {
+        const yM = yP - 1.15 - (k % 2) * 0.3, pz = zB2;
+        barra(new THREE.Vector3(s * x, yM + 0.3, pz), new THREE.Vector3(s * x, yP, pz), 0.012, matOro);
+        const mac = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.17, 0.32, 18), matMuro); mac.position.set(s * x, yM + 0.16, pz); mac.userData.est = true; g.add(mac);
+        caja(0.4, 0.02, 0.4, matTierra, s * x, yM + 0.31, pz, o);
+        const p = w(s * x, pz); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yM + 0.3, e: 0.75, ry: Math.random() * 6.28 });
+      });
       [zA, zB2].forEach((z) => caja(3.65, 0.22, 0.16, C.madera, s * 4.42, yP + 0.11, z, o));
       for (let x = 2.85; x < 6.2; x += 0.3) caja(0.07, 0.12, zB2 - zA + 1.1, C.madera, s * x, yP + 0.3 + 0.16 * Math.sin(x * 2.1), (zA + zB2) / 2, o);
       // jardinera corrida atrás, solo en el ala sin escalinata (en la otra estorbaba la llegada)
