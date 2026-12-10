@@ -1229,7 +1229,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     L.puertaFuera = L.aMundo(0, zFr + (sl.gal ? 2.6 : 1.2)); L.puertaDentro = L.aMundo(0, D / 2 - 1.6);
     L.anteInfo = L.aMundo(P / 2 + 1.2, zFr + 1.4);
     // su portal: lo de enfrente de la puerta también es el local (suena su fachada, cuenta como visita)
-    L.enPortal = (wx, wz) => { const p = L.aLocal(wx, wz); return sl.gal ? Math.abs(p.x) < 5.15 && p.z > D / 2 - 0.2 && Math.hypot(wx, wz) > GAL.rIn - 0.3 : Math.abs(p.x) < W / 2 + 1.5 && p.z > zFr - 0.6 && p.z < zFr + 4; };   // donde te paras para pedir información
+    L.enPortal = (wx, wz) => { const p = L.aLocal(wx, wz); return sl.gal ? Math.abs(p.x) < 5.15 && p.z > D / 2 - 0.2 && p.z < D / 2 + 6 && Math.hypot(wx, wz) > GAL.rIn - 0.3 : Math.abs(p.x) < W / 2 + 1.5 && p.z > zFr - 0.6 && p.z < zFr + 4; };   // donde te paras para pedir información
     L.antePantalla = L.aMundo(0, L.pro ? -1.1 : -2.0);   // entre el monolito y la pantalla
     L.ante = (lado) => L.aMundo(lado * (W / 2 - 2.8), 0);
     // su rama (o raíz): sale del puente más cercano de su mitad, se abre y llega a su puerta
