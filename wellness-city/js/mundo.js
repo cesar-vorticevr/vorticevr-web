@@ -37,11 +37,24 @@ const LOCAL3D = {
     med: [0.452, 0.058, -0.228], atras: [0.276, 0.204, 0.1, 0.239], lados: null, medAtras: [0.452, 0.058, -0.219] },
 };
 // De noche: brillan las vetas de oro de las raíces y el vidrio se ve encendido por dentro (color de la textura medido en sRGB)
-function luzLocal(mt) {
+// det (opcional): foto de piedra que se repite cada ~1.4 m en metros del mundo (triplanar) y le da grano de cerca a un modelo
+// grande: Meshy da una sola textura de 2048 px y en un edificio de 20 m se ve borrosa. Se desvanece de lejos.
+function luzLocal(mt, det = null) {
   mt.emissive = new THREE.Color("#ffffff");
-  mt.customProgramCacheKey = () => "local3d";
+  mt.customProgramCacheKey = () => (det ? "local3d-det" : "local3d");
   mt.onBeforeCompile = (sh) => {
     sh.uniforms.uLuz = uLuz;
+    if (det) {
+      sh.uniforms.uDet = { value: det };
+      sh.vertexShader = "varying vec3 vMundo; varying vec3 vNm;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNm = normalize(mat3(modelMatrix) * objectNormal);`);
+      sh.fragmentShader = "uniform sampler2D uDet; varying vec3 vMundo; varying vec3 vNm;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        { vec3 w = pow(abs(normalize(vNm)), vec3(4.0)); w /= (w.x + w.y + w.z);
+          vec3 q = vMundo / 1.4;
+          float l = dot(texture2D(uDet, q.zy).rgb, vec3(0.333)) * w.x + dot(texture2D(uDet, q.xz).rgb, vec3(0.333)) * w.y + dot(texture2D(uDet, q.xy).rgb, vec3(0.333)) * w.z;
+          float lejos = smoothstep(14.0, 40.0, distance(vMundo, cameraPosition));
+          diffuseColor.rgb *= mix(clamp(1.0 + (l - 0.62) * 1.1, 0.72, 1.22), 1.0, lejos); }`);
+    }
     sh.fragmentShader = "uniform float uLuz;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
       { vec3 cL = diffuseColor.rgb, cS = pow(max(cL, vec3(0.0)), vec3(1.0 / 2.2)); float mx = max(cS.r, max(cS.g, cS.b)), mn = min(cS.r, min(cS.g, cS.b));
         float sat = (mx - mn) / max(mx, 1e-3), am = cS.g / max(cS.r, 1e-3);
@@ -196,7 +209,7 @@ function bloqueaLocal(x, z, y = 0) {
 // (sale por el costado izquierdo, rampa de x0 a x1 que sube por encima del barandal y las raíces, y luego plano hasta fin).
 export const GRAN = {
   S: 20, r: 111.5, nombres: ["Planta baja", "Piso 2", "Azotea"], pisos: [0.3, 5.94, 16.2],
-  pozos: [[0, 1.6], [0, 1.2], [0, 3.6]],
+  pozos: [[0, 1.6], [0, 1.2], [0, 3.6]], entrada: [0, 13.4],
   frente: { pant: [0, 12.28, 6.38, 6.25, 3.23], vert: [5.78, 12.49, 6.0, 1.52, 3.65], med: [0, 15.0, 6.64, 0.9] },
   atras: { pant: [0, 12.4, -10.05, 3.14, 2.5], med: [0, 15.25, -10.5, 0.85] },
   lados: { pant: [8.2, 12.38, -1.02, 4.4, 2.53] },
@@ -950,13 +963,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const matSoloSombra = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });   // no se ve; solo proyecta sombra   // los modelos de raíces (cargarLocales) y el jardín a su pie
   // un modelo por tipo, compartido; en compu con dos niveles (cerca y lejos), en celular solo el ligero
   // el modelo de Meshy como una sola malla: centrada en x y z, base en 0 y ancho S (como lo miden las herramientas de Blender)
-  const prepararModelo = (gltf, S) => {
+  const prepararModelo = (gltf, S, det = null) => {
     let malla = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((o) => { if (o.isMesh && !malla) malla = o; });
     const geo = malla.geometry.clone().applyMatrix4(malla.matrixWorld); geo.computeBoundingBox();
     const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), k = S / (bb.max.x - bb.min.x);
     geo.translate(-c.x, -bb.min.y, -c.z).scale(k, k, k); geo.computeBoundingSphere();
     const mt = malla.material; if (mt.map) mt.map.anisotropy = 8;
-    Object.assign(mt, { metalnessMap: null, metalness: 0, roughnessMap: null, roughness: 0.82 }); luzLocal(mt);
+    Object.assign(mt, { metalnessMap: null, metalness: 0, roughnessMap: null, roughness: 0.82 }); luzLocal(mt, det);
     return [geo, mt];
   };
   function cargarLocales() {
@@ -1136,8 +1149,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     [-1, 1].forEach((s) => { const [px, py, pz, w, h] = GRAN.lados.pant, pt = pantalla(g, ajusta(w, h), s * (px + 0.06), py, pz, { L: G, variante: 2, nombre: "Pantalla del costado", nota: G.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = (s * Math.PI) / 2; G.pantallas.push(pt); });
     // azotea: las dos pantallas del modelo (en diagonal, mirando a la pista) suenan solo arriba
     [-1, 1].forEach((s) => {
-      const [px, py, pz, w, h] = GRAN.azotea.pant, nx = -s * 0.7, nz = 0.71, pt = pantalla(g, ajusta(w, h), s * px + nx * 0.07, py, pz + nz * 0.07, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la azotea", nota: G.i * 3 + (s > 0 ? 1 : 2) });
-      pt.mesh.rotation.y = Math.atan2(nx, nz); G.niveles[2].pantallas.push(pt);
+      const [px, py, pz, w, h] = GRAN.azotea.pant, nx = -s * 0.7, nz = 0.71, sale = 0.6, an = ajusta(w, h) * 1.12, ry = Math.atan2(nx, nz);
+      const marco = new THREE.Group(); marco.position.set(s * px + nx * (sale - 0.08), py, pz + nz * (sale - 0.08)); marco.rotation.y = ry; g.add(marco);
+      caja(an + 0.5, (an * 9) / 16 + 0.5, 0.18, matMuro, 0, 0, 0, { padre: marco, solido: false, muro: false, tam: 3 });
+      [1, -1].forEach((v) => caja(an + 0.62, 0.08, 0.24, matOro, 0, v * ((an * 9) / 32 + 0.29), 0, { padre: marco, solido: false, muro: false }));
+      [1, -1].forEach((v) => caja(0.08, (an * 9) / 16 + 0.66, 0.24, matOro, v * (an / 2 + 0.29), 0, 0, { padre: marco, solido: false, muro: false }));
+      const pt = pantalla(g, an, s * px + nx * sale, py, pz + nz * sale, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la azotea", nota: G.i * 3 + (s > 0 ? 1 : 2) });
+      pt.mesh.rotation.y = ry; G.niveles[2].pantallas.push(pt);
     });
     // pista de la azotea: un resplandor que late con la música
     { const p = new THREE.Mesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), matPista); p.position.set(0, 16.72, -1.2); p.renderOrder = 2; g.add(p); }
@@ -1152,6 +1170,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       G.bloques.push({ x0: -w / 2 - 0.1, x1: w / 2 + 0.1, z0: zc - 0.35, z1: zc + 0.35, y0, y1: y0 + 3 });
     });
     // pozos de luz: un aro dorado en el piso y un haz suave (app.js te eleva al piso que elijas)
+    { const [px, pz] = GRAN.entrada, aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
+      aro.position.set(px, 0.06, pz); haz.position.set(px, 0.02, pz); aro.renderOrder = haz.renderOrder = 3; aro.scale.setScalar(1.25); haz.scale.set(1.25, 1.5, 1.25); g.add(aro, haz);
+      const p = G.aMundo(px, pz); G.entrada = { x: p.x, z: p.z }; letrero("Pozo de luz · sube a los 3 pisos", p.x, 4.3, p.z, 2.4); }
     GRAN.pozos.forEach(([px, pz], n) => {
       const y0 = n === 2 ? 16.3 : GRAN.pisos[n], aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
       aro.position.set(px, y0 + 0.04, pz); haz.position.set(px, y0, pz); aro.renderOrder = haz.renderOrder = 3; g.add(aro, haz);
@@ -1178,7 +1199,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const pisos = fetch(new URL("../modelos/locales/gran-pisos.json", import.meta.url).href).then((r) => r.json()).then((d) => grandes.forEach((G) => { G.pisos = d; })).catch((e) => console.warn("Gran: sin pisos", e));
     const cargas = ligero ? [cargador.loadAsync(url("gran-lejos"))] : [cargador.loadAsync(url("gran")), cargador.loadAsync(url("gran-lejos"))];
     return Promise.all([pisos, Promise.all(cargas).then(([alta, lejos]) => {
-      const A = prepararModelo(alta, GRAN.S), B = lejos ? prepararModelo(lejos, GRAN.S) : null;
+      const det = ligero ? null : foto("chukum"), A = prepararModelo(alta, GRAN.S, det), B = lejos ? prepararModelo(lejos, GRAN.S) : null;
       grandes.forEach((G) => {
         const malla = (P) => { const o = new THREE.Mesh(P[0], P[1]); o.castShadow = sombras; o.receiveShadow = sombras; return o; };
         let o; if (B) {

@@ -764,24 +764,39 @@ function revisarSaliente() {
 // te bajan al pasto, igual que desde el mirador del árbol.
 let elevando = null;
 const btnPisos = $("#pisos");
+// el pabellón y el piso donde estás: adentro, por la zona; afuera, si estás junto al pozo de luz de la entrada (piso -1)
+function dondePisos() {
+  const L = zona?.L; if (L?.gran) return { G: L.gran, piso: L.piso };
+  const p = yo.g.position; if (p.y > 2) return null;
+  for (const G of mundo.grandes) if (G.entrada && Math.hypot(p.x - G.entrada.x, p.z - G.entrada.z) < 6) return { G, piso: -1 };
+  return null;
+}
+function enPozo() {
+  const d = dondePisos(); if (!d) return false;
+  const p = yo.g.position, [px, pz] = d.piso < 0 ? mundo.GRAN.entrada : mundo.GRAN.pozos[d.piso], q = d.G.aMundo(px, pz);
+  return Math.hypot(p.x - q.x, p.z - q.z) < 1.3;
+}
 function pintarPisos() {
-  const L = zona?.L, ver = !!L?.gran && !mirador && !viendo;
+  const L = dondePisos(), ver = !!L && !mirador && !viendo;
   if (btnPisos.hidden === ver) btnPisos.hidden = !ver;
   if (!ver) return;
+  const pulsa = !elevando && enPozo();
+  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("✨ Estás en el pozo de luz: elige a qué piso", 2600);
+  btnPisos.classList.toggle("pulsa", pulsa);
   btnPisos.querySelectorAll("[data-piso]").forEach((b) => { const act = +b.dataset.piso === L.piso; b.classList.toggle("activo", act); b.setAttribute("aria-current", act ? "true" : "false"); b.disabled = !!elevando; });
 }
 btnPisos.querySelectorAll("[data-piso]").forEach((b) => (b.onclick = () => irAPiso(+b.dataset.piso)));
 function irAPiso(n) {
-  const L = zona?.L; if (!L?.gran || elevando || recorrido.activo) return;
+  const L = dondePisos(); if (!L || elevando || recorrido.activo) return;
   if (n === L.piso) return aviso(`Ya estás en ${mundo.GRAN.nombres[n].toLowerCase()}`);
   activarAudio(); cerrarModal(); panelGestos.hidden = true;
-  const G = L.gran, [px, pz] = mundo.GRAN.pozos[L.piso], p = G.aMundo(px, pz);
+  const G = L.G, [px, pz] = L.piso < 0 ? mundo.GRAN.entrada : mundo.GRAN.pozos[L.piso], p = G.aMundo(px, pz);
   aviso(`✨ Ve al pozo de luz: te llevo a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
   aro.visible = false;
   yo.irA({ x: p.x, z: p.z }, () => {
     const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = n === 2 ? mundo.altura(q.x, q.z, 16.3) : mundo.GRAN.pisos[n];
     yo.llevar(true); magiaRecorrido();
-    elevando = { t: 0, y0: yo.g.position.y, x0: yo.g.position.x, z0: yo.g.position.z, x1: q.x, z1: q.z, y1, sube: n > L.piso, n, G };
+    elevando = { t: 0, y0: yo.g.position.y, x0: yo.g.position.x, z0: yo.g.position.z, x1: q.x, z1: q.z, y1, sube: n > L.piso, n, G };   // L.piso -1: el pozo de la entrada
   });
 }
 function elevar(dt) {

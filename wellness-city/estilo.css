@@ -225,3 +225,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pisos button.activo { color: #fffaf0; background: linear-gradient(135deg, #c9a25a, #a87d36); border-color: #f3d79a; box-shadow: 0 0 14px rgba(240,200,120,.7); }
 .pisos button:disabled { opacity: .6; cursor: default; }
 @media (max-width: 560px) { .pisos { right: 8px; top: 40%; } .pisos button { min-width: 88px; padding: 8px; font-size: .72rem; } }
+.pisos.pulsa { animation: pisos-pulsa 1.4s ease-in-out infinite; }
+.pisos.pulsa button:not(.activo) { background: rgba(255,240,205,.95); }
+@keyframes pisos-pulsa { 50% { box-shadow: var(--sombra), 0 0 26px 6px rgba(255,205,120,.75); } }
+@media (prefers-reduced-motion: reduce) { .pisos.pulsa { animation: none; } }
