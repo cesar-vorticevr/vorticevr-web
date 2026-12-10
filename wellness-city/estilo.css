@@ -320,3 +320,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sala-barra button.off { background: color-mix(in srgb, var(--oro) 28%, white); border-color: var(--oro); }
 .inmersivo:not(.despierto) .sala-barra { opacity: 0; filter: blur(6px); visibility: hidden; pointer-events: none; transition: opacity .6s ease, filter .6s ease, visibility 0s .6s; }
 .sala-barra { transition: opacity .45s ease, filter .45s ease, visibility 0s; }
+
+/* avisos de lujo, sin emojis (10 dic 2026, César: nada de stickers) */
+.aviso { background: rgba(255, 250, 243, .62); color: var(--tinta); border: 1px solid rgba(201, 162, 90, .6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 999px; padding: 9px 22px; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 1.08rem; font-weight: 500; letter-spacing: .01em; box-shadow: 0 8px 26px rgba(47, 39, 33, .16); }
+/* frase de apoyo al lanzarte: letra grande, flota y se desvanece */
+.frase-apoyo { position: fixed; z-index: 30; left: 50%; top: 22%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; pointer-events: none; text-align: center; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: clamp(1.4rem, 3.6vw, 2.3rem); font-weight: 500; color: #fffaf3; text-shadow: 0 2px 18px rgba(47, 39, 33, .55), 0 0 2px rgba(47, 39, 33, .4); animation: frase 4.6s ease-in-out forwards; max-width: 88vw; }
+.frase-apoyo i { flex: 0 0 auto; width: 46px; height: 1px; background: linear-gradient(90deg, transparent, #e2c27a, transparent); position: relative; }
+.frase-apoyo i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: #e2c27a; transform: translate(-50%, -50%) rotate(45deg); }
+@keyframes frase { 0% { opacity: 0; transform: translate(-50%, 14px); filter: blur(6px); } 16% { opacity: 1; transform: translate(-50%, 0); filter: blur(0); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -12px); filter: blur(4px); } }
+@media (prefers-reduced-motion: reduce) { .frase-apoyo { animation: none; } }
+
+/* sentarse: botón redondo discreto a la izquierda de Gestos, solo cerca de una banca o cojín */
+.sentar { position: fixed; z-index: 11; right: 86px; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 8px); width: 50px; height: 50px; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 0; background: rgba(255, 250, 243, .82); border: 1px solid rgba(201, 162, 90, .55); box-shadow: var(--sombra); backdrop-filter: blur(8px); animation: sube2 .3s ease-out; }
+.sentar[hidden] { display: none; }
+.sentar svg { width: 22px; height: 22px; fill: none; stroke: #a9823d; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sentar small { font-family: Cinzel, serif; font-size: .5rem; letter-spacing: .06em; color: var(--tinta); }
+.inmersivo:not(.despierto) .sentar { opacity: 0; visibility: hidden; pointer-events: none; }

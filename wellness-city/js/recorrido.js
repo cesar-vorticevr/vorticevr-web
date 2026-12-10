@@ -81,7 +81,7 @@ function crearMagia(scene, { ligero }) {
   };
 }
 
-export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = () => {}, alMagia = () => {} }) {
+export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = () => {}, alMagia = () => {}, alSaltar = () => {} }) {
   let r = null;
   const magia = crearMagia(scene, { ligero });
 
@@ -120,7 +120,6 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
       d.g.position.copy(d.desde); d.prev = d.g.position.clone(); d.ultima = new THREE.Vector3();
     });
     r = { S, curva, largo: curva.getLength(), s: 0, t: 0, ps, avisados: new Set(), regresa: false, fin: 0, estallo: false };
-    alAvisar("🕊️ Llegan las palomas…", 3500);
     return true;
   }
   function regresar() {
@@ -128,7 +127,6 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
     r.regresa = true;
     const p = r.curva.getPointAt(Math.min(1, r.s / r.largo));
     r.curva = rutaCorta(p, r.S); r.largo = r.curva.getLength(); r.s = 0;
-    alAvisar("🕊️ Las palomas te regresan", 3000);
   }
 
   // Saltar desde la saliente del mirador: saltas hacia afuera, caes un momento y, en corto, llegan las palomas, te agarran y te
@@ -155,7 +153,7 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
     });
     r = { S, curva, largo: curva.getLength(), s: 0, t: 0, ps, avisados: new Set(mundo.destinos.map((d) => d.nombre)), regresa: true, fin: 0, estallo: false,
       salto: { bal, llegan: LLEGAN_SALTO } };
-    alAvisar("🕊️ ¡Las palomas te atrapan!", 3000);
+    alSaltar();   // una frase de apoyo (app.js), ya no el aviso
     return true;
   }
 
@@ -212,7 +210,7 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
         const vel = r.salto ? Math.min(4.2, 2.2 + hecho * 0.6, Math.sqrt(2 * 0.7 * falta) + 0.3)
           : Math.min(VEL, Math.sqrt(2 * ACEL * hecho) + 0.6, Math.sqrt(2 * ACEL * falta) + 0.35);
         r.s = Math.min(r.largo, r.s + vel * dt);
-        if (r.s >= r.largo - 0.01) { r.fin = r.t; alAvisar("🕊️ De vuelta en tierra", 2500); }
+        if (r.s >= r.largo - 0.01) { r.fin = r.t; }
       }
       const u = r.s / r.largo;
       r.curva.getPointAt(u, pos);
@@ -227,7 +225,7 @@ export function crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar = (
       // lo que vas viendo
       for (const d of mundo.destinos) {
         if (r.s < 30 || r.avisados.has(d.nombre) || Math.hypot(d.x - p.x, d.z - p.z) > 42) continue;
-        r.avisados.add(d.nombre); alAvisar(`${d.icono} ${d.nombre}`, 3200);
+        r.avisados.add(d.nombre);
       }
     } else {
       // al final bajas al piso y las palomas se van

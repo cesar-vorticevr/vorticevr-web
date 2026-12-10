@@ -1007,7 +1007,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
 
   // ---------- locales ----------
-  const modelosLocal = [], plantasLocales = [], cojinesTerr = [];
+  const modelosLocal = [], plantasLocales = [], cojinesTerr = [], asientos = [];   // asientos: { x, z, y, mira: {x, z}, piso }
   const matSoloSombra = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });   // no se ve; solo proyecta sombra   // los modelos de raíces (cargarLocales) y el jardín a su pie
   // un modelo por tipo, compartido; en compu con dos niveles (cerca y lejos), en celular solo el ligero
   // el modelo de Meshy como una sola malla: centrada en x y z, base en 0 y ancho S (como lo miden las herramientas de Blender)
@@ -1178,7 +1178,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     });
     // cojines de lino frente a la pantalla
     const lino = ["#efe6d4", "#dccbaa", "#c9a27a", "#e9dcc3"];
-    [-1.7, 0, 1.7].forEach((x, i) => [0.4, 2.0].forEach((z, j) => { const p = w(x, z); cojinesTerr.push([p.x, yT + 0.1, p.z, L.ry + (i - 1) * 0.15, lino[(i + j * 2) % 4]]); }));
+    const miraT = w(0, dk.z0 + 0.45);
+    [-1.7, 0, 1.7].forEach((x, i) => [0.4, 2.0].forEach((z, j) => { const p = w(x, z); cojinesTerr.push([p.x, yT + 0.1, p.z, L.ry + (i - 1) * 0.15, lino[(i + j * 2) % 4]]); asientos.push({ x: p.x, z: p.z, y: yT, mira: miraT, piso: true }); }));
     // jardín al pie: calatheas y helechos junto a la puerta, pachiras atrás
     [-1, 1].forEach((s) => {
       [[s * (P / 2 + 0.9), dk.z1 + 0.3, "calathea", 1.4], [s * 4.9, dk.z1 + 0.5, "helecho", 1.5], [s * 7.2, dk.z0 - 1.2, "pachira", 2.6]].forEach(([lx, lzz, tipo, ee]) => {
@@ -2277,6 +2278,14 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
 
   // ---------- zonas, rutas y lugares ----------
   const enGaleria = (x, z) => { const r = Math.hypot(x, z), a = Math.atan2(z, x); if (r < GAL.rIn - 2.5 || r > GAL.rOut) return null; return GAL.centros.find(([c]) => Math.abs(difAng(c, a)) < GAL.paso + 3 * GAL.ancho)?.[1] || null; };
+  // ¿Hay dónde sentarse cerca? Bancas de los locales Pro y cojines de las terrazas (10 dic 2026, César: sentarse en cualquier sitio así)
+  let bancasListas = false;
+  function asientoCerca(x, z, y = 0, rMax = 2.6) {
+    if (!bancasListas) { bancasListas = true; for (const L of locales) for (const b of L.bancas || []) { const p = L.aMundo(b.x, b.z); asientos.push({ x: p.x, z: p.z, y: 0, mira: L.aMundo(b.mx, b.mz), piso: false }); } }
+    let mejor = null, dm = rMax;
+    for (const s of asientos) { if (Math.abs(s.y - y) > 1.2) continue; const d = Math.hypot(s.x - x, s.z - z); if (d < dm) { dm = d; mejor = s; } }
+    return mejor;
+  }
   function zonaDe(x, z, y = 0) {
     const G = granEn(x, z);
     if (G && G.dentro(x, z)) { const n = G.pisoDe(y); return { id: "local", parte: "dentro", nombre: `${G.m.nombre} · ${GRAN.nombres[n]}`, L: G.niveles[n] }; }
@@ -2468,5 +2477,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { asientoCerca, grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }

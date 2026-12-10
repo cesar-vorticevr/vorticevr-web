@@ -68,14 +68,14 @@ const palomas = crearPalomas(scene, mundo, { ligero, sombras, grupos: nParam("pa
 // con los venados y los flamencos también chocas (los demás animales vuelan o nadan)
 Promise.resolve(venados.listo).then(() => venados.venados.forEach((v) => mundo.cuerpos.push({ p: v.g.position, r: 0.6 }))).catch(() => {});
 Promise.resolve(fauna.listo).then(() => fauna.flamencos.forEach((f) => mundo.cuerpos.push({ p: f.g.position, r: 0.3 }))).catch(() => {});
-const recorrido = crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar: (t, ms) => aviso(t, ms), alMagia: magiaRecorrido });   // recorrido aéreo con las palomas
+const recorrido = crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar: (t, ms) => aviso(t, ms), alMagia: magiaRecorrido, alSaltar: () => fraseApoyo() });   // recorrido aéreo con las palomas
 const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
 const mariposas = crearMariposas(scene, { yo, gente, ligero, camara: camera });
 const colibries = crearColibries(scene, { ligero, cantidad: params.has("colibries") ? +params.get("colibries") : undefined });   // de día, en las jardineras del borde   // de noche te acompañan y alumbran tu camino
 const milagro = crearMilagro({
   scene, mundo, venados, gente, reloj, ligero, noche: () => ciclo.E.noche,
-  alEmpezar: () => { aviso("✨ Son las 4:20: el árbol de la vida florece", 6000); sonarMilagro(); },
-  alTerminar: () => aviso("🌳 El árbol de la vida vuelve a descansar", 3000),
+  alEmpezar: () => sonarMilagro(),
+  alTerminar: () => {},
 });
 // la hora de la isla (México), arriba
 const relojEl = $("#reloj"); let relojTxt = "";
@@ -85,9 +85,9 @@ function pintarReloj() { const txt = `🕐 ${textoHora(ciclo.hora)} · México`;
 let avisoMariposas = false;
 function volarEnMilagro() {
   const k = milagro.activo ? milagro.levita : 0;
-  if (milagro.activo && !avisoMariposas && milagro.tiempo > 2) { avisoMariposas = true; aviso("🦋 Llegan las mariposas…", 4000); }
+  if (milagro.activo && !avisoMariposas && milagro.tiempo > 2) { avisoMariposas = true; }
   if (!milagro.activo) avisoMariposas = false;
-  if (k > 0.001 && !milagro.bajando && !yo.vuelo && !recorrido.activo) { yo.volar(true); aviso("✨ Las mariposas te elevan: vuela por la isla", 4500); }
+  if (k > 0.001 && !milagro.bajando && !yo.vuelo && !recorrido.activo) { yo.volar(true); }
   if (yo.vuelo) { yo.vuelo.k = k; if (milagro.bajando || !milagro.activo) yo.volar(false); }
   yo.brillar(milagro.activo ? Math.pow(k, 1.5) * 0.9 : 0);   // arriba brillas muchísimo
 }
@@ -133,8 +133,29 @@ btnSentarse.onclick = () => {
   });
 };
 const sentado = () => !!viendo && !viendo.llegando && yo.expresion === "SentadoPiso";
+// Sentarse en bancas y cojines (10 dic 2026, César): cerca de uno sale un botón redondo junto a Gestos; caminas, te sientas mirando
+// al centro (monolito o pantalla) y al moverte te levantas.
+const btnSentar = document.createElement("button"); btnSentar.id = "sentar"; btnSentar.className = "sentar"; btnSentar.hidden = true; btnSentar.setAttribute("aria-label", "Sentarse");
+btnSentar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13.5c0-1.2 1-2 2.2-2h9.6c1.2 0 2.2.8 2.2 2V15H5z"/><path d="M6.5 11.5V8.2C6.5 6.4 8 5 9.8 5h4.4c1.8 0 3.3 1.4 3.3 3.2v3.3M6.5 15v3.5M17.5 15v3.5"/></svg><small>Sentarse</small>';
+document.body.appendChild(btnSentar);
+let asientoMio = null;
+btnSentar.onclick = () => {
+  if (yo.expresion === "SentadoBanca" || yo.expresion === "SentadoPiso") { yo.expresion = null; return; }
+  const p = yo.g.position, s = mundo.asientoCerca(p.x, p.z, p.y); if (!s) return;
+  asientoMio = s; aro.visible = false;
+  yo.camino = [{ x: s.x, z: s.z }]; yo.correrCamino = false;
+  yo.alLlegar = () => { yo.g.rotation.y = Math.atan2(s.mira.x - s.x, s.mira.z - s.z); yo.expresar(s.piso ? "SentadoPiso" : "SentadoBanca"); };
+};
+function revisarSentar() {
+  const p = yo.g.position, sent = yo.expresion === "SentadoBanca" || (asientoMio && yo.expresion === "SentadoPiso");
+  const ver = !mirador && !viendo && (sent || (!yo.camino.length && !!mundo.asientoCerca(p.x, p.z, p.y)));
+  if (btnSentar.hidden === ver) btnSentar.hidden = !ver;
+  const t = sent ? "Levantarse" : "Sentarse"; if (btnSentar.lastChild.textContent !== t) btnSentar.lastChild.textContent = t;
+  if (!sent && asientoMio && !yo.camino.length && !yo.alLlegar) asientoMio = null;
+}
 const enTerraza = () => { const p = yo.g.position, r = Math.hypot(p.x, p.z); return Math.abs(p.y - MIRADOR.y1) < 0.4 && r < MIRADOR.ri + 0.2; };
 function revisarAsiento() {
+  revisarSentar();
   if (viendo && (viendo.llegando ? !yo.camino.length && !yo.alLlegar : yo.expresion !== "SentadoPiso")) { viendo = null; yo.g.userData.alturaCara = 1.7; ajustar(); }
   const terraza = !mirador && enTerraza();
   const ver = terraza || !mirador && !!zona && (zona.id === "auditorio" || zona.id === "escenario");
@@ -318,7 +339,7 @@ function tocar(cx, cy) {
       return enLocal(L, L.ante(u.lado), () => verCartel(L, k));
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
-    if (u.tipo === "evento") return aviso("📺 Eventos en vivo: se transmiten en el auditorio y en el escenario chico");
+    if (u.tipo === "evento") return aviso("Eventos en vivo: se transmiten en el auditorio y en el escenario chico");
   }
   // el suelo tiene desniveles (gradas, playa): se busca el punto en dos pasos
   sueloPlano.constant = -yo.g.position.y;
@@ -435,7 +456,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && vgPt) cerrarGrand
 function alternarSilencio(L, avisar = true) {
   L.silencio = !L.silencio; silencio[L.m.id] = L.silencio; localStorage.setItem(K.silencio, JSON.stringify(silencio));
   if (L.silencio && elegida?.L === L) elegida = null;
-  barraLocal(); if (avisar) aviso(L.silencio ? `🔇 ${L.m.nombre} en silencio` : `🔊 ${L.m.nombre} con sonido`);
+  barraLocal(); if (avisar) aviso(L.silencio ? `${L.m.nombre} en silencio` : `${L.m.nombre} con sonido`);
 }
 
 // ---------- interfaz ----------
@@ -447,9 +468,7 @@ function cambiarZona(z) {
   // métricas: el local cuenta con su portal; cada piso de un gran pabellón es un lugar aparte
   const Lz = z.L, M = Lz?.gran ? Lz.gran.m : Lz?.m;
   metricas.entrar(Lz ? (Lz.gran ? `gran:${M.id}:${Lz.piso}` : `local:${M.id}`) : `zona:${z.id}`, { nombre: z.nombre, marca: M?.id || null });
-  if (z.id === "isla" && !saludados.has("isla")) { saludados.add("isla"); aviso("🪜 Sube por la rampa al mirador del árbol", 3600); }
   const L = z.L;
-  if (L && !saludados.has(L.m.id)) { saludados.add(L.m.id); aviso(`¡Bienvenido a ${L.m.nombre}! Si necesitas algo, toca «Información» abajo.`, 3600); }
 }
 function barraLocal() {
   const L = zona?.L, b = $("#local-barra");
@@ -506,7 +525,17 @@ function magiaRecorrido() {
     o.start(t0); o.stop(t0 + 1.7);
   });
 }
+// Frases de apoyo al lanzarte de una saliente (10 dic 2026, César: en vez del aviso «¡Las palomas te atrapan!»): una distinta cada vez
+const FRASES_APOYO = ["Suéltate: siempre hay algo que te sostiene", "Soltar también es avanzar", "Respira. El aire también te sostiene",
+  "Déjate cuidar", "Lo que te sostiene no siempre se ve", "Cada salto empieza con un respiro", "Confía: nunca caes sin apoyo",
+  "Apoyarte en otros también es fuerza", "Aquí te sostenemos", "Vuela ligero: deja atrás lo que pesa", "Tu calma es tu mejor red", "Quien confía, vuela"];
+function fraseApoyo() {
+  const i = (leer("wcb-frase", -1) + 1) % FRASES_APOYO.length; localStorage.setItem("wcb-frase", JSON.stringify(i));
+  const el = document.createElement("div"); el.className = "frase-apoyo"; el.innerHTML = `<i></i><span>${FRASES_APOYO[i]}</span><i></i>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 4600);
+}
 function aviso(t, ms = 2400) {
+  t = String(t).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim(); if (!t) return;
   const el = document.createElement("div"); el.className = "aviso"; el.textContent = t;
   $("#avisos").appendChild(el); setTimeout(() => el.remove(), ms);
 }
@@ -538,7 +567,7 @@ function fotoBoton() { const id = yo.personaje?.id || leer(K.personaje, null) ||
 const panelGestos = $("#gestos");
 panelGestos.innerHTML = `
   <small class="g-titulo">Gestos</small>
-  <div class="g-fila">${GESTOS.filter(([c]) => ["Saludar", "Corazon", "Reverencia", "Festejar", "Encogerse"].includes(c)).map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}<button data-clip="bailar">Bailar</button></div>
+  <div class="g-fila">${GESTOS.filter(([c]) => ["Saludar", "Corazon", "Reverencia", "Festejar", "Encogerse"].includes(c)).map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}<button data-clip="bailar">Bailar</button><button data-clip="SentadoPiso">Sentarse</button></div>
   <button class="g-personaje" data-personaje>Cambiar personaje</button>
   <p class="nota">Muévete para terminar el gesto o el baile<span class="solo-compu"> · Shift para correr</span></p>`;
 $("#expresar").onclick = () => { panelGestos.hidden = !panelGestos.hidden; activarAudio(); };
@@ -696,7 +725,7 @@ function contacto(m, p = null) {
     if (!d.ok) return (err.textContent = "Para enviarla, acepta compartir tus datos con la marca.");
     const lista = leer(K.contactos, []); lista.push({ marca: m.id, producto: p?.id || null, nombre, correo, whatsapp, fecha: new Date().toISOString() });
     localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id);
-    cerrarModal(); aviso(`✅ Tu tarjeta le llegó a ${m.nombre}`);
+    cerrarModal(); aviso(`Tu tarjeta le llegó a ${m.nombre}`);
   };
 }
 
@@ -841,7 +870,7 @@ function revisarSaliente() {
   const p = yo.g.position;
   if (Math.abs(p.y - MIRADOR.y1) > 0.4 || !enSaliente(p.x, p.z)) { if (Math.hypot(p.x, p.z) < MIRADOR.ri - 1) avisoSaliente = false; return; }
   const k = avanceSaliente(p.x, p.z);
-  if (!avisoSaliente && k > 0.15) { avisoSaliente = true; aviso("🕊️ Camina hasta la punta y salta: las palomas te bajan", 4200); }
+  if (!avisoSaliente && k > 0.15) { avisoSaliente = true; aviso("Camina hasta la punta y suéltate", 3600); }
   if (k > 0.83 && yo.andando) {
     activarAudio(); cerrarModal(); panelGestos.hidden = true; aro.visible = false;
     if (!recorrido.saltar(dirSaliente(), aterrizaje())) return;
@@ -872,7 +901,7 @@ function pintarPisos() {
   if (btnPisos.hidden === ver) btnPisos.hidden = !ver;
   if (!ver) return;
   const pulsa = !elevando && enPozo();
-  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("✨ Estás en el portal elevador: elige a qué piso", 2600);
+  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("Portal elevador: elige a qué piso", 2600);
   btnPisos.classList.toggle("pulsa", pulsa);
   btnPisos.querySelectorAll("[data-piso]").forEach((b) => { const act = +b.dataset.piso === L.piso; b.classList.toggle("activo", act); b.setAttribute("aria-current", act ? "true" : "false"); b.disabled = !!elevando; });
 }
@@ -882,7 +911,7 @@ function irAPiso(n) {
   if (n === L.piso) return aviso(`Ya estás en ${mundo.GRAN.nombres[n].toLowerCase()}`);
   activarAudio(); cerrarModal(); panelGestos.hidden = true;
   const G = L.G, [px, pz] = L.piso < 0 ? mundo.GRAN.entrada : mundo.GRAN.pozos[L.piso], p = G.aMundo(px, pz);
-  aviso(`✨ Ve al portal elevador: te llevo a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
+  aviso(`Ve al portal elevador para subir a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
   aro.visible = false;
   yo.irA({ x: p.x, z: p.z }, () => {
     const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = n === 2 ? mundo.altura(q.x, q.z, 12.3) : mundo.GRAN.pisos[n];
@@ -912,7 +941,7 @@ function revisarSalienteGran() {
   if (mirador || elevando || yo.vuelo || viendo) return;
   const p = yo.g.position, s = enSalienteGran(p.x, p.z, p.y);
   if (!s) { if (zona?.L?.piso !== 2) avisoSalGran = false; return; }
-  if (!avisoSalGran && s.k > 0.2) { avisoSalGran = true; aviso("🕊️ Camina hasta la punta y lánzate: las palomas te bajan", 4200); }
+  if (!avisoSalGran && s.k > 0.2) { avisoSalGran = true; aviso("Camina hasta la punta y suéltate", 3600); }
   if (s.k > 0.86 && yo.andando) {
     activarAudio(); cerrarModal(); panelGestos.hidden = true; aro.visible = false;
     const d = { x: -s.G.cos, z: s.G.sin };   // hacia afuera del costado izquierdo

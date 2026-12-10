@@ -324,6 +324,8 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
         pieza(geoSector(r - 0.29, r + 0.12, a0 + 0.02, a1 - 0.02, 0.1), m.lino).position.y = 0.42;
         const am = (a0 + a1) / 2, cx = r * Math.cos(am), cz = r * Math.sin(am);
         solidoInv(g, 0.8, 2 * r * Math.sin((a1 - a0) / 2), cx, mz + cz, -am);
+        // lugares para sentarse (mundo.asientoCerca): de pie frente a la banca, mirando al monolito
+        L.bancas ||= []; for (let a = a0 + 0.1; a < a1 - 0.05; a += 0.62 / r) L.bancas.push({ x: (r - 0.45) * Math.cos(a), z: mz + (r - 0.45) * Math.sin(a), mx: 0, mz });
       }
     } else {
       [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), -(D / 2 - 0.75), "palma", 1));
