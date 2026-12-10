@@ -833,7 +833,7 @@ const PREGUNTAS = [
   ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
     <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los grandes pabellones o al muelle.</li>
-    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>portal elevador</b>; en la terraza hay una saliente para lanzarte y las palomas te bajan.</li>
+    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>elevador</b> de vidrio de la esquina, o subes por la escalinata; en la azotea hay una saliente para lanzarte y las palomas te bajan.</li>
     <li>El botón de <b>tu personaje</b>, abajo a la derecha: gestos (saludar, corazón, reverencia…) y cambiar de personaje.</li>
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
@@ -905,7 +905,7 @@ function pintarPisos() {
   if (btnPisos.hidden === ver) btnPisos.hidden = !ver;
   if (!ver) return;
   const pulsa = !elevando && enPozo();
-  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("Portal elevador: elige a qué piso", 2600);
+  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("Elevador: elige a qué piso", 2600);
   btnPisos.classList.toggle("pulsa", pulsa);
   btnPisos.querySelectorAll("[data-piso]").forEach((b) => { const act = +b.dataset.piso === L.piso; b.classList.toggle("activo", act); b.setAttribute("aria-current", act ? "true" : "false"); b.disabled = !!elevando; });
 }
@@ -915,13 +915,16 @@ function irAPiso(n) {
   if (n === L.piso) return aviso(`Ya estás en ${mundo.GRAN.nombres[n].toLowerCase()}`);
   activarAudio(); cerrarModal(); panelGestos.hidden = true;
   const G = L.G, [px, pz] = L.piso < 0 ? mundo.GRAN.entrada : mundo.GRAN.pozos[L.piso], p = G.aMundo(px, pz);
-  aviso(`Ve al portal elevador para subir a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
+  aviso(`Ve al elevador para ir a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
   aro.visible = false;
-  yo.irA({ x: p.x, z: p.z }, () => {
-    const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = n === 2 ? mundo.altura(q.x, q.z, 12.3) : mundo.GRAN.pisos[n];
+  const llegar = () => {
+    const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = mundo.GRAN.pisos[n];
     yo.llevar(true); magiaRecorrido();
     elevando = { t: 0, y0: yo.g.position.y, x0: yo.g.position.x, z0: yo.g.position.z, x1: q.x, z1: q.z, y1, sube: n > L.piso, n, G };   // L.piso -1: el pozo de la entrada
-  });
+  };
+  // cerca del elevador vas derecho (en el mismo piso no hay nada en medio); lejos, por la ruta de siempre
+  const yp = yo.g.position;
+  if (Math.hypot(yp.x - p.x, yp.z - p.z) < 14) { yo.camino = [{ x: p.x, z: p.z }]; yo.alLlegar = llegar; yo.correrCamino = false; } else yo.irA({ x: p.x, z: p.z }, llegar);
 }
 function elevar(dt) {
   if (!elevando) return;

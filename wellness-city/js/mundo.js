@@ -218,63 +218,57 @@ function bloqueaLocal(x, z, y = 0) {
   if (y > 12) return false;   // volando
   return nivelLocal(x, z, y) === null;
 }
-// ---------- grandes pabellones de 3 pisos (v4, docs/meshy/mundo-wc/locales-v4/; van donde estaban los jardines) ----------
-// En metros del modelo escalado a S de ancho: x centrado, z centrado (el frente, +z, mira al árbol), base en 0. Medido con rayos
-// en Blender: pisos (tools/local-pisos.py → gran-pisos.json) y paneles negros de las pantallas (x, y, z, ancho, alto).
-// Por dentro el modelo es un salón de 12 m: la losa del piso 2 (LOSA_GRAN, contorno medido desde el centro cada 6°, el 0 al
-// frente) es de código. pisos: planta baja, piso 2 (losa) y azotea (plana, con el domo atrás y dos pantallas en pedestal).
-// pozos: el pozo de luz de cada piso (x, z): ahí te elevas al piso que elijas. sal: la saliente de la azotea para lanzarte
-// (sale por el costado izquierdo, rampa de x0 a x1 que sube por encima del barandal, y luego plano hasta fin).
+// ---------- grandes pabellones de 3 pisos, en código (10 dic 2026, concepto aprobado por César; antes el modelo v4 de Meshy) ----------
+// En metros del pabellón: x centrado, z centrado (el frente, +z, mira al árbol), base en 0. Planta baja de 18 × 14 m con portal de
+// columnas al frente; encima, el balcón corrido de teca (5.5 m) y el piso 2 remetido (15 × 10.5 m, con dos puertas); arriba la azotea
+// verde (11 m) con pérgola, jardineras, cojines, su pantalla y la saliente para lanzarte (costado izquierdo). Se sube por la escalinata
+// imperial del frente (dos tramos a los lados, al balcón) y por la escalera del costado derecho (del balcón a la azotea), o por el
+// elevador de vidrio y oro de la esquina del frente izquierda (pozos: el mismo punto en los 3 pisos).
 export const GRAN = {
-  S: 22, r: 111.5, nombres: ["Planta baja", "Piso 2", "Terraza"], pisos: [0, 5.5, 12.2], losa: 5.5,
-  pozos: [[0, 1.5], [0, 1.0], [0, 3.0]], entrada: [0, 13.4],
-  frente: { pant: [-0.02, 8.34, 6.72, 6.12, 3.05], vert: [4.76, 8.39, 6.72, 1.39, 3.06], med: [0, 11.4, 7.14, 0.95] },
-  atras: { pant: [0.01, 8.24, -9.65, 6.21, 3.22] },
-  lados: { pant: [10.26, 7.83, -2.39, 4.8, 2.59] },
-  azotea: { pant: [6.11, 14.4, -1.15, 3.38, 1.85] },
-  sal: { z: 2.0, ancho: 2.4, x0: -8.6, x1: -10.6, fin: -15.0, y0: 12.2, y1: 13.1 },
-  dentro: { x: 10.4, z0: -10.6, z1: 5.6 },
+  r: 111.5, nombres: ["Planta baja", "Piso 2", "Azotea"], pisos: [0, 5.5, 11.0], losa: 5.5,
+  pozos: [[-8.0, 3.2], [-8.0, 3.2], [-8.0, 3.2]], entrada: [-8.0, 3.2],
+  sal: { z: -1.0, ancho: 2.4, x0: -7.2, x1: -7.3, fin: -12.6, y0: 11.0, y1: 11.0 },
+  dentro: { x: 9.1, z0: -9.2, z1: 5.1 },
+  pb: { x: 9.0, z0: -9.0, z1: 5.0 }, p2: { x: 7.5, z0: -9.0, z1: 1.5 },
+  esc: { x0: 9.3, x1: 11.1, z0: 13.0, z1: 5.0, des: 2.0 },          // escalinata imperial (en espejo) y su descanso (z de des a z1)
+  escA: { x0: 7.7, x1: 9.0, z0: 1.3, z1: -7.0 },                    // escalera a la azotea (costado derecho, sobre la planta baja)
+  plat: { x0: -9.0, x1: -6.4, z0: 1.2, z1: 4.4 },                   // la plataforma de la azotea donde llega el elevador
+  puertas: [3.65, 5.55],                                             // las dos puertas del piso 2 (|x| de-a)
 };
-const LOSA_GRAN = [5.3,5.3,5.3,5.5,5.8,6,6.5,6.9,7.4,7.7,7.9,8.1,8,8.1,8.3,8.5,8.6,8.7,9,9.5,9.7,9.8,9.9,10,10.1,9.7,9.5,9.3,9.2,9.2,9.1,9.2,9.2,9.3,9.5,9.8,10.1,10.1,9.9,9.8,9.7,9.6,9,8.7,8.6,8.5,8.3,8.1,8.1,8.2,7.9,7.8,7.4,6.9,6.5,6,5.8,5.5,5.3,5.3];
-function radioLosa(a) { const t = (((a / (Math.PI / 30)) % 60) + 60) % 60, k = Math.floor(t), f = t - k; return LOSA_GRAN[k] * (1 - f) + LOSA_GRAN[(k + 1) % 60] * f; }
-const enLosa = (lx, lz, m = 0) => Math.hypot(lx, lz) < radioLosa(Math.atan2(lx, lz)) + m;
 const GRANDES_M = [], PASO_GRAN = 0.75;
 function salGran(lx, lz) {   // altura de la saliente (null: no estás en ella)
   const s = GRAN.sal; if (Math.abs(lz - s.z) > s.ancho / 2 || lx > s.x0 || lx < s.fin) return null;
-  return lx > s.x1 ? s.y0 + ((s.y1 - s.y0) * (s.x0 - lx)) / (s.x0 - s.x1) : s.y1;
-}
-// escalera imperial del frente (dos brazos en espejo): línea del centro medida caminándola sobre gran-pisos.json (x, z, altura).
-// Arriba, junto al descanso, la medición tiene huecos (postes y barandal): esta rampa manda a lo largo de la línea.
-const ESC_GRAN = [[8.3, 11.3, 0.1], [8.3, 10.9, 0.5], [8.2, 10.0, 1.3], [8.2, 9.5, 1.8], [8.2, 9.0, 2.25], [8.1, 8.5, 2.75], [7.9, 8.0, 3.15], [7.6, 7.4, 3.7], [7.0, 7.0, 4.1], [6.3, 7.0, 4.5], [5.5, 7.2, 4.9], [4.6, 7.4, 5.15], [3.8, 7.6, 5.33], [3.0, 7.6, 5.33]];
-function escGran(lx, lz) {
-  const x = Math.abs(lx); let mejor = null, dm = 0.85;
-  for (let k = 0; k < ESC_GRAN.length - 1; k++) {
-    const [ax, az, ay] = ESC_GRAN[k], [bx, bz, by] = ESC_GRAN[k + 1], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz;
-    const t = Math.max(0, Math.min(1, ((x - ax) * ux + (lz - az) * uz) / l2)), d = Math.hypot(x - ax - ux * t, lz - az - uz * t);
-    if (d < dm) { dm = d; mejor = ay + (by - ay) * t; }
-  }
-  return mejor;
+  return s.y1;
 }
 export function granEn(x, z) {
   for (const G of GRANDES_M) { const dx = x - G.x, dz = z - G.z; if (dx * dx + dz * dz < 420) return G; }
   return null;
 }
-// undefined: no estás en un pabellón; null: ahí no hay piso a tu altura (columna, orilla, vitrina); si no, la altura del piso
+const entre = (v, a, b) => v > a && v < b, sat = (t) => Math.max(0, Math.min(1, t));
+// undefined: no es asunto del pabellón (el suelo de siempre con sus choques); null: ahí no hay piso a tu altura; si no, la altura
 function nivelGran(x, z, y) {
   const G = granEn(x, z); if (!G) return undefined;
-  const p = G.aLocal(x, z), ys = salGran(p.x, p.z); if (ys !== null && Math.abs(ys - y) <= PASO_GRAN) return ys;
-  const ye = escGran(p.x, p.z); if (ye !== null && Math.abs(ye - y) <= PASO_GRAN) return ye;
-  const d = G.pisos; if (!d) return undefined;
-  const i = Math.round((p.x - d.x0) / d.celda), j = Math.round((p.z - d.z0) / d.celda);
-  if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) return undefined;
-  for (const b of G.bloques) if (y > b.y0 - 0.5 && y < b.y1 && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return null;
-  const cerca = (h) => { let m = null, dd = PASO_GRAN; if (h) for (const c of h) { const e = Math.abs(c / 100 - y); if (e <= dd) { dd = e; m = c / 100; } } return m; };
-  // el salón: planta baja (hasta 0.8 m más allá de la losa, para cruzar el umbral de los arcos), losa del piso 2 y azotea
-  if (enLosa(p.x, p.z, p.z > 4 && Math.abs(p.x) < 6.2 ? 0.8 : 0)) { const h = [0, ...(enLosa(p.x, p.z) ? [GRAN.losa * 100] : []), ...(d.c[j][i] || []).filter((c) => c > 1100)], q = cerca(h); return q; }   // el salón: planta baja, losa del piso 2 y azotea
-  const propia = cerca(d.c[j][i]); if (propia !== null) return propia;
-  // un hueco de una celda (poste, orilla de un escalón): si 3 de sus 4 vecinas tienen piso, también se pisa
-  const v = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([u, w]) => cerca(d.c[j + w]?.[i + u])).filter((q) => q !== null);
-  return v.length >= 3 ? v.reduce((a, b) => a + b) / v.length : null;
+  const p = G.aLocal(x, z), lx = p.x, lz = p.z, ax = Math.abs(lx), cerca = (h) => (Math.abs(h - y) <= PASO_GRAN ? h : null);
+  const ys = salGran(lx, lz); if (ys !== null && Math.abs(ys - y) <= PASO_GRAN) return ys;
+  for (const b of G.bloques) if (y > b.y0 - 0.5 && y < b.y1 && lx > b.x0 && lx < b.x1 && lz > b.z0 && lz < b.z1) return null;
+  const E = GRAN.esc, A = GRAN.escA, y1 = GRAN.pisos[1], y2 = GRAN.pisos[2];
+  // escalinata imperial: rampa del pasto al balcón
+  if (entre(ax, E.x0 - 0.05, E.x1 - 0.1) && entre(lz, E.z1, E.z0 + 0.3)) return cerca(y1 * sat((E.z0 - lz) / (E.z0 - E.z1)));
+  // escalera a la azotea (costado derecho)
+  if (y > 4 && entre(lx, A.x0 - 0.05, A.x1 - 0.1) && entre(lz, A.z1, A.z0 + 0.2)) return cerca(y1 + (y2 - y1) * sat((A.z0 - lz) / (A.z0 - A.z1)));
+  const desc = entre(ax, GRAN.pb.x - 0.1, E.x1 - 0.1) && entre(lz, E.des + 0.1, E.z1 + 0.05);   // descanso de la escalinata
+  if (y < 3) return desc ? null : undefined;   // abajo: las torres de los descansos chocan; lo demás, como siempre
+  if (y < 8.5) {   // piso 2: balcón, pasillo izquierdo, el salón y los descansos
+    const P = GRAN.p2, enLosa = ax < GRAN.pb.x - 0.12 && entre(lz, GRAN.pb.z0 + 0.15, GRAN.pb.z1 - 0.15);
+    const muroFrente = ax < P.x + 0.2 && entre(lz, P.z1 - 0.25, P.z1 + 0.25) && !entre(ax, GRAN.puertas[0], GRAN.puertas[1]);
+    const muroLado = entre(ax, P.x - 0.25, P.x + 0.25) && lz < P.z1 + 0.25;
+    const derecho = lx > P.x && lz < A.z0;   // el pasillo derecho es la escalera
+    return (enLosa && !muroFrente && !muroLado && !derecho) || desc ? cerca(y1) : null;
+  }
+  // azotea: la losa, la plataforma del elevador y el descanso de la escalera
+  const P = GRAN.p2, T = GRAN.plat;
+  const enAz = (ax < P.x - 0.3 && entre(lz, P.z0 + 0.3, P.z1 - 0.3)) || (entre(lx, T.x0 + 0.15, T.x1 + 0.6) && entre(lz, lx > -P.x + 0.3 ? T.z0 - 0.6 : T.z0 + 0.15, T.z1 - 0.15)) || (entre(lx, P.x - 0.4, A.x1 - 0.15) && entre(lz, P.z0 + 0.2, A.z1 + 0.05));
+  return enAz ? cerca(y2) : null;
 }
 function bloqueaGran(x, z, y = 0) { return y < 25 && nivelGran(x, z, y) === null; }
 export const enSalienteGran = (x, z, y) => { const G = granEn(x, z); if (!G) return null; const p = G.aLocal(x, z), ys = salGran(p.x, p.z); return ys !== null && Math.abs(ys - y) < 0.5 ? { G, k: (GRAN.sal.x0 - p.x) / (GRAN.sal.x0 - GRAN.sal.fin) } : null; };
@@ -776,6 +770,15 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // costados que se abren un poco hacia arriba, filete de oro en la orilla y tierra oscura. Una geometría por largo; todas se
   // unen por material con las piezas fijas (un dibujo por material).
   const geoJard = new Map(), matTierra = new THREE.MeshStandardMaterial({ map: foto("sascab"), color: "#6b4a33", roughness: 1 });   // tierra: el grano del sascab teñido de café
+  // maceta de caliza hueca, como las jardineras del borde: muros con filete de oro en la orilla y la tierra hundida 8 cm adentro.
+  // Devuelve la altura de la tierra (ahí van las plantas).
+  function maceta(padre, w, h, d, x, y, z) {
+    const t = 0.1, o = { padre, solido: false, muro: false }, yt = y + h - 0.08;
+    [-1, 1].forEach((k) => { caja(w, h, t, matMuro, x, y + h / 2, z + k * (d / 2 - t / 2), { ...o, tam: 1.6 }); caja(t, h, d - 2 * t, matMuro, x + k * (w / 2 - t / 2), y + h / 2, z, { ...o, tam: 1.6 }); });
+    [-1, 1].forEach((k) => { caja(w + 0.03, 0.03, t + 0.03, matOro, x, y + h + 0.015, z + k * (d / 2 - t / 2), o); caja(t + 0.03, 0.03, d - 2 * t, matOro, x + k * (w / 2 - t / 2), y + h + 0.015, z, o); });
+    caja(w - 2 * t + 0.02, 0.04, d - 2 * t + 0.02, matTierra, x, yt - 0.02, z, o);
+    return yt;
+  }
   function formaJard(largo) {
     if (geoJard.has(largo)) return geoJard.get(largo);
     const W = 1.2, r = W / 2, cap = (l, w) => { const f = new THREE.Shape(), rr = w / 2, x = l / 2 - rr; f.moveTo(-x, -rr); f.lineTo(x, -rr); f.absarc(x, 0, rr, -Math.PI / 2, Math.PI / 2); f.lineTo(-x, rr); f.absarc(-x, 0, rr, Math.PI / 2, Math.PI * 1.5); return f; };
@@ -1100,10 +1103,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(2 * dk.x, 0.3, lz, matMuro, 0, yT - 0.15, cz, { ...o, tam: 3 });
     caja(2 * dk.x - 0.3, 0.03, lz - 0.3, matMadera, 0, yT + 0.005, cz, { ...o, tam: 2.2 });
     // jardinera colgada al frente, por fuera del barandal: helechos que se asoman al paseo (César: lo verde arriba aporta valor)
-    caja(2 * dk.x - 0.4, 0.6, 0.5, matMuro, 0, yT - 0.02, dk.z1 + 0.33, { ...o, tam: 1.6 });
-    caja(2 * dk.x - 0.36, 0.04, 0.54, matOro, 0, yT + 0.29, dk.z1 + 0.33, o);
-    caja(2 * dk.x - 0.56, 0.04, 0.4, matTierra, 0, yT + 0.32, dk.z1 + 0.33, o);   // la tierra arriba del filete (antes el oro la tapaba)
-    for (let x = -dk.x + 0.75; x < dk.x - 0.5; x += 1.15) { const p = w(x, dk.z1 + 0.33); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yT + 0.33, e: 1.05, ry: Math.random() * 6.28 }); }
+    const yTf = maceta(g, 2 * dk.x - 0.4, 0.6, 0.5, 0, yT - 0.32, dk.z1 + 0.33);   // tierra hundida, como las jardineras del borde
+    for (let x = -dk.x + 0.75; x < dk.x - 0.5; x += 1.15) { const p = w(x, dk.z1 + 0.33); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yTf, e: 1.05, ry: Math.random() * 6.28 }); }
     caja(2 * dk.x + 0.08, 0.5, 0.12, matMuro, 0, yT - 0.25, dk.z1 + 0.04, { ...o, tam: 3 }); caja(2 * dk.x + 0.08, 0.5, 0.12, matMuro, 0, yT - 0.25, dk.z0 - 0.04, { ...o, tam: 3 });
     [-1, 1].forEach((s) => caja(0.12, 0.5, lz, matMuro, s * (dk.x + 0.04), yT - 0.25, cz, { ...o, tam: 3 }));
     caja(2 * dk.x + 0.1, 0.04, 0.14, matOro, 0, yT - 0.5, dk.z1 + 0.05, o);
@@ -1179,17 +1180,15 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         const yM = yP - 1.15 - (k % 2) * 0.3, pz = zB2;
         barra(new THREE.Vector3(s * x, yM + 0.3, pz), new THREE.Vector3(s * x, yP, pz), 0.012, matOro);
         const mac = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.17, 0.32, 18), matMuro); mac.position.set(s * x, yM + 0.16, pz); mac.userData.est = true; g.add(mac);
-        caja(0.4, 0.02, 0.4, matTierra, s * x, yM + 0.3, pz, o);
-        const p = w(s * x, pz); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yM + 0.3, e: 0.75, ry: Math.random() * 6.28 });
+        { const ti = new THREE.Mesh(new THREE.CircleGeometry(0.23, 20).rotateX(-Math.PI / 2), matTierra); ti.position.set(s * x, yM + 0.25, pz); g.add(ti); }
+        const p = w(s * x, pz); plantasLocales.push({ tipo: "helecho", x: p.x, z: p.z, y: yM + 0.25, e: 0.75, ry: Math.random() * 6.28 });
       });
       [zA, zB2].forEach((z) => caja(3.65, 0.22, 0.16, C.madera, s * 4.42, yP + 0.11, z, o));
       for (let x = 2.85; x < 6.2; x += 0.3) caja(0.07, 0.12, zB2 - zA + 1.1, C.madera, s * x, yP + 0.3 + 0.16 * Math.sin(x * 2.1), (zA + zB2) / 2, o);
       // jardinera corrida atrás, solo en el ala sin escalinata (en la otra estorbaba la llegada)
       if (s === ls) return;
-      caja(3.2, 0.5, 0.6, matMuro, s * 4.45, yT + 0.25, dk.z0 + 0.55, { ...o, tam: 1.6 });
-      caja(3.24, 0.04, 0.64, matOro, s * 4.45, yT + 0.52, dk.z0 + 0.55, o);
-      caja(3.05, 0.04, 0.5, matTierra, s * 4.45, yT + 0.55, dk.z0 + 0.55, o);
-      for (let k = 0; k < 4; k++) { const p = w(s * (3.15 + k * 0.85), dk.z0 + 0.55); plantasLocales.push({ tipo: k % 2 ? "helecho" : "calathea", x: p.x, z: p.z, y: yT + 0.56, e: k % 2 ? 1.1 : 0.95, ry: Math.random() * 6.28 }); }
+      const yTa = maceta(g, 3.2, 0.5, 0.6, s * 4.45, yT, dk.z0 + 0.55);
+      for (let k = 0; k < 4; k++) { const p = w(s * (3.15 + k * 0.85), dk.z0 + 0.55); plantasLocales.push({ tipo: k % 2 ? "helecho" : "calathea", x: p.x, z: p.z, y: yTa, e: k % 2 ? 1.1 : 0.95, ry: Math.random() * 6.28 }); }
     });
     // cojines de lino frente a la pantalla
     const lino = ["#efe6d4", "#dccbaa", "#c9a27a", "#e9dcc3"];
@@ -1198,11 +1197,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     // jardín al pie: calatheas y helechos junto a la puerta, pachiras atrás
     [-1, 1].forEach((s) => {
       const xc = s * 4.1, zc = dk.z1 + 0.75;
-      caja(2.6, 0.45, 0.95, matMuro, xc, 0.225, zc, { padre: g, solido: false, muro: false, tam: 1.6 });
-      caja(2.64, 0.04, 0.99, matOro, xc, 0.46, zc, { padre: g, solido: false, muro: false });
-      caja(2.42, 0.04, 0.81, matTierra, xc, 0.49, zc, { padre: g, solido: false, muro: false });
+      maceta(g, 2.6, 0.45, 0.95, xc, 0, zc);
       solidoInv(g, 2.6, 0.95, xc, zc);
-      [[s * 3.3, "calathea", 1.2], [s * 4.2, "helecho", 1.25], [s * 5.0, "calathea", 1.1]].forEach(([lx, tipo, ee]) => { const p = w(lx, zc); plantasLocales.push({ tipo, x: p.x, z: p.z, y: 0.5, e: ee, ry: Math.random() * 6.28 }); });
+      [[s * 3.3, "calathea", 1.2], [s * 4.2, "helecho", 1.25], [s * 5.0, "calathea", 1.1]].forEach(([lx, tipo, ee]) => { const p = w(lx, zc); plantasLocales.push({ tipo, x: p.x, z: p.z, y: 0.37, e: ee, ry: Math.random() * 6.28 }); });
       if (s !== ls) { solidoInv(g, 0.9, 0.9, s * 7.2, dk.z0 - 1.2); const p = w(s * 7.2, dk.z0 - 1.2); plantasLocales.push({ tipo: "pachira", x: p.x, z: p.z, e: 2.6, ry: Math.random() * 6.28 }); }
     });
   }
@@ -1412,130 +1409,208 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     });
   }
   armarGaleria();
-  // ---------- grandes pabellones de 3 pisos (GRAN): uno por cuadrante, donde estaban los jardines, con la escalera hacia el árbol ----------
-  // Por fuera: el modelo de Meshy y, sobre sus paneles negros, la pantalla 16:9 del frente con dos verticales 9:16, una en cada
-  // costado y otra atrás, el logo en el medallón del frente y en uno de oro atrás. Adentro, por piso (se arma al acercarte):
-  // planta baja y piso 2 con muros de nichos (vitrina, galería o videos) y una pantalla al fondo; en la azotea, las dos
-  // pantallas del modelo junto a la pista. Cada piso suena aparte (pt.piso). Un pozo de luz por piso te sube o te baja.
-  const grandes = [];
+  // ---------- grandes pabellones de 3 pisos (GRAN), en código: uno por cuadrante, donde estaban los jardines ----------
+  // Por fuera: la pantalla 16:9 del frente del piso 2 con dos verticales 9:16, una en cada costado y otra atrás, y el logo de cresta
+  // en la azotea. Adentro, por piso (se arma al acercarte): planta baja y piso 2 con muros de nichos (vitrina, galería o videos) y una
+  // pantalla al fondo; en la azotea, su pantalla con cojines. Cada piso suena aparte. El elevador de vidrio sube y baja los 3 pisos.
+  const grandes = [], cojinesGran = [];
   const matPozo = new THREE.MeshBasicMaterial({ color: "#ffd98a", transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const texHaz = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const x = c.getContext("2d"), gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(255,220,150,0)"); gr.addColorStop(0.7, "rgba(255,220,150,.35)"); gr.addColorStop(1, "rgba(255,230,170,.75)"); x.fillStyle = gr; x.fillRect(0, 0, 4, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const matHaz = new THREE.MeshBasicMaterial({ map: texHaz, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const geoAro = new THREE.RingGeometry(0.78, 1.0, 48).rotateX(-Math.PI / 2), geoHaz = new THREE.CylinderGeometry(0.95, 0.85, 1.1, 32, 1, true).translate(0, 0.55, 0);   // bajito: no tapa la vista (10 dic 2026, César)
-  const matPista = new THREE.MeshBasicMaterial({ map: texBrillo("#ffd2a0"), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
+  const geoAro = new THREE.RingGeometry(0.62, 0.8, 48).rotateX(-Math.PI / 2);
+  const matVidrio = new THREE.MeshStandardMaterial({ color: "#d6eef2", transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  const matTecaG = mat(C.madera);
+  const geoColG = new THREE.LatheGeometry([[0.46, 0], [0.46, 0.24], [0.34, 0.38], [0.3, 1.2], [0.28, 4.2], [0.34, 4.62], [0.46, 4.76], [0.46, 5.15]].map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  const anilloG = new THREE.TorusGeometry(0.32, 0.04, 8, 24).rotateX(Math.PI / 2);
   marcas.filter((m) => m.gran).slice(0, JARDINES.length).forEach((m, k) => {
     const J = JARDINES[k], x = J.r * Math.cos(J.a), z = J.r * Math.sin(J.a), ry = Math.atan2(-Math.cos(J.a), -Math.sin(J.a));
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
     const cos = Math.cos(ry), sin = Math.sin(ry), im = marcas.indexOf(m);
-    const G = { esGran: true, pro: true, i: 20 + k, k, m, g, x, z, ry, ang: J.a, cos, sin, pantallas: [], silencio: false, bloques: [], pisos: null, listo: false, pozos: [] };
+    const G = { esGran: true, pro: true, i: 20 + k, k, m, g, x, z, ry, ang: J.a, cos, sin, pantallas: [], silencio: false, bloques: [], listo: false, pozos: [] };
     G.aMundo = (lx, lz) => ({ x: x + lx * cos + lz * sin, z: z - lx * sin + lz * cos });
     G.aLocal = (wx, wz) => { const dx = wx - x, dz = wz - z; return { x: dx * cos - dz * sin, z: dx * sin + dz * cos }; };
     G.dentro = (wx, wz) => { const p = G.aLocal(wx, wz), D = GRAN.dentro; return Math.abs(p.x) < D.x && p.z > D.z0 && p.z < D.z1; };
-    G.pisoDe = (y) => (y < 3 ? 0 : y < 11 ? 1 : 2);
-    G.puertaFuera = G.aMundo(0, 14); G.puertaArco = G.aMundo(0, 8.2); G.puertaDentro = G.aMundo(0, 2.5);   // se entra por el arco del centro G.anteInfo = G.aMundo(3.2, 13.5); G.antePantalla = G.aMundo(0, 0); G.ante = () => G.aMundo(0, 0);
-    // cada piso es una zona aparte (su sonido, su barra): planta baja y piso 2 con muros de nichos a los lados (vitrina, galería
-    // o videos, como los locales; se arman al acercarte); la azotea solo con sus dos pantallas
+    G.pisoDe = (y) => (y < 3 ? 0 : y < 8.5 ? 1 : 2);
+    G.puertaFuera = G.aMundo(0, 14); G.puertaArco = G.aMundo(0, 6.5); G.puertaDentro = G.aMundo(0, 1.5);
+    G.anteInfo = G.aMundo(3.2, 13.5); G.antePantalla = G.aMundo(0, 0); G.ante = () => G.aMundo(0, 0);
+    const o = { padre: g, solido: false, muro: false }, oS = { padre: g, muro: false }, y1 = GRAN.pisos[1], y2 = GRAN.pisos[2], PB = GRAN.pb, P2 = GRAN.p2;
+    const tubo = (a, b, r, mt) => { const v = new THREE.Vector3().subVectors(b, a), c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, v.length(), 8), mt); c.position.copy(a).addScaledVector(v, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); c.userData.est = true; g.add(c); return c; };
+    const V = (a, b, c) => new THREE.Vector3(a, b, c);
+    // barandal abierto: zócalo de caliza, postes de teca y pasamanos de oro (y: el piso)
+    const baranda = (yb, x0, z0, x1, z1) => {
+      const ax = Math.abs(x1 - x0), az = Math.abs(z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      caja(Math.max(ax, 0.24), 0.3, Math.max(az, 0.24), matMuro, cx, yb + 0.15, cz, { ...o, tam: 1.6 });
+      caja(Math.max(ax, 0.07), 0.07, Math.max(az, 0.07), matOro, cx, yb + 0.98, cz, o);
+      const n = Math.max(1, Math.round(Math.max(ax, az) / 1.1));
+      for (let q = 0; q <= n; q++) { const t = q / n; caja(0.07, 0.66, 0.07, C.madera, x0 + (x1 - x0) * t, yb + 0.63, z0 + (z1 - z0) * t, o); }
+    };
+    // escalera de caliza con huella de teca: de (z0, ya) a (z1, yb), centrada en xs, con muro inclinado y pasamanos de oro por fuera (xo)
+    const escalera = (xs, we, z0, z1, ya, yb, xo) => {
+      const n = Math.round((yb - ya) / 0.18), sube = (yb - ya) / n, hu = (z0 - z1) / n;
+      for (let q = 0; q < n; q++) { const h = (q + 1) * sube, zc = z0 - (q + 0.5) * hu; caja(we, h, hu + 0.01, matMuro, xs, ya + h / 2, zc, { ...o, tam: 3 }); caja(we, 0.03, hu, matMadera, xs, ya + h + 0.015, zc, { ...o, tam: 2.2 }); }
+      const sh = new THREE.Shape(); sh.moveTo(-z0, ya); sh.lineTo(-z0, ya + 0.95); sh.lineTo(-z1, yb + 0.95); sh.lineTo(-z1, ya); sh.closePath();
+      const gw = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: false }); gw.rotateY(Math.PI / 2); gw.translate(xo - 0.11, 0, 0);
+      const uv = gw.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
+      const mw = new THREE.Mesh(gw, matMuro); mw.castShadow = mw.receiveShadow = sombras; mw.userData.est = true; g.add(mw);
+      tubo(V(xo, ya + 0.98, z0), V(xo, yb + 0.98, z1), 0.05, matOro);
+    };
+    // cada piso es una zona aparte (su sonido, su barra): planta baja y piso 2 con muros de nichos a los lados; la azotea con su pantalla
     const T = { W: 12, D: 10, H: 4.3, pared: { largo: 7, alto: 2.8, y0: 0.6 }, videos: 3, cartel: [3, 2], celda: 128 };
     G.niveles = [[0, -4.6, "vitrina", "galeria"], [1, -4.6, "vitrina2", "videos"], [2, 0, null, null]].map(([n, zc, izq, der]) => {
       const pg = new THREE.Group(); pg.position.set(0, GRAN.pisos[n], zc); g.add(pg);
-      const Tn = T;
       if (izq) [-1, 1].forEach((s) => G.bloques.push({ x0: s < 0 ? -T.W / 2 - 0.3 : T.W / 2 - 0.85, x1: s < 0 ? -T.W / 2 + 0.85 : T.W / 2 + 0.3, z0: zc - T.pared.largo / 2 - 0.4, z1: zc + T.pared.largo / 2 + 0.4, y0: GRAN.pisos[n], y1: GRAN.pisos[n] + 3 }));
       const ante = G.aMundo(0, zc + 3);
-      return { gran: G, piso: n, m, g: pg, T: Tn, pro: false, i: G.i, x, z, modo: m.vitrina, lados: izq ? { izq, der } : null, pantallas: [], piezas: [], listo: false, silencio: false,
+      return { gran: G, piso: n, m, g: pg, T, pro: false, i: G.i, x, z, modo: m.vitrina, lados: izq ? { izq, der } : null, pantallas: [], piezas: [], listo: false, silencio: false,
         ante: () => ante, anteInfo: ante, antePantalla: ante, dentro: (wx, wz) => G.dentro(wx, wz) };
     });
-    // por fuera: frente, costados, atrás
-    const ajusta = (w, h) => { const alto = Math.min(h - 0.12, ((w - 0.12) * 9) / 16); return (alto * 16) / 9; };
-    { const [px, py, pz, w, h] = GRAN.frente.pant; G.pantallas.push(pantalla(g, ajusta(w, h), px, py, pz + 0.06, { L: G, variante: 3, nombre: "Pantalla de la fachada", nota: G.i * 3, exterior: true })); }
-    { const [vx, vy, vz, w, h] = GRAN.frente.vert, a = Math.min(w - 0.08, ((h - 0.08) * 9) / 16); [-1, 1].forEach((s) => anuncio(atVert, im, a, (a * 16) / 9, matTotem, g, s * vx, vy, vz + 0.06)); }
-    { const [mx, my, mz, r] = GRAN.frente.med; logoCirculo(g, im, r, mx, my, mz + 0.04, 0); }
-    { const [px, py, pz, w, h] = GRAN.atras.pant, pt = pantalla(g, ajusta(w, h), px, py, pz - 0.06, { L: G, variante: 1, nombre: "Pantalla de atrás", nota: G.i * 3 + 1, exterior: true }); pt.mesh.rotation.y = Math.PI; G.pantallas.push(pt); }
-    [-1, 1].forEach((s) => { const [px, py, pz, w, h] = GRAN.lados.pant, pt = pantalla(g, ajusta(w, h), s * (px + 0.06), py, pz, { L: G, variante: 2, nombre: "Pantalla del costado", nota: G.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = (s * Math.PI) / 2; G.pantallas.push(pt); });
-    // logos en medallón con aro de oro: en los muros de los costados de la planta baja (por fuera sobre la puerta de madera y
-    // por dentro) y uno grande en el muro vacío del piso 2 (detrás de las pantallas de la fachada)
-    const medallon = (r, x, y, z, ry) => {
-      const aro = new THREE.Mesh(new THREE.TorusGeometry(r + 0.06, 0.07, 10, 56), matOro); aro.position.set(x, y, z); aro.rotation.y = ry; g.add(aro);
-      const fondo = new THREE.Mesh(new THREE.CircleGeometry(r + 0.04, 48), mat("#efe4cf")); fondo.position.set(x - Math.sin(ry) * 0.01, y, z - Math.cos(ry) * 0.01); fondo.rotation.y = ry; g.add(fondo);
-      logoCirculo(g, im, r, x + Math.sin(ry) * 0.012, y, z + Math.cos(ry) * 0.012, ry);
-    };
-    [-1, 1].forEach((s) => { medallon(1.5, s * 8.98, 2.3, -0.2, (s * Math.PI) / 2); medallon(1.25, s * 8.6, 2.5, 0.4, (-s * Math.PI) / 2); });
-    // planta baja: los cortes de los arcos dejaban orillas dentadas (restos del vidrio y las puertas); se forran las pilastras
-    // entre arco y arco con columnas de caliza de esquinas redondas, base y capitel de oro
-    { const pil = (cx, w) => { const d = 1.45, h = 4.35, r = Math.min(w, d) * 0.3, f = new THREE.Shape(), x = w / 2 - r, z = d / 2 - r;
-        f.moveTo(-x, -d / 2); f.lineTo(x, -d / 2); f.absarc(x, -z, r, -Math.PI / 2, 0); f.lineTo(w / 2, z); f.absarc(x, z, r, 0, Math.PI / 2); f.lineTo(-x, d / 2); f.absarc(-x, z, r, Math.PI / 2, Math.PI); f.lineTo(-w / 2, -z); f.absarc(-x, -z, r, Math.PI, Math.PI * 1.5);
-        const geo = new THREE.ExtrudeGeometry(f, { depth: h, bevelEnabled: false, curveSegments: 6 }); uvMundo(geo, 2).rotateX(-Math.PI / 2);
-        const m = new THREE.Mesh(geo, matMuro); m.position.set(cx, 0, 5.22); m.castShadow = m.receiveShadow = sombras; g.add(m);
-        [0.12, h - 0.1].forEach((y) => { const anillo = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: 0.1, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2), matOro); anillo.scale.set(1.06, 1, 1.06); anillo.position.set(cx, y, 5.22); g.add(anillo); }); };
-      [-1, 1].forEach((sg) => { pil(sg * 2.75, 1.32); pil(sg * 6.45, 0.75); }); }
-    // piso 2: muro de caliza delante del vidrio y las puertas del frente (se veían mal por dentro), con filetes de oro y el logo
-    { const w = 11.2, y0 = GRAN.losa + 0.35, alto = 5.6, zM = 5.0;
-      caja(w, alto, 0.3, matMuro, 0, y0 + alto / 2, zM, { padre: g, solido: false, muro: false, tam: 3 });
-      [y0 + 0.06, y0 + alto - 0.06].forEach((y) => caja(w + 0.06, 0.08, 0.36, matOro, 0, y, zM, { padre: g, solido: false, muro: false }));
-      G.bloques.push({ x0: -w / 2, x1: w / 2, z0: zM - 0.3, z1: zM + 0.6, y0: GRAN.losa, y1: GRAN.losa + 3 });
-      medallon(2.0, 0, y0 + alto / 2 + 0.2, zM - 0.17, Math.PI); }
-    // azotea: las dos pantallas del modelo (planas, en pedestal, mirando al frente) suenan solo arriba
-    [-1, 1].forEach((s) => {
-      const [px, py, pz, w, h] = GRAN.azotea.pant, pt = pantalla(g, ajusta(w, h), s * px, py, pz + 0.06, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la terraza", nota: G.i * 3 + (s > 0 ? 1 : 2) });
-      G.niveles[2].pantallas.push(pt);
+
+    // ===== planta baja: piso de travertino, muros de caliza atrás y a los lados, portal de columnas al frente =====
+    piso(planoTex(2 * PB.x, PB.z1 - PB.z0 + 1.5, 2.4), matPisoLocal, 0, (PB.z0 + PB.z1 + 1.5) / 2, 0.05, g);
+    caja(2 * PB.x + 0.3, y1 - 0.35, 0.3, matMuro, 0, (y1 - 0.35) / 2, PB.z0, { padre: g, tam: 3 });
+    [-1, 1].forEach((s) => caja(0.3, y1 - 0.35, PB.z1 - PB.z0, matMuro, s * PB.x, (y1 - 0.35) / 2, (PB.z0 + PB.z1) / 2, { padre: g, tam: 3 }));
+    [-8.55, -5.3, -1.95, 1.95, 5.3, 8.55].forEach((cx) => {
+      const c = new THREE.Mesh(geoColG, matMuro); c.position.set(cx, 0, PB.z1 - 0.2); c.castShadow = c.receiveShadow = sombras; c.userData.est = true; g.add(c);
+      [0.4, 4.5].forEach((yy) => { const a = new THREE.Mesh(anilloG, matOro); a.position.set(cx, yy, PB.z1 - 0.2); a.userData.est = true; g.add(a); });
+      solidoInv(g, 0.8, 0.8, cx, PB.z1 - 0.2);
     });
-    // pista de la azotea: un resplandor que late con la música
-    { const p = new THREE.Mesh(new THREE.PlaneGeometry(12, 7).rotateX(-Math.PI / 2), matPista); p.position.set(0, 12.23, 3.2); p.renderOrder = 2; g.add(p); }
-    // pantalla del fondo de la planta baja y del piso 2: muro de chukum con bisel y filete de oro
-    // (la losa del piso 2 es el techo de la planta baja; arriba el techo del modelo está a 12.2 m)
-    { const sh = new THREE.Shape(); for (let k = 0; k <= 60; k++) { const a = (k * Math.PI) / 30, r = LOSA_GRAN[k % 60] + 0.25; sh[k ? "lineTo" : "moveTo"](r * Math.sin(a), r * Math.cos(a)); }
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false, curveSegments: 1 }); uvMundo(geo, 3).rotateX(Math.PI / 2);
-      const losa = new THREE.Mesh(geo, matMuro); losa.position.y = GRAN.losa; losa.receiveShadow = sombras; g.add(losa);
-      const pts = []; for (let k = 0; k <= 60; k++) { const a = (k * Math.PI) / 30, r = LOSA_GRAN[k % 60] + 0.05; pts.push(new THREE.Vector3(r * Math.sin(a), GRAN.losa - 0.02, r * Math.cos(a))); }
-      const filete = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.05, 6, true), matOro); g.add(filete); }
-    [[0, -8.8, 6.4, 0.85, GRAN.losa - 0.05], [1, -9.0, 7.6, 1.0, 12.1]].forEach(([n, zc, ancho, base, techo]) => {
+    caja(2 * PB.x - 0.4, 0.05, 0.1, matOro, 0, 0.07, PB.z1 + 0.6, o);   // filete de oro en el umbral
+    // losa de la planta baja (el balcón del piso 2): caliza con canto y filete de oro, piso de teca encima
+    caja(2 * PB.x + 0.4, 0.35, PB.z1 - PB.z0 + 0.4, matMuro, 0, y1 - 0.175, (PB.z0 + PB.z1) / 2, { ...o, tam: 3 });
+    caja(2 * PB.x + 0.5, 0.05, 0.12, matOro, 0, y1 - 0.38, PB.z1 + 0.22, o);
+    caja(2 * PB.x + 0.2, 0.03, PB.z1 - PB.z0 + 0.2, matMadera, 0, y1 + 0.015, (PB.z0 + PB.z1) / 2, { ...o, tam: 2.2 });
+    // ===== piso 2: muros de caliza, el frente con dos puertas, la pantalla grande y dos verticales =====
+    const h2 = y2 - y1 - 0.35, zF2 = P2.z1;
+    caja(2 * P2.x, h2, 0.3, matMuro, 0, y1 + h2 / 2, P2.z0 + 0.15, { ...o, tam: 3 });
+    [-1, 1].forEach((s) => caja(0.3, h2, P2.z1 - P2.z0, matMuro, s * P2.x, y1 + h2 / 2, (P2.z0 + P2.z1) / 2, { ...o, tam: 3 }));
+    { const [a, b] = GRAN.puertas, hp = 3.0, f = new THREE.Shape();
+      f.moveTo(-P2.x, 0); f.lineTo(-b, 0); f.lineTo(-b, hp); f.lineTo(-a, hp); f.lineTo(-a, 0); f.lineTo(a, 0); f.lineTo(a, hp); f.lineTo(b, hp); f.lineTo(b, 0); f.lineTo(P2.x, 0); f.lineTo(P2.x, h2); f.lineTo(-P2.x, h2); f.closePath();
+      const geo = new THREE.ExtrudeGeometry(f, { depth: 0.3, bevelEnabled: false, curveSegments: 1 }); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
+      geo.translate(0, y1, zF2 - 0.15); const mw = new THREE.Mesh(geo, matMuro); mw.castShadow = mw.receiveShadow = sombras; mw.userData.est = true; g.add(mw);
+      [-1, 1].forEach((s) => { [a, b].forEach((xx) => caja(0.22, hp + 0.1, 0.42, C.madera, s * (xx + (xx === a ? -0.09 : 0.09)), y1 + (hp + 0.1) / 2, zF2, o)); caja(b - a + 0.4, 0.2, 0.44, C.madera, s * (a + b) / 2, y1 + hp + 0.06, zF2, o); }); }
+    { const pw = 6.2, ph = (pw * 9) / 16, py = y1 + 0.95 + ph / 2, zf = zF2 + 0.16;
+      caja(pw + 0.4, ph + 0.36, 0.14, matMuro, 0, py, zf, { ...o, tam: 1.6 });
+      caja(pw + 0.5, 0.05, 0.18, matOro, 0, py - ph / 2 - 0.2, zf + 0.01, o); caja(pw + 0.5, 0.05, 0.18, matOro, 0, py + ph / 2 + 0.2, zf + 0.01, o);
+      caja(pw + 0.08, ph + 0.08, 0.04, C.oscuro, 0, py, zf + 0.08, o);
+      G.pantallas.push(pantalla(g, pw, 0, py, zf + 0.11, { L: G, variante: 3, nombre: "Pantalla de la fachada", nota: G.i * 3, exterior: true }));
+      const vw = 0.95, vh = (vw * 16) / 9, vy = y1 + 0.7 + vh / 2;
+      [-1, 1].forEach((s) => { caja(vw + 0.24, vh + 0.24, 0.12, matMuro, s * 6.55, vy, zf, { ...o, tam: 1.6 }); caja(vw + 0.3, 0.05, 0.16, matOro, s * 6.55, vy + vh / 2 + 0.14, zf + 0.01, o); anuncio(atVert, im, vw, vh, matTotem, g, s * 6.55, vy, zf + 0.075); }); }
+    caja(2 * P2.x, 0.03, P2.z1 - P2.z0 - 0.3, matPisoLocal, 0, y1 + 0.035, (P2.z0 + P2.z1) / 2, o);   // piso de travertino del salón
+    // por fuera: pantalla de atrás y una en cada costado de la planta baja, y medallones con el logo en los costados
+    { const pt = pantalla(g, 6.0, 0, 2.9, PB.z0 - 0.17, { L: G, variante: 1, nombre: "Pantalla de atrás", nota: G.i * 3 + 1, exterior: true }); pt.mesh.rotation.y = Math.PI; G.pantallas.push(pt);
+      caja(6.5, 3.85, 0.06, matMuro, 0, 2.9, PB.z0 - 0.17, o); caja(6.1, 3.45, 0.04, C.oscuro, 0, 2.9, PB.z0 - 0.2, o); }
+    [-1, 1].forEach((s) => {
+      const pt = pantalla(g, 4.8, s * (PB.x + 0.2), 2.9, -3.6, { L: G, variante: 2, nombre: "Pantalla del costado", nota: G.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = (s * Math.PI) / 2; G.pantallas.push(pt);
+      caja(0.04, 2.85, 5.0, C.oscuro, s * (PB.x + 0.17), 2.9, -3.6, o);
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.07, 10, 56), matOro); aro.position.set(s * (PB.x + 0.2), 2.6, 2.2); aro.rotation.y = (s * Math.PI) / 2; g.add(aro);
+      const fondo = new THREE.Mesh(new THREE.CircleGeometry(1.04, 48), mat("#efe4cf")); fondo.position.set(s * (PB.x + 0.17), 2.6, 2.2); fondo.rotation.y = (s * Math.PI) / 2; g.add(fondo);
+      logoCirculo(g, im, 1.0, s * (PB.x + 0.19), 2.6, 2.2, (s * Math.PI) / 2);
+    });
+    // pantallas del fondo de la planta baja y del piso 2: muro de caliza con bisel y filete de oro
+    [[0, -8.65, 6.4, 0.85, y1 - 0.4], [1, -8.65, 7.0, 0.9, y2 - 0.4]].forEach(([n, zc, ancho, base, techo]) => {
       const y0 = GRAN.pisos[n], hp = (ancho * 9) / 16, alto = Math.min(hp + 1.5, techo - y0 - 0.04), w = ancho + 1.0;
-      caja(w, alto, 0.45, matMuro, 0, y0 + alto / 2, zc, { padre: g, solido: false, muro: false, tam: 3 });
-      if (hp + 1.5 < techo - y0) caja(w + 0.12, 0.1, 0.55, matOro, 0, y0 + alto + 0.05, zc, { padre: g, solido: false, muro: false });
-      caja(ancho + 0.14, hp + 0.14, 0.06, C.oscuro, 0, y0 + base + hp / 2, zc + 0.25, { padre: g, solido: false, muro: false });
-      G.niveles[n].pantallas.push(pantalla(g, ancho, 0, y0 + base + hp / 2, zc + 0.29, { L: G.niveles[n], variante: n ? 2 : 0, nombre: n ? "Pantalla del piso 2" : "Pantalla de la planta baja", nota: G.i * 3 + n }));
+      caja(w, alto, 0.4, matMuro, 0, y0 + alto / 2, zc, { padre: g, solido: false, muro: false, tam: 3 });
+      caja(ancho + 0.14, hp + 0.14, 0.06, C.oscuro, 0, y0 + base + hp / 2, zc + 0.22, o);
+      G.niveles[n].pantallas.push(pantalla(g, ancho, 0, y0 + base + hp / 2, zc + 0.26, { L: G.niveles[n], variante: n ? 2 : 0, nombre: n ? "Pantalla del piso 2" : "Pantalla de la planta baja", nota: G.i * 3 + n }));
       G.bloques.push({ x0: -w / 2 - 0.1, x1: w / 2 + 0.1, z0: zc - 0.35, z1: zc + 0.35, y0, y1: y0 + 3 });
     });
-    // pozos de luz: un aro dorado en el piso y un haz suave (app.js te eleva al piso que elijas)
-    { const [px, pz] = GRAN.entrada, aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
-      aro.position.set(px, 0.06, pz); haz.position.set(px, 0.02, pz); aro.renderOrder = haz.renderOrder = 3; aro.scale.setScalar(1.25); haz.scale.set(1.25, 1, 1.25); g.add(aro, haz);
-      const p = G.aMundo(px, pz); G.entrada = { x: p.x, z: p.z }; letrero("Portal elevador · sube a los 3 pisos", p.x, 2.4, p.z, 2.4); }
-    GRAN.pozos.forEach(([px, pz], n) => {
-      const y0 = GRAN.pisos[n], aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
-      aro.position.set(px, y0 + 0.04, pz); haz.position.set(px, y0, pz); aro.renderOrder = haz.renderOrder = 3; g.add(aro, haz);
-      G.pozos.push({ n, x: px, z: pz, y: y0, aro, haz });
+    // ===== barandales del piso 2: al frente del balcón, los pasillos de los costados =====
+    baranda(y1, -PB.x + 0.12, PB.z1 - 0.12, PB.x - 0.12, PB.z1 - 0.12);
+    baranda(y1, -PB.x + 0.12, PB.z0 + 0.12, -PB.x + 0.12, GRAN.esc.des);
+    baranda(y1, -PB.x + 0.12, PB.z0 + 0.12, -P2.x - 0.2, PB.z0 + 0.12);
+    // ===== escalinata imperial: dos tramos a los lados del frente, del pasto al balcón, con descanso en torre =====
+    const E = GRAN.esc, xsE = (E.x0 + E.x1) / 2;
+    [-1, 1].forEach((s) => {
+      escalera(s * xsE, E.x1 - E.x0, E.z0, E.z1, 0, y1, s * (E.x1 + 0.11));
+      tubo(V(s * (E.x0 + 0.06), 0.95, E.z0), V(s * (E.x0 + 0.06), y1 + 0.95, E.z1), 0.035, matOro);
+      for (let q = 0; q <= 6; q++) { const t = q / 6; caja(0.06, 0.92, 0.06, C.madera, s * (E.x0 + 0.06), y1 * t + 0.46, E.z0 + (E.z1 - E.z0) * t, o); }
+      caja(E.x1 - PB.x, y1, E.z1 - E.des, matMuro, s * (PB.x + E.x1) / 2, y1 / 2, (E.z1 + E.des) / 2, { ...o, tam: 3 });
+      caja(E.x1 - PB.x - 0.1, 0.03, E.z1 - E.des - 0.1, matMadera, s * (PB.x + E.x1) / 2, y1 + 0.015, (E.z1 + E.des) / 2, { ...o, tam: 2.2 });
+      baranda(y1, s * (E.x1 - 0.12), E.des + 0.12, s * (E.x1 - 0.12), E.z1);
+      baranda(y1, s * (PB.x - 0.1), E.des + 0.12, s * (E.x1 - 0.12), E.des + 0.12);
+      if (s > 0) baranda(y1, PB.x - 0.12, GRAN.escA.z0 + 0.1, PB.x - 0.12, E.des);
     });
-    // la saliente de la azotea: tablero de teca sin barandal, con filete de oro, un sol de oro en la punta y un tirante abajo
-    { const s = GRAN.sal, L1 = Math.hypot(s.x0 - s.x1, s.y1 - s.y0), L2 = s.x1 - s.fin, teca = mat("#9a6a3e", { roughness: 0.7 });
-      const rampa = new THREE.Mesh(new THREE.BoxGeometry(L1, 0.2, s.ancho), teca); rampa.position.set((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2 - 0.1, s.z); rampa.rotation.z = -Math.atan2(s.y1 - s.y0, s.x0 - s.x1);
-      const plano = new THREE.Mesh(new THREE.BoxGeometry(L2, 0.24, s.ancho), teca); plano.position.set((s.x1 + s.fin) / 2, s.y1 - 0.12, s.z);
-      [rampa, plano].forEach((o) => { o.castShadow = o.receiveShadow = sombras; g.add(o); });
-      [-1, 1].forEach((lado) => { const f = new THREE.Mesh(new THREE.BoxGeometry(L2 + 0.1, 0.08, 0.08), matOro); f.position.set((s.x1 + s.fin) / 2, s.y1 + 0.01, s.z + lado * (s.ancho / 2 - 0.04)); g.add(f); });
+    // ===== escalera a la azotea: por el pasillo derecho, del balcón a la azotea, con descanso en torre =====
+    { const A = GRAN.escA; escalera((A.x0 + A.x1) / 2, A.x1 - A.x0, A.z0, A.z1, y1, y2, A.x1 + 0.11);
+      caja(A.x1 - P2.x, y2 - y1, A.z1 - P2.z0, matMuro, (A.x1 + P2.x) / 2, y1 + (y2 - y1) / 2, (A.z1 + P2.z0) / 2, { ...o, tam: 3 }); }
+    // ===== azotea verde: losa, pasto, plataforma del elevador, barandales, jardineras, pérgola, pantalla y cojines =====
+    caja(2 * P2.x + 0.4, 0.35, P2.z1 - P2.z0 + 0.4, matMuro, 0, y2 - 0.175, (P2.z0 + P2.z1) / 2, { ...o, tam: 3 });
+    caja(2 * P2.x + 0.5, 0.05, 0.12, matOro, 0, y2 - 0.38, P2.z1 + 0.22, o);
+    piso(planoTex(2 * P2.x, P2.z1 - P2.z0, TAM.pasto), matPasto, 0, (P2.z0 + P2.z1) / 2, y2 + 0.012, g);
+    { const T2 = GRAN.plat, cx = (T2.x0 + T2.x1) / 2, cz = (T2.z0 + T2.z1) / 2;
+      caja(T2.x1 - T2.x0, 0.35, T2.z1 - T2.z0, matMuro, cx, y2 - 0.175, cz, { ...o, tam: 3 });
+      caja(T2.x1 - T2.x0 - 0.1, 0.03, T2.z1 - T2.z0 - 0.1, matMadera, cx, y2 + 0.015, cz, { ...o, tam: 2.2 });
+      baranda(y2, T2.x0 + 0.12, T2.z1 - 0.12, T2.x1, T2.z1 - 0.12); baranda(y2, T2.x1, T2.z0 + 0.3, T2.x1, T2.z1 - 0.12);
+      baranda(y2, T2.x0 + 0.12, T2.z0 + 0.12, T2.x0 + 0.12, T2.z1 - 0.12); baranda(y2, T2.x0 + 0.12, T2.z0 + 0.12, -P2.x, T2.z0 + 0.12); }
+    { const A = GRAN.escA, s0 = GRAN.sal;
+      baranda(y2, GRAN.plat.x1, P2.z1 - 0.12, P2.x - 0.12, P2.z1 - 0.12);                       // al frente (de la plataforma a la orilla)
+      baranda(y2, -P2.x + 0.12, P2.z0 + 0.12, -P2.x + 0.12, s0.z - s0.ancho / 2);              // costado izquierdo, hasta la saliente
+      baranda(y2, -P2.x + 0.12, s0.z + s0.ancho / 2, -P2.x + 0.12, P2.z1 - 0.12);
+      baranda(y2, P2.x - 0.12, A.z1 + 0.15, P2.x - 0.12, P2.z1 - 0.12);                        // costado derecho, desde la llegada
+      baranda(y2, -P2.x + 0.12, P2.z0 + 0.12, A.x1 - 0.12, P2.z0 + 0.12);                       // atrás, con el descanso
+      baranda(y2, A.x1 - 0.12, P2.z0 + 0.12, A.x1 - 0.12, A.z1); }
+    const plantar = (lx, lz, yb, tipo, e) => { const p = G.aMundo(lx, lz); plantasLocales.push({ tipo, x: p.x, z: p.z, y: yb, e, ry: Math.random() * 6.28 }); };
+    const jardineraG = (cx, cz, w, d, yb, tipos) => {   // caliza con filete de oro y la tierra arriba del filete; choca
+      const yt = maceta(g, w, 0.5, d, cx, yb, cz);
+      const n = Math.max(2, Math.round(Math.max(w, d) / 0.9)), largo = w > d;
+      for (let q = 0; q < n; q++) { const t = (q + 0.5) / n - 0.5; plantar(cx + (largo ? t * (w - 0.4) : 0), cz + (largo ? 0 : t * (d - 0.4)), yt, tipos[q % tipos.length], 0.95 + (q % 3) * 0.12); }
+      G.bloques.push({ x0: cx - w / 2 - 0.25, x1: cx + w / 2 + 0.25, z0: cz - d / 2 - 0.25, z1: cz + d / 2 + 0.25, y0: yb, y1: yb + 3 });
+    };
+    [1].forEach((s) => jardineraG(s * 6.55, -1.9, 0.75, 2.6, y2, ["calathea", "helecho"]));        // a los lados, al frente
+    jardineraG(-4.6, P2.z0 + 0.75, 3.6, 0.7, y2, ["helecho", "calathea"]); jardineraG(4.6, P2.z0 + 0.75, 3.6, 0.7, y2, ["calathea", "helecho"]);   // atrás
+    [-1, 1].forEach((s) => jardineraG(s * 1.75, P2.z1 + 0.55, 2.1, 0.55, y1, ["helecho"]));               // en el balcón, bajo la pantalla (entre las dos puertas)
+    // la pantalla de la azotea en un muro de caliza con el logo de cresta
+    { const tw = 4.4, th = (tw * 9) / 16, ty = y2 + 1.1 + th / 2, zp = P2.z0 + 1.6, top = ty + th / 2 + 0.55;
+      caja(tw + 0.6, top - y2, 0.3, matMuro, 0, (y2 + top) / 2, zp, { ...o, tam: 1.6 }); caja(tw + 0.7, 0.05, 0.4, matOro, 0, top + 0.02, zp, o);
+      caja(tw + 0.5, 0.05, 0.08, matOro, 0, ty - th / 2 - 0.2, zp + 0.17, o); caja(tw + 0.5, 0.05, 0.08, matOro, 0, ty + th / 2 + 0.2, zp + 0.17, o);
+      caja(tw + 0.08, th + 0.08, 0.04, C.oscuro, 0, ty, zp + 0.17, o);
+      G.niveles[2].pantallas.push(pantalla(g, tw, 0, ty, zp + 0.2, { L: G.niveles[2], variante: 1, nombre: "Pantalla de la azotea", nota: G.i * 3 + 2 }));
+      const r = 0.7, aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.08, 10, 40), matOro); aro.position.set(0, top + 0.15, zp + 0.06); g.add(aro);
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 40), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(0, top + 0.15, zp + 0.02); g.add(disco);
+      logoCirculo(g, im, r - 0.08, 0, top + 0.15, zp + 0.1, 0);
+      G.bloques.push({ x0: -tw / 2 - 0.5, x1: tw / 2 + 0.5, z0: zp - 0.45, z1: zp + 0.45, y0: y2, y1: y2 + 3 });
+      const mira = G.aMundo(0, zp);
+      [-1.8, 0, 1.8].forEach((cx, i) => [-4.4, -2.6].forEach((cz, j) => { const p = G.aMundo(cx, cz); cojinesGran.push([p.x, y2 + 0.1, p.z, ry + (i - 1) * 0.15, ["#efe6d4", "#dccbaa", "#c9a27a", "#e9dcc3"][(i + j * 2) % 4]]); asientos.push({ x: p.x, z: p.z, y: y2, mira, piso: true }); })); }
+    // pérgola en dos alas: postes de teca sobre base de caliza, ménsulas, vigas, listones ondulados y macetas colgantes
+    { const zA = P2.z0 + 0.6, zB = -3.4, yP = y2 + 4.2;
+      [-1, 1].forEach((s) => {
+        [3.0, 6.2].forEach((xx) => [zA, zB].forEach((zz) => {
+          tubo(V(s * xx, y2 + 0.4, zz), V(s * xx, yP + 0.2, zz), 0.13, matTecaG);
+          caja(0.42, 0.4, 0.42, matMuro, s * xx, y2 + 0.2, zz, { ...o, tam: 1.6 }); caja(0.46, 0.04, 0.46, matOro, s * xx, y2 + 0.42, zz, o);
+          tubo(V(s * xx, yP - 0.75, zz), V(s * (xx + (xx < 4.6 ? 0.7 : -0.7)), yP + 0.05, zz), 0.06, matTecaG);
+          G.bloques.push({ x0: s * xx - 0.35, x1: s * xx + 0.35, z0: zz - 0.35, z1: zz + 0.35, y0: y2, y1: y2 + 3 });
+        }));
+        [zA, zB].forEach((zz) => caja(3.6, 0.22, 0.16, C.madera, s * 4.6, yP + 0.11, zz, o));
+        for (let xx = 3.1; xx < 6.3; xx += 0.3) caja(0.07, 0.12, zB - zA + 1.1, C.madera, s * xx, yP + 0.3 + 0.16 * Math.sin(xx * 2.1), (zA + zB) / 2, o);
+        [3.8, 4.6, 5.4].forEach((xx, q) => {
+          const yM = yP - 1.15 - (q % 2) * 0.3;
+          tubo(V(s * xx, yM + 0.3, zB), V(s * xx, yP, zB), 0.012, matOro);
+          const mac = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.17, 0.32, 18), matMuro); mac.position.set(s * xx, yM + 0.16, zB); mac.userData.est = true; g.add(mac);
+          { const ti = new THREE.Mesh(new THREE.CircleGeometry(0.23, 20).rotateX(-Math.PI / 2), matTierra); ti.position.set(s * xx, yM + 0.25, zB); g.add(ti); } plantar(s * xx, zB, yM + 0.25, "helecho", 0.75);
+        });
+      }); }
+    // ===== elevador: tubo de vidrio delgado con aros de oro en cada piso, en la esquina del frente izquierda =====
+    { const [ex, ez] = GRAN.pozos[0], alto = y2 + 2.6;
+      const tuboV = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, alto, 40, 1, true), matVidrio); tuboV.position.set(ex, alto / 2, ez); tuboV.renderOrder = 2; g.add(tuboV);
+      [0.05, y1 + 0.05, y2 + 0.05, alto].forEach((yy) => { const a = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.05, 8, 40).rotateX(Math.PI / 2), matOro); a.position.set(ex, yy, ez); g.add(a); });
+      [0, 1, 2, 3].forEach((q) => { const a = (q * Math.PI) / 2 + Math.PI / 4; tubo(V(ex + Math.cos(a) * 0.92, 0, ez + Math.sin(a) * 0.92), V(ex + Math.cos(a) * 0.92, alto, ez + Math.sin(a) * 0.92), 0.03, matOro); });
+      const tapa = new THREE.Mesh(new THREE.SphereGeometry(0.92, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), matOro); tapa.scale.y = 0.35; tapa.position.set(ex, alto, ez); g.add(tapa);
+      GRAN.pozos.forEach(([px, pz], n) => { const aro = new THREE.Mesh(geoAro, matPozo); aro.position.set(px, GRAN.pisos[n] + 0.06, pz); aro.renderOrder = 3; g.add(aro); G.pozos.push({ n, x: px, z: pz, y: GRAN.pisos[n], aro }); });
+      const p = G.aMundo(ex, ez); G.entrada = { x: p.x, z: p.z }; }
+    // ===== la saliente de la azotea: tablero de teca sin barandal, con filete de oro, un sol de oro en la punta y un tirante =====
+    { const s = GRAN.sal, L2 = s.x0 - s.fin, teca = mat("#9a6a3e", { roughness: 0.7 });
+      const plano = new THREE.Mesh(new THREE.BoxGeometry(L2, 0.24, s.ancho), teca); plano.position.set((s.x0 + s.fin) / 2, s.y1 - 0.12, s.z); plano.castShadow = plano.receiveShadow = sombras; g.add(plano);
+      [-1, 1].forEach((lado) => { const f = new THREE.Mesh(new THREE.BoxGeometry(L2 + 0.1, 0.08, 0.08), matOro); f.position.set((s.x0 + s.fin) / 2, s.y1 + 0.01, s.z + lado * (s.ancho / 2 - 0.04)); g.add(f); });
       const sol = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32).rotateX(-Math.PI / 2), matOro); sol.position.set(s.fin + 1.1, s.y1 + 0.005, s.z); g.add(sol);
-      const a = new THREE.Vector3(-9.6, 10.4, s.z), b = new THREE.Vector3(s.fin + 0.9, s.y1 - 0.25, s.z), tir = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, a.distanceTo(b), 12), teca);
-      tir.position.copy(a).lerp(b, 0.5); tir.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); tir.castShadow = sombras; g.add(tir); }
-    // el nombre flotando en la entrada y plantas al pie
-    { const p = G.aMundo(0, 13.4); letrero(m.nombre, p.x, 5.4, p.z, 6.5); }
-    const pl = (lx, lz, tipo, e) => { const p = G.aMundo(lx, lz); plantasLocales.push({ tipo, x: p.x, z: p.z, e, ry: Math.random() * 6.28 }); };
-    [-1, 1].forEach((s) => { pl(s * 3.2, 11.8, "calathea", 1.6); pl(s * 10.4, 10.6, "pachira", 3.0); pl(s * 11.2, -9.8, "pachira", 3.2); pl(s * 11.6, -0.5, "helecho", 1.9); pl(s * 11.4, 5.0, "calathea", 1.7); });
+      tubo(V(-P2.x - 0.2, y2 - 2.4, s.z), V(s.fin + 0.9, s.y1 - 0.25, s.z), 0.15, teca); }
+    // el nombre flotando en la entrada y plantas al pie (en el pasto, con choque)
+    { const p = G.aMundo(0, 15.5); letrero(m.nombre, p.x, 4.2, p.z, 6.5); }
+    [-1, 1].forEach((s) => { [[13.2, 9.5, "pachira", 3.0], [11.2, -10.4, "pachira", 3.2], [11.4, -1.0, "helecho", 1.9]].forEach(([lx, lz, tipo, e]) => { plantar(s * lx, lz, 0, tipo, e); if (tipo === "pachira") solidoInv(g, 0.9, 0.9, s * lx, lz); }); });
     grandes.push(G); GRANDES_M.push(G);
   });
-  function cargarGrandes() {
-    if (!grandes.length) return null;
-    const url = (n) => new URL(`../modelos/${ligero ? "cel/" : ""}locales/${n}.glb`, import.meta.url).href;
-    const pisos = fetch(new URL("../modelos/locales/gran-pisos.json", import.meta.url).href).then((r) => r.json()).then((d) => grandes.forEach((G) => { G.pisos = d; })).catch((e) => console.warn("Gran: sin pisos", e));
-    const cargas = ligero ? [cargador.loadAsync(url("gran-lejos"))] : [cargador.loadAsync(url("gran")), cargador.loadAsync(url("gran-lejos"))];
-    return Promise.all([pisos, Promise.all(cargas).then(([alta, lejos]) => {
-      const det = ligero ? null : foto("chukum"), A = prepararModelo(alta, GRAN.S, det), B = lejos ? prepararModelo(lejos, GRAN.S) : null;
-      grandes.forEach((G) => {
-        const malla = (P) => { const o = new THREE.Mesh(P[0], P[1]); o.castShadow = sombras; o.receiveShadow = sombras; return o; };
-        let o; if (B) {
-          o = new THREE.LOD(); const cerca = malla(A); cerca.castShadow = false; o.addLevel(cerca, 0); const lejos = malla(B); lejos.castShadow = !sombras; o.addLevel(lejos, 45);
-          if (sombras) { const sombra = new THREE.Mesh(B[0], matSoloSombra); sombra.castShadow = true; sombra.receiveShadow = false; sombra.renderOrder = -1; G.g.add(sombra); }
-        } else o = malla(A);
-        G.g.add(o); G.modelo = o;
-      });
-    }).catch((e) => console.warn("Gran: sin modelo", e))]);
+  if (cojinesGran.length) {
+    const imC = new THREE.InstancedMesh(cojinGeo(0.84, 0.17, 0.7), new THREE.MeshStandardMaterial({ roughness: 1 }), cojinesGran.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = new THREE.Vector3(), uno = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+    cojinesGran.forEach(([cx, cy, cz, cr, col], k) => { imC.setMatrixAt(k, m4.compose(v.set(cx, cy, cz), q.setFromEuler(eu.set(0, cr, 0)), uno)); imC.setColorAt(k, c.set(col)); });
+    imC.castShadow = imC.receiveShadow = sombras; imC.computeBoundingSphere(); scene.add(imC);
   }
+  function cargarGrandes() { return null; }   // ya no hay modelo de Meshy: todo es de código
 
   // raíz principal (entrada) y rama principal (al norte)
   cinta((t) => ({ x: 0, z: R.agua + 1 + t * (R.seto + 8 - R.agua - 1) }), 5.5, 2);
@@ -2450,7 +2525,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     tiempoAgua.value = t; mirador.update(t);
     for (let i = 0; i < sprites.length; i++) { const sp = sprites[i]; sp.position.y = sp.userData.y0 + Math.sin(t * 0.9 + i * 1.7) * 0.07; }
     if (portadaMedallon) portadaMedallon.rotation.y = Math.sin(t * 0.6) * 0.05;
-    matPozo.opacity = 0.55 + Math.sin(t * 2.2) * 0.2; matHaz.opacity = 0.75 + Math.sin(t * 1.3) * 0.2; matPista.opacity = 0.22 + Math.max(0, Math.sin(t * 7.5)) * 0.18;
+    matPozo.opacity = 0.55 + Math.sin(t * 2.2) * 0.2;
     reloj += dt; relojCarga += dt;
     if (relojCarga > 0.5) {
       relojCarga = 0;
