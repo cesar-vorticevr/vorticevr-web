@@ -364,7 +364,7 @@ function puedeSonar(pt, p) {
   else {
     const L = zona?.L, mio = !!L && (L === pt.L || (!!L.gran && L.gran === pt.L));   // en un gran pabellón: cada piso aparte
     if (!mio) return Infinity;
-    if (zona.parte === "portal" ? !pt.exterior : pt.exterior) return Infinity;
+    if (zona.parte === "terraza" ? !pt.terraza : zona.parte === "portal" ? !pt.exterior || pt.terraza : pt.exterior) return Infinity;   // en la terraza, solo su pantalla
   }
   pt.mesh.getWorldPosition(posPt);
   const d = Math.hypot(posPt.x - p.x, posPt.z - p.z);
