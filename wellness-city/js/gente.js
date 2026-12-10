@@ -439,7 +439,7 @@ function crearAnfitriona(h, { mundo, texCartel, guia }) {
     const t = texCartel(txt, { tono: "morado", w: 1536, h: 240 });
     if (h.cartel) { h.cartel.material.map.dispose(); h.cartel.material.map = t; h.cartel.material.needsUpdate = true; return; }
     h.cartel = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true, opacity: 0 }));
-    h.cartel.scale.set(4.6, (4.6 * 240) / 1536, 1); h.cartel.position.y = 2.45; h.cartel.renderOrder = 5; g.add(h.cartel);
+    h.cartel.scale.set(3.6, (3.6 * 240) / 1536, 1); h.cartel.position.y = 2.3; h.cartel.renderOrder = 5; g.add(h.cartel);
   }
   function platicar(yo, saludo, seg) { h.lista = guia.temas(yo, saludo); h.k = 0; letrero(h.lista[0]); h.cambio = CAMBIO; h.habla = seg; }
   return {
