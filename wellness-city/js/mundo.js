@@ -1148,6 +1148,15 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     { const [mx, my, mz, r] = GRAN.frente.med; logoCirculo(g, im, r, mx, my, mz + 0.04, 0); }
     { const [px, py, pz, w, h] = GRAN.atras.pant, pt = pantalla(g, ajusta(w, h), px, py, pz - 0.06, { L: G, variante: 1, nombre: "Pantalla de atrás", nota: G.i * 3 + 1, exterior: true }); pt.mesh.rotation.y = Math.PI; G.pantallas.push(pt); }
     [-1, 1].forEach((s) => { const [px, py, pz, w, h] = GRAN.lados.pant, pt = pantalla(g, ajusta(w, h), s * (px + 0.06), py, pz, { L: G, variante: 2, nombre: "Pantalla del costado", nota: G.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = (s * Math.PI) / 2; G.pantallas.push(pt); });
+    // logos en medallón con aro de oro: en los muros de los costados de la planta baja (por fuera sobre la puerta de madera y
+    // por dentro) y uno grande en el muro vacío del piso 2 (detrás de las pantallas de la fachada)
+    const medallon = (r, x, y, z, ry) => {
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(r + 0.06, 0.07, 10, 56), matOro); aro.position.set(x, y, z); aro.rotation.y = ry; g.add(aro);
+      const fondo = new THREE.Mesh(new THREE.CircleGeometry(r + 0.04, 48), mat("#efe4cf")); fondo.position.set(x - Math.sin(ry) * 0.01, y, z - Math.cos(ry) * 0.01); fondo.rotation.y = ry; g.add(fondo);
+      logoCirculo(g, im, r, x + Math.sin(ry) * 0.012, y, z + Math.cos(ry) * 0.012, ry);
+    };
+    [-1, 1].forEach((s) => { medallon(1.5, s * 8.98, 2.3, -0.2, (s * Math.PI) / 2); medallon(1.25, s * 8.6, 2.5, 0.4, (-s * Math.PI) / 2); });
+    medallon(2.0, 0, 8.4, 5.4, Math.PI);
     // azotea: las dos pantallas del modelo (planas, en pedestal, mirando al frente) suenan solo arriba
     [-1, 1].forEach((s) => {
       const [px, py, pz, w, h] = GRAN.azotea.pant, pt = pantalla(g, ajusta(w, h), s * px, py, pz + 0.06, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la azotea", nota: G.i * 3 + (s > 0 ? 1 : 2) });
