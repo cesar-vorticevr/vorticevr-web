@@ -1,7 +1,7 @@
 // Isla Yaxché (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
-import { crearMundo, dibujarProducto, dibujarCartel, texTexto, texCartel, MUELLE } from "./mundo.js";
+import { crearMundo, dibujarProducto, dibujarCartel, texTexto, texCartel, MUELLE, enSalienteGran } from "./mundo.js";
 import { crearJugador, crearVisitantes, crearAnfitrionas, crearBienvenida, choca } from "./gente.js";
 import { MIRADOR, enSaliente, avanceSaliente, dirSaliente } from "./mirador.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
@@ -211,7 +211,7 @@ function colocarCamara(dt) {
     const meta = yo.g.rotation.y + Math.PI, d = Math.atan2(Math.sin(meta - cam.yaw), Math.cos(meta - cam.yaw));
     if (Math.abs(d) < 2.2) cam.yaw += d * Math.min(1, dt * 1.6);
   }
-  const L = zona?.L, meta = L ? cam.dist * (L.pro ? 0.85 : 0.72) : cam.dist;
+  const L = zona?.L, meta = L ? cam.dist * (L.gran ? 0.9 : L.pro ? 0.85 : 0.72) : cam.dist;
   cam.distAhora += (meta - cam.distAhora) * Math.min(1, dt * 3);
   objetivo.set(p.x, p.y + 1.75, p.z);
   dirCam.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
@@ -345,7 +345,7 @@ function sonidoDe(pt) {
 const posPt = new THREE.Vector3(), mira = new THREE.Vector3();
 function puedeSonar(pt, p) {
   if (pt.L.silencio || !pt.mesh.parent) return Infinity;
-  const dentro = zona?.L === pt.L;
+  const dentro = zona?.L === pt.L || (!!zona?.L?.gran && zona.L.gran === pt.L);   // en un gran pabellón: cada piso aparte
   if (!pt.exterior && !dentro) return Infinity;                        // las de adentro solo se oyen adentro
   if (pt.exterior && dentro) return Infinity;
   pt.mesh.getWorldPosition(posPt);
@@ -407,8 +407,9 @@ function barraLocal() {
   b.hidden = !L; document.body.classList.toggle("en-local", !!L);
   if (!L) return;
   b.style.setProperty("--c", L.m.color);
-  $("#lb-nombre").textContent = `${L.pro ? "★ " : ""}${L.m.icono} ${L.m.nombre}`;
-  $("#lb-giro").textContent = L.m.giro + (L.pro ? " · Local Pro" : "");
+  $("#lb-nombre").textContent = `${L.pro || L.gran ? "★ " : ""}${L.m.icono} ${L.m.nombre}`;
+  $("#lb-giro").textContent = L.m.giro + (L.gran ? ` · Gran pabellón · ${mundo.GRAN.nombres[L.piso]}` : L.pro ? " · Local Pro" : "");
+  $("#lb-arreglo").hidden = !!L.gran;
   const suena = audioActivo?.L === L;
   $("#lb-sonido").textContent = L.silencio ? "🔇" : "🔊";
   $("#lb-sonido").classList.toggle("activo", suena && !L.silencio);
@@ -705,9 +706,10 @@ function conDestinos(caja) { caja.querySelectorAll("[data-ir]").forEach((b) => (
 $("#ir").onclick = () => { activarAudio(); conDestinos(modal(`<h2>🧭 ¿A dónde quieres ir?</h2><p class="nota">Te llevo en un instante, con un destello de luz.</p>${botonesDestino()}`)); };
 
 const PREGUNTAS = [
-  ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro jardines.</p>`],
+  ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
-    <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los jardines o al muelle.</li>
+    <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los grandes pabellones o al muelle.</li>
+    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>pozo de luz</b>; en la azotea hay una saliente para lanzarte y las palomas te bajan.</li>
     <li><b>💃</b>: bailes, gestos y cambiar de personaje. Si bailas, la gente se acerca a bailar contigo.</li>
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
@@ -756,6 +758,63 @@ function revisarSaliente() {
     const d = dirSaliente(); mirador = { libre: 4 }; cam.yaw = Math.atan2(d.x, d.z) + Math.PI + 0.75; cam.pitch = 0.55; enRecorrido(true);
   }
 }
+// ---------- grandes pabellones: pozo de luz para cambiar de piso y saliente de la azotea para lanzarte ----------
+// Los botones de piso salen al entrar a un pabellón. Caminas al pozo de luz de tu piso, te elevas con chispas y un destello
+// dorado y apareces en el pozo del piso que elegiste. En la azotea, la saliente del costado: caminas a la punta y las palomas
+// te bajan al pasto, igual que desde el mirador del árbol.
+let elevando = null;
+const btnPisos = $("#pisos");
+function pintarPisos() {
+  const L = zona?.L, ver = !!L?.gran && !mirador && !viendo;
+  if (btnPisos.hidden === ver) btnPisos.hidden = !ver;
+  if (!ver) return;
+  btnPisos.querySelectorAll("[data-piso]").forEach((b) => { const act = +b.dataset.piso === L.piso; b.classList.toggle("activo", act); b.setAttribute("aria-current", act ? "true" : "false"); b.disabled = !!elevando; });
+}
+btnPisos.querySelectorAll("[data-piso]").forEach((b) => (b.onclick = () => irAPiso(+b.dataset.piso)));
+function irAPiso(n) {
+  const L = zona?.L; if (!L?.gran || elevando || recorrido.activo) return;
+  if (n === L.piso) return aviso(`Ya estás en ${mundo.GRAN.nombres[n].toLowerCase()}`);
+  activarAudio(); cerrarModal(); panelGestos.hidden = true;
+  const G = L.gran, [px, pz] = mundo.GRAN.pozos[L.piso], p = G.aMundo(px, pz);
+  aviso(`✨ Ve al pozo de luz: te llevo a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
+  aro.visible = false;
+  yo.irA({ x: p.x, z: p.z }, () => {
+    const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = n === 2 ? mundo.altura(q.x, q.z, 16.3) : mundo.GRAN.pisos[n];
+    yo.llevar(true); magiaRecorrido();
+    elevando = { t: 0, y0: yo.g.position.y, x0: yo.g.position.x, z0: yo.g.position.z, x1: q.x, z1: q.z, y1, sube: n > L.piso, n, G };
+  });
+}
+function elevar(dt) {
+  if (!elevando) return;
+  const e = elevando, p = yo.g.position; e.t += dt;
+  const s = (k) => k * k * (3 - 2 * k);
+  if (e.t < 0.9) p.y = e.y0 + s(e.t / 0.9) * (e.sube ? 1.4 : 0.9);                       // te elevas un poco en el pozo
+  else if (!e.salto) { e.salto = true; const f = $("#destello"); f.classList.remove("on", "dorado"); void f.offsetWidth; f.classList.add("on", "dorado"); }
+  if (e.t >= 1.15 && !e.llego) { e.llego = true; p.set(e.x1, e.y1 + (e.sube ? 1.2 : 1.6), e.z1); }   // en el destello cambias de piso
+  if (e.llego) p.y = e.y1 + (1 - s(Math.min(1, (e.t - 1.15) / 0.9))) * (e.sube ? 1.2 : 1.6);       // y bajas suave en el otro pozo
+  if (e.t > 2.1) { p.y = e.y1; yo.llevar(false); elevando = null; aviso(`${e.G.m.nombre} · ${mundo.GRAN.nombres[e.n]}`); }
+}
+let avisoSalGran = false;
+function aterrizajeGran(G) {
+  for (const lx of [-25, -23, -27, -21]) for (const lz of [-2.5, 1, -6, 4, -9]) {
+    const q = G.aMundo(lx, lz);
+    if (!choca(q.x, q.z, mundo.solidos) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([u, v]) => !choca(q.x + u, q.z + v, mundo.solidos))) return { x: q.x, z: q.z, y: mundo.altura(q.x, q.z) };
+  }
+  const q = G.aMundo(-24, -2.5); return { x: q.x, z: q.z, y: mundo.altura(q.x, q.z) };
+}
+function revisarSalienteGran() {
+  if (mirador || elevando || yo.vuelo || viendo) return;
+  const p = yo.g.position, s = enSalienteGran(p.x, p.z, p.y);
+  if (!s) { if (zona?.L?.piso !== 2) avisoSalGran = false; return; }
+  if (!avisoSalGran && s.k > 0.2) { avisoSalGran = true; aviso("🕊️ Camina hasta la punta y lánzate: las palomas te bajan", 4200); }
+  if (s.k > 0.86 && yo.andando) {
+    activarAudio(); cerrarModal(); panelGestos.hidden = true; aro.visible = false;
+    const d = { x: -s.G.cos, z: s.G.sin };   // hacia afuera del costado izquierdo
+    if (!recorrido.saltar(d, aterrizajeGran(s.G))) return;
+    mirador = { libre: 4 }; cam.yaw = Math.atan2(d.x, d.z) + Math.PI + 0.75; cam.pitch = 0.55; enRecorrido(true);
+  }
+}
+
 // sentado en el mirador: de vez en cuando pasan palomas volando enfrente o llega un colibrí a verte (de día)
 function avesDelPanorama(dt) {
   if (!sentado() || !viendo.panorama) return;
@@ -793,10 +852,13 @@ function cuadro(ahora) {
   palomas.update(dt, yo.g.position, milagro.levita);
   recorrido.update(dt, t);
   revisarSaliente();
+  revisarSalienteGran();
+  elevar(dt);
+  pintarPisos();
   avesDelPanorama(dt);
   if (mirador && !recorrido.activo) enRecorrido(false);
-  if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z));
-  mundo.interior.alumbrar(zona?.L || null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás
+  if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z, yo.g.position.y));
+  mundo.interior.alumbrar(zona?.L && !zona.L.gran ? zona.L : null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás
   revisarAsiento();
   colocarCamara(dt);
   mundo.animar(t, dt, yo.g.position, camera);

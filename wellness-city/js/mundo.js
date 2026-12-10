@@ -124,13 +124,14 @@ function enGrada(x, z) {
   if (Math.abs(Math.atan2(lx, lz)) > ESC.t) return null;
   const d = Math.hypot(lx, lz); return ESC.filas.some((r) => Math.abs(d - r) < ESC.medio) ? ESC.alto : null;
 }
-// Jardines de afuera (concepto aprobado en docs/meshy/mundo-wc/jardines/): uno por cuadrante, entre el seto y la orilla.
-// a: ángulo (atan2(z, x); el norte es -z), r: radio del centro, rj: radio del jardín (sin árboles adentro)
+// Los 4 lugares de afuera, uno por cuadrante entre el seto y la orilla. Antes eran jardines (temazcal, laberinto, cenote y
+// mirador al mar); desde el 9 dic 2026 ahí van los grandes pabellones de 3 pisos (GRAN).
+// a: ángulo (atan2(z, x); el norte es -z), r: radio del centro, rj: radio libre (sin árboles adentro)
 export const JARDINES = [
-  { id: "temazcal", nombre: "🔥  Temazcal", a: -45 * RAD, r: 113, rj: 10 },
-  { id: "laberinto", nombre: "🌀  Laberinto de meditación", a: -135 * RAD, r: 114, rj: 11 },
-  { id: "cenote", nombre: "💧  Cenote", a: 135 * RAD, r: 111, rj: 9 },
-  { id: "mirador", nombre: "🌅  Mirador al mar", a: 45 * RAD, r: 124, rj: 10 },
+  { id: "temazcal", a: -45 * RAD, r: 111.5, rj: 15.5 },
+  { id: "laberinto", a: -135 * RAD, r: 111.5, rj: 15.5 },
+  { id: "cenote", a: 135 * RAD, r: 111.5, rj: 15.5 },
+  { id: "mirador", a: 45 * RAD, r: 111.5, rj: 15.5 },
 ];
 const enMuelle = (x, z) => (Math.abs(x) < MUELLE.ancho && z > MUELLE.z0 && z < MUELLE.pz) || Math.hypot(x, z - MUELLE.pz) < MUELLE.rp || escalon(x, z) !== null;
 const enHueco = (x, z) => (z > AUD.z && Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1) || (Math.abs(x) < AUD.foso && z > AUD.fondo && z < AUD.z);
@@ -187,9 +188,64 @@ function bloqueaLocal(x, z, y = 0) {
   if (y > 12) return false;   // volando
   return nivelLocal(x, z, y) === null;
 }
+// ---------- grandes pabellones de 3 pisos (concepto A, docs/meshy/mundo-wc/locales-v3/; van donde estaban los jardines) ----------
+// En metros del modelo escalado a S de ancho: x centrado, z centrado (el frente, +z, mira al árbol), base en 0. Medido con rayos
+// en Blender: pisos (tools/local-pisos.py → gran-pisos.json) y paneles negros de las pantallas (x, y, z, ancho, alto).
+// pisos: planta baja, piso 2 (el salón alto: 10 m libres en el centro) y azotea (un domo de 15.4 a 16.7 m con la pista).
+// pozos: el pozo de luz de cada piso (x, z): ahí te elevas al piso que elijas. sal: la saliente de la azotea para lanzarte
+// (sale por el costado izquierdo, rampa de x0 a x1 que sube por encima del barandal y las raíces, y luego plano hasta fin).
+export const GRAN = {
+  S: 20, r: 111.5, nombres: ["Planta baja", "Piso 2", "Azotea"], pisos: [0.3, 5.94, 16.2],
+  pozos: [[0, 1.6], [0, 1.2], [0, 3.6]],
+  frente: { pant: [0, 12.28, 6.38, 6.25, 3.23], vert: [5.78, 12.49, 6.0, 1.52, 3.65], med: [0, 15.0, 6.64, 0.9] },
+  atras: { pant: [0, 12.4, -10.05, 3.14, 2.5], med: [0, 15.25, -10.5, 0.85] },
+  lados: { pant: [8.2, 12.38, -1.02, 4.4, 2.53] },
+  azotea: { pant: [5.42, 18.08, -7.74, 4.3, 2.27] },
+  sal: { z: -2.5, ancho: 2.4, x0: -5.3, x1: -7.5, fin: -12.4, y0: 16.2, y1: 16.95 },
+  dentro: { x: 9.6, z0: -11, z1: 4.8 },
+};
+const GRANDES_M = [], PASO_GRAN = 0.75;
+function salGran(lx, lz) {   // altura de la saliente (null: no estás en ella)
+  const s = GRAN.sal; if (Math.abs(lz - s.z) > s.ancho / 2 || lx > s.x0 || lx < s.fin) return null;
+  return lx > s.x1 ? s.y0 + ((s.y1 - s.y0) * (s.x0 - lx)) / (s.x0 - s.x1) : s.y1;
+}
+// escalera imperial del frente (dos brazos en espejo): línea del centro medida caminándola sobre gran-pisos.json (x, z, altura).
+// Arriba, junto al descanso, la medición tiene huecos (postes y barandal): esta rampa manda a lo largo de la línea.
+const ESC_GRAN = [[6.3, 11.6, 0.06], [6.3, 11.2, 0.24], [6.4, 10.2, 1.1], [6.6, 9.4, 2.1], [6.8, 8.6, 2.93], [6.1, 7.8, 3.86], [5.3, 7.3, 4.71], [4.6, 6.7, 5.37], [3.6, 6.2, 5.75], [2.4, 5.6, 5.94], [1.6, 5.0, 5.94]];
+function escGran(lx, lz) {
+  const x = Math.abs(lx); let mejor = null, dm = 0.85;
+  for (let k = 0; k < ESC_GRAN.length - 1; k++) {
+    const [ax, az, ay] = ESC_GRAN[k], [bx, bz, by] = ESC_GRAN[k + 1], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ux + (lz - az) * uz) / l2)), d = Math.hypot(x - ax - ux * t, lz - az - uz * t);
+    if (d < dm) { dm = d; mejor = ay + (by - ay) * t; }
+  }
+  return mejor;
+}
+export function granEn(x, z) {
+  for (const G of GRANDES_M) { const dx = x - G.x, dz = z - G.z; if (dx * dx + dz * dz < 420) return G; }
+  return null;
+}
+// undefined: no estás en un pabellón; null: ahí no hay piso a tu altura (columna, orilla, vitrina); si no, la altura del piso
+function nivelGran(x, z, y) {
+  const G = granEn(x, z); if (!G) return undefined;
+  const p = G.aLocal(x, z), ys = salGran(p.x, p.z); if (ys !== null && Math.abs(ys - y) <= PASO_GRAN) return ys;
+  const ye = escGran(p.x, p.z); if (ye !== null && Math.abs(ye - y) <= PASO_GRAN) return ye;
+  const d = G.pisos; if (!d) return undefined;
+  const i = Math.round((p.x - d.x0) / d.celda), j = Math.round((p.z - d.z0) / d.celda);
+  if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) return undefined;
+  for (const b of G.bloques) if (y > b.y0 - 0.5 && y < b.y1 && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return null;
+  const cerca = (h) => { let m = null, dd = PASO_GRAN; if (h) for (const c of h) { const e = Math.abs(c / 100 - y); if (e <= dd) { dd = e; m = c / 100; } } return m; };
+  const propia = cerca(d.c[j][i]); if (propia !== null) return propia;
+  // un hueco de una celda (poste, orilla de un escalón): si 3 de sus 4 vecinas tienen piso, también se pisa
+  const v = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([u, w]) => cerca(d.c[j + w]?.[i + u])).filter((q) => q !== null);
+  return v.length >= 3 ? v.reduce((a, b) => a + b) / v.length : null;
+}
+function bloqueaGran(x, z, y = 0) { return y < 25 && nivelGran(x, z, y) === null; }
+export const enSalienteGran = (x, z, y) => { const G = granEn(x, z); if (!G) return null; const p = G.aLocal(x, z), ys = salGran(p.x, p.z); return ys !== null && Math.abs(ys - y) < 0.5 ? { G, k: (GRAN.sal.x0 - p.x) / (GRAN.sal.x0 - GRAN.sal.fin) } : null; };
 // y (opcional): tu altura actual; en el mirador del árbol la rampa se encima y el piso depende de en qué vuelta vas
 export function altura(x, z, y) {
   if (y !== undefined) { const ym = nivelMirador(x, z, y); if (ym !== null) return ym; const yl = nivelLocal(x, z, y); if (yl != null) return yl; }
+  { const yg = nivelGran(x, z, y ?? GRAN.pisos[0]); if (yg != null) return yg; }
   if (enMuelle(x, z)) return escalon(x, z) ?? MUELLE.y;
   const yp = enPuente(x, z); if (yp !== null) return yp;
   const d = Math.hypot(x - AUD.x, z - AUD.z);
@@ -475,7 +531,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const tronco = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 16, 18), mat(C.tronco));
   tronco.position.set(0, 8, 0); tronco.castShadow = sombras; arbolBloques.add(tronco);
   solidos.push({ tipo: "disco", cx: 0, cz: 0, r: 3.2 });   // el tronco (también volando)
-  solidos.push({ tipo: "nivel", bloquea: bloqueaMirador }, { tipo: "nivel", bloquea: bloqueaLocal });   // el mirador: rampa, terraza y barandales (gente.js choca con y)
+  solidos.push({ tipo: "nivel", bloquea: bloqueaMirador }, { tipo: "nivel", bloquea: bloqueaLocal }, { tipo: "nivel", bloquea: bloqueaGran });   // el mirador: rampa, terraza y barandales (gente.js choca con y)
   // para que la cámara no atraviese el árbol: base y tronco invisibles
   [[5.4, 5.8, 3, 1.5], [2.6, 3.6, 20, 13]].forEach(([r0, r1, h, y]) => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 16), mat(C.tronco)); c.position.y = y; c.visible = false;
@@ -731,7 +787,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // Todo va en dos atlas (un dibujo por tipo). En el demo el arte se dibuja con el color, icono y lema de la marca; si la marca
   // trae imagen (m.logo, m.vertical: URL de 1080 × 1080 y 1080 × 1920), se pinta encima al cargar.
   const AT = ligero ? 1024 : 2048, ka = AT / 2048;
-  const LOGO = { c: 5, cw: 409, ch: 409 }, VERT = { c: 7, cw: 292, ch: 520 };
+  const LOGO = { c: 5, cw: 409, ch: 409 }, VERT = { c: 8, cw: 256, ch: 455 };   // 25 y 32 lugares
   const atlas = (D) => { const cv = document.createElement("canvas"); cv.width = cv.height = AT; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { cv, g: cv.getContext("2d"), t, D }; };
   const atLogo = atlas(LOGO), atVert = atlas(VERT);
   const celda = (A, i) => ({ x: (i % A.D.c) * A.D.cw * ka, y: Math.floor(i / A.D.c) * A.D.ch * ka, w: A.D.cw * ka, h: A.D.ch * ka });
@@ -893,17 +949,18 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const modelosLocal = [], plantasLocales = [];
   const matSoloSombra = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });   // no se ve; solo proyecta sombra   // los modelos de raíces (cargarLocales) y el jardín a su pie
   // un modelo por tipo, compartido; en compu con dos niveles (cerca y lejos), en celular solo el ligero
+  // el modelo de Meshy como una sola malla: centrada en x y z, base en 0 y ancho S (como lo miden las herramientas de Blender)
+  const prepararModelo = (gltf, S) => {
+    let malla = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((o) => { if (o.isMesh && !malla) malla = o; });
+    const geo = malla.geometry.clone().applyMatrix4(malla.matrixWorld); geo.computeBoundingBox();
+    const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), k = S / (bb.max.x - bb.min.x);
+    geo.translate(-c.x, -bb.min.y, -c.z).scale(k, k, k); geo.computeBoundingSphere();
+    const mt = malla.material; if (mt.map) mt.map.anisotropy = 8;
+    Object.assign(mt, { metalnessMap: null, metalness: 0, roughnessMap: null, roughness: 0.82 }); luzLocal(mt);
+    return [geo, mt];
+  };
   function cargarLocales() {
     const url = (n) => new URL(`../modelos/${ligero ? "cel/" : ""}locales/${n}.glb`, import.meta.url).href;
-    const preparar = (gltf, S) => {
-      let malla = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((o) => { if (o.isMesh && !malla) malla = o; });
-      const geo = malla.geometry.clone().applyMatrix4(malla.matrixWorld); geo.computeBoundingBox();
-      const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), k = S / (bb.max.x - bb.min.x);
-      geo.translate(-c.x, -bb.min.y, -c.z).scale(k, k, k); geo.computeBoundingSphere();
-      const mt = malla.material; if (mt.map) mt.map.anisotropy = 8;
-      Object.assign(mt, { metalnessMap: null, metalness: 0, roughnessMap: null, roughness: 0.82 }); luzLocal(mt);
-      return [geo, mt];
-    };
     const pisos = fetch(new URL("../modelos/locales/local-pro-pisos.json", import.meta.url).href).then((r) => r.json()).then((d) => {
       modelosLocal.filter((l) => l.tipo === "pro").forEach(({ L }) => {
         const T = L.T, zP = LOCAL3D.pro.puerta * LOCAL3D.pro.S + LOCAL3D.pro.dz;
@@ -914,7 +971,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const lista = modelosLocal.filter((l) => l.tipo === tipo); if (!lista.length) return null;
       const M3 = LOCAL3D[tipo], cargas = [cargador.loadAsync(url(`local-${tipo}`))]; if (!ligero) cargas.push(cargador.loadAsync(url(`local-${tipo}-lejos`)));
       return Promise.all(cargas).then(([alta, lejos]) => {
-        const A = preparar(alta, M3.S), B = lejos ? preparar(lejos, M3.S) : null;
+        const A = prepararModelo(alta, M3.S), B = lejos ? prepararModelo(lejos, M3.S) : null;
         lista.forEach(({ L }) => {
           const malla = (P) => { const o = new THREE.Mesh(P[0], P[1]); o.castShadow = sombras; o.receiveShadow = sombras; return o; };
           let o; if (B) {
@@ -927,7 +984,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       }).catch((e) => console.warn("Locales: sin modelo", tipo, e));
     })]);
   }
-  const pros = marcas.filter((m) => m.pro), normales = marcas.filter((m) => !m.pro);
+  const pros = marcas.filter((m) => m.pro), normales = marcas.filter((m) => !m.pro && !m.gran);
   lugares().forEach((sl) => {
     const m = sl.tipo === "pro" ? pros.shift() : normales.shift(); if (!m) return;
     const T = TIPOS[sl.tipo], { W, D, H, P } = T;
@@ -1034,6 +1091,105 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       anuncio(atVert, marcas.indexOf((k % 2 ? A : B).m), 0.76, 1.35, matTotem, t, 0, 2.0, 0.275);
     });
   }
+  // ---------- grandes pabellones de 3 pisos (GRAN): uno por cuadrante, donde estaban los jardines, con la escalera hacia el árbol ----------
+  // Por fuera: el modelo de Meshy y, sobre sus paneles negros, la pantalla 16:9 del frente con dos verticales 9:16, una en cada
+  // costado y otra atrás, el logo en el medallón del frente y en uno de oro atrás. Adentro, por piso (se arma al acercarte):
+  // planta baja y piso 2 con muros de nichos (vitrina, galería o videos) y una pantalla al fondo; en la azotea, las dos
+  // pantallas del modelo junto a la pista. Cada piso suena aparte (pt.piso). Un pozo de luz por piso te sube o te baja.
+  const grandes = [];
+  const matPozo = new THREE.MeshBasicMaterial({ color: "#ffd98a", transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const texHaz = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const x = c.getContext("2d"), gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(255,220,150,0)"); gr.addColorStop(0.7, "rgba(255,220,150,.35)"); gr.addColorStop(1, "rgba(255,230,170,.75)"); x.fillStyle = gr; x.fillRect(0, 0, 4, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const matHaz = new THREE.MeshBasicMaterial({ map: texHaz, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const geoAro = new THREE.RingGeometry(0.78, 1.0, 48).rotateX(-Math.PI / 2), geoHaz = new THREE.CylinderGeometry(0.95, 0.95, 3.4, 32, 1, true).translate(0, 1.7, 0);
+  const matPista = new THREE.MeshBasicMaterial({ map: texBrillo("#ffd2a0"), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
+  marcas.filter((m) => m.gran).slice(0, JARDINES.length).forEach((m, k) => {
+    const J = JARDINES[k], x = J.r * Math.cos(J.a), z = J.r * Math.sin(J.a), ry = Math.atan2(-Math.cos(J.a), -Math.sin(J.a));
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    const cos = Math.cos(ry), sin = Math.sin(ry), im = marcas.indexOf(m);
+    const G = { esGran: true, pro: true, i: 20 + k, k, m, g, x, z, ry, ang: J.a, cos, sin, pantallas: [], silencio: false, bloques: [], pisos: null, listo: false, pozos: [] };
+    G.aMundo = (lx, lz) => ({ x: x + lx * cos + lz * sin, z: z - lx * sin + lz * cos });
+    G.aLocal = (wx, wz) => { const dx = wx - x, dz = wz - z; return { x: dx * cos - dz * sin, z: dx * sin + dz * cos }; };
+    G.dentro = (wx, wz) => { const p = G.aLocal(wx, wz), D = GRAN.dentro; return Math.abs(p.x) < D.x && p.z > D.z0 && p.z < D.z1; };
+    G.pisoDe = (y) => (y < 3.2 ? 0 : y < 13 ? 1 : 2);
+    G.puertaFuera = G.aMundo(0, 14); G.anteInfo = G.aMundo(3.2, 13.5); G.antePantalla = G.aMundo(0, 0); G.ante = () => G.aMundo(0, 0);
+    // cada piso es una zona aparte (su sonido, su barra): planta baja y piso 2 con muros de nichos a los lados (vitrina, galería
+    // o videos, como los locales; se arman al acercarte); la azotea solo con sus dos pantallas
+    const T = { W: 12, D: 10, H: 4.3, pared: { largo: 7, alto: 2.8, y0: 0.6 }, videos: 3, cartel: [3, 2], celda: 128 };
+    G.niveles = [[0, -5.0, "vitrina", "galeria"], [1, -5.2, "vitrina2", "videos"], [2, 0, null, null]].map(([n, zc, izq, der]) => {
+      const pg = new THREE.Group(); pg.position.set(0, GRAN.pisos[n], zc); g.add(pg);
+      const Tn = n === 1 ? { ...T, H: 3.4, pared: { largo: 7, alto: 2.3, y0: 0.5 }, cartel: [3, 2] } : T;   // el piso 2 es más bajo
+      if (izq) [-1, 1].forEach((s) => G.bloques.push({ x0: s < 0 ? -T.W / 2 - 0.3 : T.W / 2 - 0.85, x1: s < 0 ? -T.W / 2 + 0.85 : T.W / 2 + 0.3, z0: zc - T.pared.largo / 2 - 0.4, z1: zc + T.pared.largo / 2 + 0.4, y0: GRAN.pisos[n], y1: GRAN.pisos[n] + 3 }));
+      const ante = G.aMundo(0, zc + 3);
+      return { gran: G, piso: n, m, g: pg, T: Tn, pro: false, i: G.i, x, z, modo: m.vitrina, lados: izq ? { izq, der } : null, pantallas: [], piezas: [], listo: false, silencio: false,
+        ante: () => ante, anteInfo: ante, antePantalla: ante, dentro: (wx, wz) => G.dentro(wx, wz) };
+    });
+    // por fuera: frente, costados, atrás
+    const ajusta = (w, h) => { const alto = Math.min(h - 0.12, ((w - 0.12) * 9) / 16); return (alto * 16) / 9; };
+    { const [px, py, pz, w, h] = GRAN.frente.pant; G.pantallas.push(pantalla(g, ajusta(w, h), px, py, pz + 0.06, { L: G, variante: 3, nombre: "Pantalla de la fachada", nota: G.i * 3, exterior: true })); }
+    { const [vx, vy, vz, w, h] = GRAN.frente.vert, a = Math.min(w - 0.08, ((h - 0.08) * 9) / 16); [-1, 1].forEach((s) => anuncio(atVert, im, a, (a * 16) / 9, matTotem, g, s * vx, vy, vz + 0.06)); }
+    { const [mx, my, mz, r] = GRAN.frente.med; logoCirculo(g, im, r, mx, my, mz + 0.04, 0); }
+    { const [px, py, pz, w, h] = GRAN.atras.pant, pt = pantalla(g, ajusta(w, h), px, py, pz - 0.06, { L: G, variante: 1, nombre: "Pantalla de atrás", nota: G.i * 3 + 1, exterior: true }); pt.mesh.rotation.y = Math.PI; G.pantallas.push(pt); }
+    { const [mx, my, mz, r] = GRAN.atras.med;
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 10, 48), matOro); aro.position.set(mx, my, mz - 0.06); aro.castShadow = sombras; g.add(aro);
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 48), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(mx, my, mz); g.add(disco);
+      logoCirculo(g, im, r - 0.06, mx, my, mz - 0.08, Math.PI); }
+    [-1, 1].forEach((s) => { const [px, py, pz, w, h] = GRAN.lados.pant, pt = pantalla(g, ajusta(w, h), s * (px + 0.06), py, pz, { L: G, variante: 2, nombre: "Pantalla del costado", nota: G.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = (s * Math.PI) / 2; G.pantallas.push(pt); });
+    // azotea: las dos pantallas del modelo (en diagonal, mirando a la pista) suenan solo arriba
+    [-1, 1].forEach((s) => {
+      const [px, py, pz, w, h] = GRAN.azotea.pant, nx = -s * 0.7, nz = 0.71, pt = pantalla(g, ajusta(w, h), s * px + nx * 0.07, py, pz + nz * 0.07, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la azotea", nota: G.i * 3 + (s > 0 ? 1 : 2) });
+      pt.mesh.rotation.y = Math.atan2(nx, nz); G.niveles[2].pantallas.push(pt);
+    });
+    // pista de la azotea: un resplandor que late con la música
+    { const p = new THREE.Mesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), matPista); p.position.set(0, 16.72, -1.2); p.renderOrder = 2; g.add(p); }
+    // pantalla del fondo de la planta baja y del piso 2: muro de chukum con bisel y filete de oro
+    // (techo medido con rayos: planta baja a 5.06 m, piso 2 a 9.44 m: ahí solo caben 3.5 m)
+    [[0, -9.0, 6.4, 0.85, 5.06], [1, -8.5, 4.8, 0.45, 9.44]].forEach(([n, zc, ancho, base, techo]) => {
+      const y0 = GRAN.pisos[n], hp = (ancho * 9) / 16, alto = Math.min(hp + 1.5, techo - y0 - 0.04), w = ancho + 1.0;
+      caja(w, alto, 0.45, matMuro, 0, y0 + alto / 2, zc, { padre: g, solido: false, muro: false, tam: 3 });
+      if (hp + 1.5 < techo - y0) caja(w + 0.12, 0.1, 0.55, matOro, 0, y0 + alto + 0.05, zc, { padre: g, solido: false, muro: false });
+      caja(ancho + 0.14, hp + 0.14, 0.06, C.oscuro, 0, y0 + base + hp / 2, zc + 0.25, { padre: g, solido: false, muro: false });
+      G.niveles[n].pantallas.push(pantalla(g, ancho, 0, y0 + base + hp / 2, zc + 0.29, { L: G.niveles[n], variante: n ? 2 : 0, nombre: n ? "Pantalla del piso 2" : "Pantalla de la planta baja", nota: G.i * 3 + n }));
+      G.bloques.push({ x0: -w / 2 - 0.1, x1: w / 2 + 0.1, z0: zc - 0.35, z1: zc + 0.35, y0, y1: y0 + 3 });
+    });
+    // pozos de luz: un aro dorado en el piso y un haz suave (app.js te eleva al piso que elijas)
+    GRAN.pozos.forEach(([px, pz], n) => {
+      const y0 = n === 2 ? 16.3 : GRAN.pisos[n], aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
+      aro.position.set(px, y0 + 0.04, pz); haz.position.set(px, y0, pz); aro.renderOrder = haz.renderOrder = 3; g.add(aro, haz);
+      G.pozos.push({ n, x: px, z: pz, y: y0, aro, haz });
+    });
+    // la saliente de la azotea: tablero de teca sin barandal, con filete de oro, un sol de oro en la punta y un tirante abajo
+    { const s = GRAN.sal, L1 = Math.hypot(s.x0 - s.x1, s.y1 - s.y0), L2 = s.x1 - s.fin, teca = mat("#9a6a3e", { roughness: 0.7 });
+      const rampa = new THREE.Mesh(new THREE.BoxGeometry(L1, 0.2, s.ancho), teca); rampa.position.set((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2 - 0.1, s.z); rampa.rotation.z = -Math.atan2(s.y1 - s.y0, s.x0 - s.x1);
+      const plano = new THREE.Mesh(new THREE.BoxGeometry(L2, 0.24, s.ancho), teca); plano.position.set((s.x1 + s.fin) / 2, s.y1 - 0.12, s.z);
+      [rampa, plano].forEach((o) => { o.castShadow = o.receiveShadow = sombras; g.add(o); });
+      [-1, 1].forEach((lado) => { const f = new THREE.Mesh(new THREE.BoxGeometry(L2 + 0.1, 0.08, 0.08), matOro); f.position.set((s.x1 + s.fin) / 2, s.y1 + 0.01, s.z + lado * (s.ancho / 2 - 0.04)); g.add(f); });
+      const sol = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32).rotateX(-Math.PI / 2), matOro); sol.position.set(s.fin + 1.1, s.y1 + 0.005, s.z); g.add(sol);
+      const a = new THREE.Vector3(-9.1, 13.6, s.z), b = new THREE.Vector3(s.fin + 0.9, s.y1 - 0.25, s.z), tir = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, a.distanceTo(b), 12), teca);
+      tir.position.copy(a).lerp(b, 0.5); tir.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); tir.castShadow = sombras; g.add(tir); }
+    // el nombre flotando en la entrada y plantas al pie
+    { const p = G.aMundo(0, 12.2); letrero(m.nombre, p.x, 7.6, p.z, 6.5); }
+    const pl = (lx, lz, tipo, e) => { const p = G.aMundo(lx, lz); plantasLocales.push({ tipo, x: p.x, z: p.z, e, ry: Math.random() * 6.28 }); };
+    [-1, 1].forEach((s) => { pl(s * 2.3, 11.6, "calathea", 1.6); pl(s * 10.3, 9.4, "pachira", 3.0); pl(s * 10.7, -9.6, "pachira", 3.2); pl(s * 10.5, -0.5, "helecho", 1.9); pl(s * 10.5, 4.5, "calathea", 1.7); });
+    grandes.push(G); GRANDES_M.push(G);
+  });
+  function cargarGrandes() {
+    if (!grandes.length) return null;
+    const url = (n) => new URL(`../modelos/${ligero ? "cel/" : ""}locales/${n}.glb`, import.meta.url).href;
+    const pisos = fetch(new URL("../modelos/locales/gran-pisos.json", import.meta.url).href).then((r) => r.json()).then((d) => grandes.forEach((G) => { G.pisos = d; })).catch((e) => console.warn("Gran: sin pisos", e));
+    const cargas = ligero ? [cargador.loadAsync(url("gran-lejos"))] : [cargador.loadAsync(url("gran")), cargador.loadAsync(url("gran-lejos"))];
+    return Promise.all([pisos, Promise.all(cargas).then(([alta, lejos]) => {
+      const A = prepararModelo(alta, GRAN.S), B = lejos ? prepararModelo(lejos, GRAN.S) : null;
+      grandes.forEach((G) => {
+        const malla = (P) => { const o = new THREE.Mesh(P[0], P[1]); o.castShadow = sombras; o.receiveShadow = sombras; return o; };
+        let o; if (B) {
+          o = new THREE.LOD(); const cerca = malla(A); cerca.castShadow = false; o.addLevel(cerca, 0); const lejos = malla(B); lejos.castShadow = !sombras; o.addLevel(lejos, 45);
+          if (sombras) { const sombra = new THREE.Mesh(B[0], matSoloSombra); sombra.castShadow = true; sombra.receiveShadow = false; sombra.renderOrder = -1; G.g.add(sombra); }
+        } else o = malla(A);
+        G.g.add(o); G.modelo = o;
+      });
+    }).catch((e) => console.warn("Gran: sin modelo", e))]);
+  }
+
   // raíz principal (entrada) y rama principal (al norte)
   cinta((t) => ({ x: 0, z: R.agua + 1 + t * (R.seto + 8 - R.agua - 1) }), 5.5, 2);
   cinta((t) => ({ x: 0, z: -(R.agua + 1 + t * (R.seto + 8 - R.agua - 1)) }), 4.5, 2);
@@ -1049,12 +1205,11 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     jardinera(scene, p.x, p.z, 4.4, -(a + Math.PI / 2));
   }
   const plantasJardin = [];   // arbustos que rodean cada jardín (se instancian con la uva de mar)
-  jardinesFuera();
   marcaEvento();
   const palmasAud = []; auditorioDeAutor();
   const { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal } = escenarioChico();
   plantas(scene, plantasLocales);
-  const piezasListas = Promise.all([cargarPiezas(), cargarLocales()]); armarJardineras(); armarTrepadoras(); armarTechos(); interior.armar();
+  const piezasListas = Promise.all([cargarPiezas(), cargarLocales(), cargarGrandes()]); armarJardineras(); armarTrepadoras(); armarTechos(); interior.armar();
   const caminos = new THREE.Mesh(gCintas, matSascab); matSascab.side = THREE.DoubleSide;
   caminos.receiveShadow = sombras; scene.add(caminos);
 
@@ -1131,7 +1286,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   function construir(L) {
     L.piezas = [];
-    const a = ARREGLOS[L.arreglo] || ARREGLOS.tienda, todos = L.m.productos;
+    const a = L.gran ? L.lados || {} : ARREGLOS[L.arreglo] || ARREGLOS.tienda, todos = L.m.productos;
     for (const [lado, tipo] of [[-1, a.izq], [1, a.der]]) {
       if (tipo === "vitrina") vitrina(L, lado, todos.slice(0, SLOTS));
       else if (tipo === "vitrina2") vitrina(L, lado, todos.length > SLOTS ? todos.slice(SLOTS, SLOTS * 2) : todos);
@@ -1566,133 +1721,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
 
   // ---------- jardines de afuera: temazcal, laberinto, cenote y mirador (JARDINES) ----------
   // Cada uno es un grupo con su +z hacia el mar y su -z hacia la isla (por ahí se entra, entre dos pendones de patrocinador).
-  function jardinesFuera() {
-    const v = new THREE.Vector3();
-    const humo = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(240,236,228,.9)"); gr.addColorStop(1, "rgba(240,236,228,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-    const matAdobe = new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#c99568", roughness: 1 });
-    const matRoca = new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#cbbd9e", roughness: 1, flatShading: true });
-    const matPalapa = new THREE.MeshStandardMaterial({ color: "#c9a46a", roughness: 1, flatShading: true });
-    JARDINES.forEach((J, jn) => {
-      const cx = J.r * Math.cos(J.a), cz = J.r * Math.sin(J.a), y0 = J.id === "mirador" ? 0 : altura(cx, cz);
-      const G = new THREE.Group(); G.position.set(cx, y0, cz); G.rotation.y = Math.atan2(Math.cos(J.a), Math.sin(J.a)); scene.add(G); G.updateMatrixWorld();
-      const mundo = (x, z) => v.set(x, 0, z).applyMatrix4(G.matrixWorld).clone();
-      const disco = (x, z, r) => { const p = mundo(x, z); solidos.push({ tipo: "disco", cx: p.x, cz: p.z, r }); };
-      const malla = (geo, m, x, y, z, est = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = sombras; o.userData.est = est; G.add(o); return o; };
-      // entrada: sendero de sascab desde el seto, dos pendones de patrocinador y el nombre del jardín
-      const zE = -(J.r - R.seto - 3), largo = J.r - R.seto - 3 - (J.id === "mirador" ? 6 : J.id === "laberinto" ? J.rj - 1.3 : J.rj * 0.6);
-      if (J.id !== "mirador") piso(uvMundo(new THREE.PlaneGeometry(3, largo), TAM.sascab), matSascab, 0, zE + largo / 2, 0.06, G);
-      const E = new THREE.Group(); E.position.set(0, 0, zE + 1.5); E.rotation.y = Math.PI; G.add(E);
-      [-1, 1].forEach((s) => pendon(E, (jn * 5 + (s > 0 ? 2 : 0)) % marcas.length, s * 2.4, 0, 1.0, 3.3, s));
-      if (J.id !== "mirador") {
-        // borde de arbustos alrededor del jardín, abierto hacia la entrada
-        for (let t = 0; t < Math.PI * 2; t += 0.38) { if (Math.abs(difAng(t, -Math.PI / 2)) < 0.45) continue; plantasJardin.push(mundo(Math.cos(t) * (J.rj + 0.6), Math.sin(t) * (J.rj + 0.6))); }
-        if (J.id !== "laberinto") { const pz = malla(uvMundo(new THREE.CircleGeometry(J.rj - 1.6, 48), TAM.sascab), matSascab, 0, 0.055, 0, false); pz.rotation.x = -Math.PI / 2; pz.castShadow = false; }
-      }
-      const pl = mundo(0, zE + 1.5); letrero(J.nombre, pl.x, 6.2, pl.z, 4.2);
-
-      if (J.id === "temazcal") {
-        // dos domos de adobe con túnel de entrada, humo suave y un círculo de piedras para el fuego
-        [[-2.4, 1.2, 2.7], [3, 2.6, 2]].forEach(([x, z, r]) => {
-          malla(new THREE.SphereGeometry(r, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), matAdobe, x, 0, z);
-          const tunel = malla(new THREE.CylinderGeometry(0.85, 0.85, 1.4, 16, 1, false, -Math.PI / 2, Math.PI), matAdobe, x, 0, z - r - 0.2); tunel.rotation.x = -Math.PI / 2;   // medio cilindro acostado: bóveda hacia arriba
-          malla(new THREE.CircleGeometry(0.62, 16, 0, Math.PI), mat(C.oscuro), x, 0.01, z - r - 0.91, true).rotation.y = Math.PI;
-          disco(x, z, r + 0.1); disco(x, z - r - 0.2, 0.9);
-          [0, 1.3, 2.6].forEach((fase) => {
-            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: humo, transparent: true, depthWrite: false, opacity: 0 })); sp.position.set(x, r, z); G.add(sp);
-            sp.onBeforeRender = () => { const t = ((performance.now() / 1000 + fase) % 3.9) / 3.9; sp.position.y = r + t * 3.2; sp.position.x = x + Math.sin(t * 3 + fase) * 0.3; const e = 0.8 + t * 2.2; sp.scale.set(e, e, 1); sp.material.opacity = 0.42 * Math.sin(t * Math.PI); };
-          });
-        });
-        const piedra = new THREE.DodecahedronGeometry(0.32, 0);
-        for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; malla(piedra, matRoca, Math.cos(a) * 1.5, 0.16, -4 + Math.sin(a) * 1.5).rotation.set(k, k * 2, 0); }
-        malla(new THREE.ConeGeometry(0.45, 0.9, 7), new THREE.MeshStandardMaterial({ color: "#ffb347", emissive: "#ff7a1a", emissiveIntensity: 1.2 }), 0, 0.45, -4);
-        disco(0, -4, 1.8);
-        // troncos para sentarse alrededor del fuego
-        [0.6, 2.2, 3.8].forEach((a) => { const t = malla(new THREE.CylinderGeometry(0.22, 0.22, 1.6, 9), matMadera, Math.cos(a) * 3, 0.22, -4 + Math.sin(a) * 3); t.rotation.set(0, -a, Math.PI / 2); });
-      }
-
-      if (J.id === "laberinto") {
-        // laberinto clásico de piedra caliza en el pasto (dibujado), borde de piedra y un ahuehuete al centro
-        const c = document.createElement("canvas"); c.width = c.height = 1024; const g = c.getContext("2d");
-        g.strokeStyle = "#efe6d4"; g.lineCap = "round"; g.lineWidth = 15;
-        const anillos = 7, r0 = 150, paso = (490 - r0) / anillos;
-        for (let i = 0; i <= anillos; i++) {
-          const rr = r0 + i * paso, hueco = (i % 2 ? 0.16 : 0.12), giro = i % 2 ? Math.PI / 2 : -Math.PI / 2 + (i % 4 === 0 ? 0.9 : -0.9);
-          g.beginPath(); g.arc(512, 512, rr, giro + hueco, giro + Math.PI * 2 - hueco); g.stroke();
-          if (i < anillos) { const b = giro + Math.PI; g.beginPath(); g.moveTo(512 + Math.cos(b) * rr, 512 + Math.sin(b) * rr); g.lineTo(512 + Math.cos(b) * (rr + paso), 512 + Math.sin(b) * (rr + paso)); g.stroke(); }
-        }
-        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-        const lab = malla(new THREE.CircleGeometry(J.rj - 1.4, 64), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.9 }), 0, 0.05, 0, false);
-        lab.rotation.x = -Math.PI / 2; lab.receiveShadow = sombras; lab.castShadow = false;
-        malla(new THREE.TorusGeometry(J.rj - 1.35, 0.18, 6, 72).rotateX(Math.PI / 2), matRoca, 0, 0.05, 0);
-        // ahuehuete: tronco grueso y copa ancha que cuelga
-        malla(new THREE.CylinderGeometry(0.75, 1.25, 6, 12), mat("#7d6a58"), 0, 3, 0);
-        // copa de barro pintado: hojas que cuelgan y flores de Metepec (follaje.js)
-        G.add(mallaBarro(copa([[0, 7.2, 0, 3.6], [2.4, 6.3, 0.8, 2.5], [-2.3, 6.4, -0.9, 2.6], [0.6, 6.2, -2.4, 2.3], [-0.8, 6.1, 2.4, 2.4], [1.6, 5.4, 2.2, 1.6], [-1.8, 5.3, -2.1, 1.7]].map(([x, y, z, s]) => ({ x, y, z, rx: s, ry: s * 0.6, rz: s, hojas: ligero ? 16 : 28, flores: 3, largo: s * 0.6, tipoFlor: "metepec", rFlor: 0.35, seg: 3, N: 16, abajo: -0.8 }))), { tiempo: tiempoAgua, sombras, mece: 0.05 }));
-        disco(0, 0, 1.3);
-        // bancas alrededor, mirando al centro
-        [0.5, 1.9, 4.3, 5.6].forEach((a) => { const x = Math.cos(a) * (J.rj - 0.2), z = Math.sin(a) * (J.rj - 0.2); pon("banca", G, x, 0, z, { a: 2.4, ry: Math.atan2(-x, -z) }); const p = mundo(x, z); solidoInv(scene, 2.2, 0.8, p.x, p.z, Math.atan2(-x, -z) + G.rotation.y); });
-      }
-
-      if (J.id === "cenote") {
-        // poza turquesa con borde de piedra, pared de roca del lado del mar con raíces colgando, lotos y escalinata de laja
-        const rp = 5.4;
-        malla(new THREE.LatheGeometry([new THREE.Vector2(rp - 0.1, 0), new THREE.Vector2(rp + 0.9, 0), new THREE.Vector2(rp + 0.7, 0.55), new THREE.Vector2(rp - 0.1, 0.5)], 64), matRoca, 0, 0, 0);
-        const agua = malla(new THREE.CircleGeometry(rp, 64), aguaViva(new THREE.MeshStandardMaterial({ color: "#36c2c9" }), 1.2, 1.1), 0, 0.38, 0, false); agua.rotation.x = -Math.PI / 2; agua.castShadow = false;
-        // pared de roca caliza: medio anillo con la orilla irregular (ruido en el radio y en la altura de arriba)
-        const geoPared = new THREE.CylinderGeometry(rp + 0.9, rp + 1.3, 3.2, 56, 6, true, -Math.PI * 0.48, Math.PI * 0.96), pa = geoPared.attributes.position;
-        for (let i = 0; i < pa.count; i++) {
-          const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), an = Math.atan2(x, z), k = 1 + 0.06 * Math.sin(an * 9 + y * 2.3) + 0.04 * Math.sin(an * 23 + y * 5.1);
-          const borde = Math.min(1, Math.abs(an) > Math.PI * 0.4 ? (Math.PI * 0.48 - Math.abs(an)) / (Math.PI * 0.08) : 1);   // baja en las puntas
-          pa.setXYZ(i, x * k, (y + 1.6) * (0.35 + 0.65 * borde) - 1.6 + (y > 1.5 ? Math.sin(an * 17) * 0.22 : 0), z * k);
-        }
-        geoPared.computeVertexNormals();
-        const pared = malla(geoPared, new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#bdb196", roughness: 1, flatShading: true, side: THREE.DoubleSide }), 0, 1.6, 0);
-        // selva arriba de la pared y raíces que cuelgan sobre el agua
-        G.add(mallaBarro(copa(Array.from({ length: 15 }, (_, k) => { const a = -Math.PI * 0.42 + (k / 14) * Math.PI * 0.84, s = 0.8 + (k % 3) * 0.3; return { x: Math.sin(a) * (rp + 1.4), y: 3.1 + (k % 2) * 0.2, z: Math.cos(a) * (rp + 1.4), rx: s, ry: s * 0.7, rz: s, hojas: ligero ? 7 : 11, flores: k % 3 ? 1 : 0, tipoFlor: k % 2 ? "buganvilia" : "metepec", rFlor: 0.3, seg: 3, N: 12 }; })), { tiempo: tiempoAgua, sombras, mece: 0.03 }));
-        const az = ((q) => () => ((q = (q * 1664525 + 1013904223) >>> 0) / 4294967296))(11);
-        for (let k = 0; k < 22; k++) {
-          const a = -Math.PI * 0.4 + az() * Math.PI * 0.8, l = 0.8 + az() * 2.1;
-          const raiz = malla(new THREE.CylinderGeometry(0.012, 0.03, l, 4), mat("#5a4632"), Math.sin(a) * (rp + 0.75), 3.15 - l / 2, Math.cos(a) * (rp + 0.75));
-          raiz.rotation.set((az() - 0.5) * 0.25, 0, (az() - 0.5) * 0.25); raiz.castShadow = false;
-        }
-        for (let k = 0; k < 11; k++) {
-          const a = k * 2.3, rr = 1.4 + (k % 4) * 0.9, x = Math.cos(a) * rr, z = Math.sin(a) * rr - 0.8;
-          const hoja = malla(new THREE.CircleGeometry(0.38 + (k % 3) * 0.08, 14, 0.3, Math.PI * 2 - 0.3), mat("#4e8a3a"), x, 0.4, z, true); hoja.rotation.set(-Math.PI / 2, 0, a);
-          if (k % 2 === 0) malla(new THREE.ConeGeometry(0.16, 0.26, 6), mat("#f29ac0", { flatShading: true }), x + 0.1, 0.52, z);
-        }
-        disco(0, 0, rp + 0.3);
-        // escalinata de laja del lado de la isla, que baja a la orilla del agua
-        for (let k = 0; k < 3; k++) caja(2.6, 0.2 + k * 0.17, 0.55, matLaja, 0, (0.2 + k * 0.17) / 2, -rp - 2 + k * 0.5, { padre: G, solido: false, muro: false, tam: 1.6 });
-      }
-
-      if (J.id === "mirador") {
-        // en la arena, frente al mar: tres palapas con hamaca y un marco de columpios de madera
-        const yA = (x, z) => { const p = mundo(x, z); return altura(p.x, p.z) - 0.05; };
-        const postes = (x, z, h) => malla(new THREE.CylinderGeometry(0.1, 0.13, h, 8), matMadera, x, yA(x, z) + h / 2, z);
-        [[-9, 1], [-3, 3], [3, 1]].forEach(([px, pz]) => {
-          const yb = yA(px, pz);
-          [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([dx, dz]) => { postes(px + dx, pz + dz, 2.7 + yb - yA(px + dx, pz + dz)); disco(px + dx, pz + dz, 0.2); });
-          malla(new THREE.ConeGeometry(3, 1.5, 12), matPalapa, px, yb + 3.4, pz);
-          // hamaca: tela que cuelga entre dos postes
-          const curva = new THREE.QuadraticBezierCurve3(new THREE.Vector3(px - 1.5, yb + 1.45, pz), new THREE.Vector3(px, yb + 0.35, pz), new THREE.Vector3(px + 1.5, yb + 1.45, pz));
-          const hg = new THREE.PlaneGeometry(1, 1, 16, 4), hp = hg.attributes.position, p = new THREE.Vector3();
-          for (let i = 0; i < hp.count; i++) { const w = hp.getY(i); curva.getPoint(hp.getX(i) + 0.5, p); hp.setXYZ(i, p.x, p.y + Math.abs(w) * 0.3, p.z + w * 0.95); }
-          hg.computeVertexNormals();
-          malla(hg, mat(pz ? "#d9a77a" : "#e8d3b0", { side: THREE.DoubleSide }), 0, 0, 0);
-        });
-        // columpios: marco alto de madera rústica con dos asientos
-        const xs = 10.5, zs = 3.5, ys = yA(xs, zs);
-        [-2.2, 2.2].forEach((dx) => { postes(xs + dx, zs, 3.6); disco(xs + dx, zs, 0.2); });
-        malla(new THREE.CylinderGeometry(0.12, 0.12, 4.8, 8), matMadera, xs, ys + 3.55, zs).rotation.z = Math.PI / 2;
-        [-1, 1].forEach((s) => {
-          const xc = xs + s * 1.05;
-          malla(new THREE.BoxGeometry(0.75, 0.06, 0.32), matMadera, xc, ys + 0.75, zs);
-          [-0.33, 0.33].forEach((dx) => malla(new THREE.CylinderGeometry(0.015, 0.015, 2.75, 4), mat("#d9c7a5"), xc + dx, ys + 2.15, zs));
-        });
-      }
-    });
-  }
-
   // ---------- árboles entre el seto y la orilla ----------
   const rnd = ((s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296))(7);
   // selva maya: palmas chit, ceibas y, cerca de la arena, uva de mar. Cada especie es una malla con colores por vértice,
@@ -1766,7 +1794,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     for (let i = 0; i < 24; i++) {                                                                 // jardines, por fuera del círculo: nidos
       const p = enAng(100, i * 15 * RAD);
       if (Math.hypot(p.x - AUD.x, p.z - AUD.z) < AUD.r1 + 6 || Math.abs(p.x) < 8 || Math.hypot(p.x - sp.x, p.z - sp.z) < 12) continue;
-      if (JARDINES.some((j) => Math.abs(difAng(j.a, i * 15 * RAD)) < 3 * RAD)) continue;   // no en medio de la entrada de un jardín
+      if (JARDINES.some((j) => Math.abs(difAng(j.a, i * 15 * RAD)) < 8 * RAD)) continue;   // no frente a un gran pabellón
       con("b", 3.2)(p);
     }
     [-1, 1].forEach((s) => con("d", 3.0)(spotG.localToWorld(new THREE.Vector3(s * 8.3, 0, -6))));   // escenario chico: espirales
@@ -1942,7 +1970,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
 
   // ---------- zonas, rutas y lugares ----------
-  function zonaDe(x, z) {
+  function zonaDe(x, z, y = 0) {
+    const G = granEn(x, z);
+    if (G && G.dentro(x, z)) { const n = G.pisoDe(y); return { id: "local", nombre: `${G.m.nombre} · ${GRAN.nombres[n]}`, L: G.niveles[n] }; }
     for (const L of locales) if (L.dentro(x, z)) return { id: "local", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
     const r = Math.hypot(x, z), a = Math.atan2(z, x);
     if (r < R.isla + 0.5) return { id: "isla", nombre: "Árbol de la vida" };
@@ -1984,7 +2014,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   const cerca = (u, v) => { const dx = v.x - u.x, dz = v.z - u.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, -(u.x * dx + u.z * dz) / l2)); return Math.hypot(u.x + dx * t, u.z + dz * t); };
   const rodear = (u, v) => (cerca(u, v) >= R.agua + 3 ? [] : porArco(u, v, 46));          // dentro: por un arco en r 46, antes de los locales
-  const rodearFuera = (u, v) => (cerca(u, v) >= R.seto + 6 ? [] : porArco(u, v, 100, 15 * RAD));   // afuera: por un arco en r 100
+  const rodearFuera = (u, v) => (cerca(u, v) >= R.seto + 6 ? [] : porArco(u, v, 97, 15 * RAD));   // afuera: por un arco en r 97 (entre el seto y los grandes pabellones)
   function esquivarTronco(u, v) {   // en la isla, rodea el tronco por el lado más corto
     const dx = v.x - u.x, dz = v.z - u.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, -(u.x * dx + u.z * dz) / l2));
     const cx = u.x + dx * t, cz = u.z + dz * t, d = Math.hypot(cx, cz);
@@ -2001,6 +2031,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const x = u.x + ((v.x - u.x) * i) / n, z = u.z + ((v.z - u.z) * i) / n;
       if (locales.some((Lc) => { const p = Lc.aLocal(x, z); const h = Lc.huella; return Math.abs(p.x) < h.x + 0.9 && p.z > h.z0 - 0.9 && p.z < h.z1 + 0.9; })) return false;
       if (z < AUD.z + 2 && Math.abs(x) < AUD.r1 + 3 && z > AUD.fondo - 2) return false;
+      if (grandes.some((G) => { const p = G.aLocal(x, z); return Math.abs(p.x) < 11 && Math.abs(p.z) < 12.5; })) return false;
     }
     return true;
   }
@@ -2080,11 +2111,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     tiempoAgua.value = t; mirador.update(t);
     for (let i = 0; i < sprites.length; i++) { const sp = sprites[i]; sp.position.y = sp.userData.y0 + Math.sin(t * 0.9 + i * 1.7) * 0.07; }
     if (portadaMedallon) portadaMedallon.rotation.y = Math.sin(t * 0.6) * 0.05;
+    matPozo.opacity = 0.55 + Math.sin(t * 2.2) * 0.2; matHaz.opacity = 0.75 + Math.sin(t * 1.3) * 0.2; matPista.opacity = 0.22 + Math.max(0, Math.sin(t * 7.5)) * 0.18;
     reloj += dt; relojCarga += dt;
     if (relojCarga > 0.5) {
       relojCarga = 0;
       let n = 0;   // hasta 2 por vez para que no se trabe
-      for (const L of locales) { const d = Math.hypot(yo.x - L.x, yo.z - L.z); if (!L.listo && d < 55 && n < 1) { construir(L); n++; } else if (L.listo && d > 85) liberar(L); }   // uno por vez: si corres no se traba
+      for (const L of locales) { const d = Math.hypot(yo.x - L.x, yo.z - L.z); if (!L.listo && d < 55 && n < 1) { construir(L); n++; } else if (L.listo && d > 85) liberar(L); }
+      for (const G of grandes) for (const L of G.niveles) { const d = Math.hypot(yo.x - G.x, yo.z - G.z); if (!L.listo && d < 45 && n < 1) { construir(L); n++; } else if (L.listo && d > 80) liberar(L); }   // uno por vez: si corres no se traba
     }
     pantAud.visible = Math.hypot(yo.x, yo.z - PZ) < 190;
     pantSpot.visible = Math.hypot(yo.x - spotMira.x, yo.z - spotMira.z) < 50;
@@ -2116,10 +2149,10 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       d("🪜", "Mirador del árbol", mirador.destino.x, mirador.destino.z, mirador.destino.x * 4, mirador.destino.z * 4, { y: mirador.destino.y }),
       d("🎤", "Auditorio · escenario principal", AUD.x + 4.5, AUD.z + AUD.r1 + 2.5, AUD.x, AUD.fondo),
       d("🎶", "Escenario chico", spotVer.x, spotVer.z, spotMira.x, spotMira.z),
-      ...JARDINES.map((J) => { const p = enAng(J.r - J.rj - 5, J.a), c = enAng(J.r, J.a); return d(J.nombre.split(" ")[0], J.nombre.split(" ").filter(Boolean).slice(1).join(" "), p.x, p.z, c.x, c.z); }),
+      ...grandes.map((G) => { const p = G.aMundo(0, 19); return d("🏛️", `${G.m.nombre} · gran pabellón`, p.x, p.z, G.x, G.z, { y: 0, gran: G }); }),
       d("⛵", "Muelle · otras islas", MUELLE.pabellon.x, MUELLE.pabellon.z, 0, 400, { aviso: "⛵ Desde este muelle saldrán los viajes a otras islas de Vórtice VR. ¡Muy pronto!" }),
     ];
   })();
 
-  return { cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { grandes, GRAN, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }

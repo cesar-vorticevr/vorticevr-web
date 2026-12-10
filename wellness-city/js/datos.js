@@ -81,6 +81,23 @@ const BASE = [
   { id: "semilla", nombre: "Semilla Verde", icono: "🥣", color: "#7f9c3a", giro: "Granola y semillas", lema: "Para tu desayuno", arreglo: "videos", vitrina: "repetir", n: 22,
     frases: ["Granola artesanal", "Mezclas de semillas", "Desayunos en casa"],
     items: [["🥣", "Granola"], ["🌰", "Mezcla de semillas"], ["🥜", "Crema de cacahuate"], ["🌾", "Avena"]], var: ["250 g", "500 g", "1 kg", "con miel", "sin azúcar añadida", "con cacao"] },
+  // Grandes pabellones de 3 pisos (gran: true): van donde estaban los jardines de afuera (temazcal, laberinto, cenote, mirador)
+  { id: "selva", nombre: "Casa Selva", icono: "🌴", color: "#3f7d5c", giro: "Hogar y bienestar", lema: "Bienestar para toda tu casa", gran: true, n: 100,
+    frases: ["Tres pisos de bienestar", "Nueva colección de temporada", "Vive la experiencia en la azotea"],
+    items: [["🛋️", "Cojín de lino"], ["🕯️", "Vela de soya"], ["🧺", "Canasta tejida"], ["🪴", "Maceta de barro"], ["🧴", "Bruma de almohada"], ["🍵", "Set de té"], ["🧘", "Tapete"], ["🛁", "Sales de baño"], ["📔", "Diario"], ["🫖", "Tetera"]],
+    var: ["arena", "oliva", "terracota", "blanco", "edición selva", "regalo", "chico", "grande", "set", "viaje"] },
+  { id: "luna", nombre: "Luna Maya", icono: "🌕", color: "#5b4f9a", giro: "Rituales y descanso", lema: "Rituales para cada noche", gran: true, n: 72,
+    frases: ["Rituales de luna llena", "Sesiones de sonido en la azotea", "Descanso profundo"],
+    items: [["🌙", "Antifaz de seda"], ["🔔", "Cuenco de cuarzo"], ["🕯️", "Vela de luna"], ["💧", "Difusor"], ["🛏️", "Almohada"], ["📿", "Mala de semillas"]],
+    var: ["luna nueva", "luna llena", "eclipse", "noche", "regalo", "set", "grande", "viaje", "edición maya", "clásico", "chico", "mediano"] },
+  { id: "mar", nombre: "Mar de Coral", icono: "🐚", color: "#2f8fa6", giro: "Cuidado de la piel y sol", lema: "Cuida tu piel, cuida el mar", gran: true, n: 64,
+    frases: ["Protección amigable con el arrecife", "Cosmética marina", "Empaques retornables"],
+    items: [["🧴", "Bloqueador mineral"], ["🐚", "Exfoliante de arena"], ["💧", "Sérum de algas"], ["🧖", "Mascarilla de arcilla"], ["🫧", "Gel de sábila"], ["👒", "Sombrero de palma"], ["🩴", "Sandalia"], ["🧺", "Bolsa de playa"]],
+    var: ["30 ml", "60 ml", "120 ml", "kit", "viaje", "edición coral", "regalo", "grande"] },
+  { id: "maiz", nombre: "Milpa Viva", icono: "🌽", color: "#c58a2c", giro: "Alimentos de la milpa", lema: "Lo mejor de la milpa mexicana", gran: true, n: 90,
+    frases: ["Maíces nativos", "Productores de todo México", "Cocina en vivo en la azotea"],
+    items: [["🌽", "Tostadas de maíz azul"], ["🫘", "Frijol nativo"], ["🎃", "Pepita tostada"], ["🌶️", "Salsa macha"], ["🍯", "Miel de abeja"], ["🍫", "Chocolate de mesa"], ["☕", "Café de altura"], ["🥣", "Pinole"], ["🌿", "Hierbas de olor"]],
+    var: ["250 g", "500 g", "1 kg", "regalo", "con chile", "natural", "orgánico", "temporada", "familiar", "edición milpa"] },
 ];
 
 export const MARCAS = BASE.map((b, k) => {
@@ -95,5 +112,5 @@ export const MARCAS = BASE.map((b, k) => {
   }
   // galería: carteles de ejemplo (en la versión real, imágenes que sube la marca)
   const galeria = [...b.frases, `${b.items[0][1]}`, "Nueva colección", b.lema, `${b.items[1 % b.items.length][1]}`, "Visítanos"].map((t, i) => ({ titulo: t, icono: i < b.items.length ? b.items[i][0] : b.icono }));
-  return { ...b, pro: !!b.pro, productos, galeria, contacto: { correo: `hola@${b.id}.ejemplo`, whatsapp: "+52 00 0000 0000 (demo)", web: `${b.id}.ejemplo`, instagram: `@${b.id}.ejemplo` } };
+  return { ...b, arreglo: b.arreglo || "videos", vitrina: b.vitrina || "solo", pro: !!b.pro, gran: !!b.gran, productos, galeria, contacto: { correo: `hola@${b.id}.ejemplo`, whatsapp: "+52 00 0000 0000 (demo)", web: `${b.id}.ejemplo`, instagram: `@${b.id}.ejemplo` } };
 });
