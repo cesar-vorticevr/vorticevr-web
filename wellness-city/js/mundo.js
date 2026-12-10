@@ -516,7 +516,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // Cada archivo trae varias versiones (mallas que terminan en _a, _b…): cada versión se centra y se reparte entre las
   // plantas de la lista. Instanciadas: un dibujo por malla de cada versión. lista: [{ tipo, x, z, ry, e (escala), v (versión) }]
   const PLANTAS = { helecho: "helecho", calathea: "calathea", pachira: "pachira" };
-  function plantas(padre, lista) {
+  function plantas(padre, lista, { sombra = true } = {}) {
     const porTipo = {}; lista.forEach((p) => (porTipo[p.tipo] ||= []).push(p));
     Object.entries(porTipo).forEach(([tipo, items]) => {
       cargasFachada.push(cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}plantas/${PLANTAS[tipo]}.glb`, import.meta.url).href).then((gltf) => {
@@ -537,7 +537,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
               m4.compose(v.set(p.x, p.y || 0, p.z), q.setFromEuler(e.set(0, p.ry ?? k * 2.4, 0)), sc.setScalar(p.e || 1)).multiply(ajuste).multiply(o.matrixWorld);
               im.setMatrixAt(k, m4);
             });
-            im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); padre.add(im);
+            im.castShadow = sombras && sombra; im.receiveShadow = sombras; im.computeBoundingSphere(); padre.add(im);
           });
         });
       }).catch(() => {}));
@@ -630,29 +630,19 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(largo, 0.6, 1.1, matPiedra, x, 0.3, z, { padre: g, muro: false, ry, tam: 2 });
     jardineras.push({ g, x, z, largo, ry });
   }
+  // las jardineras llevan plantas de Poly Haven (hojas modeladas): calatheas atrás y helechos al frente. Sin sombra (son
+  // muchas y chicas). Antes eran matas y flores de barro de código (se veían de polígonos).
   function armarJardineras() {
     if (!jardineras.length) return;
-    const verdes = [], rosas = [], espigas = [], m4 = new THREE.Matrix4(), base = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    const v = new THREE.Vector3(), s = new THREE.Vector3(), az = (a, b) => a + Math.random() * (b - a);
-    // las matas ya traen su color en la textura: el color de cada una solo varía el tono
-    const ROSAS = ["#ffffff", "#ffe8f2", "#f4e2ec", "#fff4f8"], VERDES = ["#ffffff", "#eef6e6", "#e2ecd8"];
-    const poner = (lista, x, y, z, sx, sy, sz, color, ry = 0) => { m4.compose(v.set(x, y, z), q.setFromEuler(e.set(az(-0.15, 0.15), ry, az(-0.15, 0.15))), s.set(sx, sy, sz)); lista.push([base.clone().multiply(m4), color]); };
+    const lista = [], v = new THREE.Vector3(), az = (a, b) => a + Math.random() * (b - a);
     jardineras.forEach((j) => {
-      j.g.updateMatrixWorld(); base.multiplyMatrices(j.g.matrixWorld, m4.compose(v.set(j.x, 0, j.z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), j.ry), s.set(1, 1, 1)));
-      const n = Math.max(2, Math.round(j.largo / 0.85));
-      for (let i = 0; i < n; i++) {
-        const x = ((i + 0.5) / n - 0.5) * (j.largo - 0.5);
-        // atrás, matas de hojas de barro con flores de Metepec; encima, buganvilia de barro
-        if (i % 2 === 0) poner(verdes, x, 0.62, -0.2, az(0.95, 1.1), az(0.9, 1.1), az(0.9, 1.05), VERDES[i % 3], az(0, 6));
-        if (!ligero || i % 2) poner(rosas, x + az(-0.15, 0.15), 0.85, -0.15, az(0.9, 1.1), az(0.9, 1.1), az(0.9, 1.05), ROSAS[i % 4], az(0, 6));
-      }
-      for (let x = -j.largo / 2 + 0.3; x < j.largo / 2 - 0.2; x += ligero ? 0.9 : 0.6) poner(espigas, x + az(-0.05, 0.05), 0.58, 0.3 + az(-0.05, 0.05), 1, az(0.45, 0.6), 1, "#ffffff", az(0, 6));
+      j.g.updateMatrixWorld();
+      const c = Math.cos(j.ry), sn = Math.sin(j.ry), en = (lx, lz) => { v.set(j.x + lx * c + lz * sn, 0.6, j.z - lx * sn + lz * c); return j.g.localToWorld(v.clone()); };
+      const nC = Math.max(1, Math.round(j.largo / (ligero ? 1.6 : 1.1))), nH = Math.max(2, Math.round(j.largo / (ligero ? 1.1 : 0.75)));
+      for (let i = 0; i < nC; i++) { const p = en(((i + 0.5) / nC - 0.5) * (j.largo - 0.8) + az(-0.1, 0.1), -0.18); lista.push({ tipo: "calathea", x: p.x, y: p.y, z: p.z, e: az(2.0, 2.5), ry: az(0, 6.28) }); }
+      for (let i = 0; i < nH; i++) { const p = en(((i + 0.5) / nH - 0.5) * (j.largo - 0.5) + az(-0.08, 0.08), 0.25); lista.push({ tipo: "helecho", x: p.x, y: p.y, z: p.z, e: az(1.7, 2.1), ry: az(0, 6.28) }); }
     });
-    // follaje de barro pintado de Metepec (follaje.js), como el árbol de la vida
-    const armar = (geo, lista, mece) => scene.add(mallaBarro(geo, { tiempo: tiempoAgua, sombras, mece, matrices: lista.map(([mm]) => mm), colores: lista.map(([, c]) => c) }));
-    armar(mata({ rx: 0.55, ry: 0.42, rz: 0.4, hojas: ligero ? 8 : 11, flores: 1, tipoFlor: "metepec", rFlor: 0.14, seg: 3, N: 16, semilla: 2 }), verdes, 0.025);
-    armar(mata({ rx: 0.48, ry: 0.36, rz: 0.36, hojas: ligero ? 5 : 7, flores: ligero ? 3 : 5, tipoFlor: "buganvilia", rFlor: 0.17, seg: 3, N: 10, semilla: 4 }), rosas, 0.03);
-    armar(lavanda({ n: ligero ? 2 : 3, bolitas: ligero ? 4 : 6, radial: ligero ? 4 : 5 }), espigas, 0.05);
+    plantas(scene, lista, { sombra: false });
   }
   // sin limonero: su maceta se veía rota y el modelo de Meshy truena Blender al arreglarlo
   const PIEZAS = ["arco", "techo", "banca", "farol", ...LAMPARAS.map((l) => `lampara-${l}`)], colocar = Object.fromEntries(PIEZAS.map((n) => [n, []]));
