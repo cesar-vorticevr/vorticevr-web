@@ -1796,15 +1796,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const sinUv = (geo) => { geo.deleteAttribute("uv"); return geo; };
     // palmas cocoteras: js/palmas.js (tronco curvo, pencas en V con foliolos calados, cocos; se mecen)
     const palmas = crearPalmas({ scene, sombras, ligero, tiempo: tiempoAgua });
-    // ceiba: tronco ancho con contrafuertes y copa en sombrilla de hojas y flores de barro de Metepec (follaje.js)
-    const ceiba = (() => {
-      const partes = [pintar(sinUv(new THREE.CylinderGeometry(0.45, 0.9, 7, 9).translate(0, 3.5, 0)), "#9c9488")];
-      for (let k = 0; k < 4; k++) partes.push(pintar(sinUv(new THREE.BoxGeometry(0.25, 1.6, 1.6).translate(0, 0.8, 0.8).rotateY((k / 4) * Math.PI * 2 + 0.4)), "#948b7e"));
-      return mergeGeometries(partes);
-    })();
-    const copaCeiba = copa([[0, 7.6, 0, 3.4], [2.6, 7.2, 1, 2.6], [-2.4, 7.3, -1.2, 2.7], [0.8, 7.1, -2.6, 2.4], [-1, 7.2, 2.5, 2.4]].map(([x, y, z, s]) => ({ x, y, z, rx: s, ry: s * 0.5, rz: s, hojas: ligero ? 14 : 24, flores: ligero ? 2 : 4, largo: s * 0.6, tipoFlor: "metepec", rFlor: 0.4, seg: 3, N: 16, abajo: -0.4 })));
-    // uva de mar: arbusto redondo de hojas grandes y redondas de barro
-    const uva = copa([[0, 0.9, 0, 1.1], [0.9, 0.7, 0.3, 0.8], [-0.8, 0.75, -0.2, 0.85], [0.2, 1.5, -0.3, 0.75]].map(([x, y, z, s]) => ({ x, y, z, rx: s, ry: s * 0.75, rz: s, hojas: ligero ? 6 : 9, flores: 0, largo: s * 0.55, redonda: true, seg: 3, abajo: -0.3 })));
+    // (10 dic 2026, César: las ceibas y la uva de mar de barro no checaban) árboles: pachiras grandes de Poly Haven;
+    // arbustos: matas de calathea y helecho. Una InstancedMesh por versión de cada planta (plantas()).
+    const selva = [], mata = (x, z, k) => { for (let i = 0; i < 3; i++) { const a = rnd() * 6.28, d = rnd() * 0.9 * k; selva.push({ tipo: i ? "helecho" : "calathea", x: x + Math.cos(a) * d, y: altura(x, z), z: z + Math.sin(a) * d, e: (i ? 2.2 : 2.6) * k * (0.85 + rnd() * 0.3), ry: rnd() * 6.28 }); } };
     const especies = { palma: [], ceiba: [], uva: [] }, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
     for (let k = 0; k < 340; k++) {
       const x = -160 + rnd() * 320, z = -160 + rnd() * 320, r = Math.hypot(x, z), a = Math.atan2(z, x), arena = COSTA(a) - PLAYA(a);
@@ -1815,11 +1809,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const cerca = r > arena - 9, tira = rnd(), tipo = cerca ? (tira < 0.55 ? "uva" : "palma") : tira < 0.22 ? "ceiba" : tira < 0.85 ? "palma" : "uva";
       const e = tipo === "ceiba" ? 0.8 + rnd() * 0.5 : 0.75 + rnd() * 0.5, y = altura(x, z);
       m4.compose(v.set(x, y - 0.05, z), q.setFromEuler(eu.set(tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0, rnd() * 6.28, tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0)), s.set(e, e, e));
-      if (tipo === "palma") palmas.poner(x, y, z, { e, variante: rnd() < 0.6 ? 0 : 1 }); else especies[tipo].push(m4.clone());
+      if (tipo === "palma") palmas.poner(x, y, z, { e, variante: rnd() < 0.6 ? 0 : 1 });
+      else if (tipo === "ceiba") selva.push({ tipo: "pachira", x, y, z, e: 4.2 + rnd() * 1.8, ry: rnd() * 6.28 });
+      else mata(x, z, 1);
       if (tipo !== "uva") solidos.push({ tipo: "disco", cx: x, cz: z, r: tipo === "ceiba" ? 1.1 * e : 0.35 });
     }
-    plantasJardin.forEach((p) => { const e = 0.5 + rnd() * 0.3; especies.uva.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, altura(p.x, p.z) - 0.05, p.z), q.setFromEuler(eu.set(0, rnd() * 6.28, 0)), new THREE.Vector3(e, e, e))); });
-    const matSelva = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
+    plantasJardin.forEach((p) => mata(p.x, p.z, 0.8));
     // palmas en la arena, inclinadas hacia el mar; nunca entre el muelle y las letras «ISLA YAXCHÉ»
     const enPlaya = [];
     for (let k = 0; k < 900 && enPlaya.length < (ligero ? 34 : 54); k++) {
@@ -1836,12 +1831,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     }
     palmasAud.forEach((p) => { palmas.poner(p.x, altura(p.x, p.z), p.z, { ry: p.ry, variante: 1 + (Math.abs(Math.round(p.x)) % 2) }); solidos.push({ tipo: "disco", cx: p.x, cz: p.z, r: 0.35 }); });
     palmas.armar();
-    {
-      const im = new THREE.InstancedMesh(ceiba, matSelva, especies.ceiba.length); especies.ceiba.forEach((mm, k) => im.setMatrixAt(k, mm));
-      im.castShadow = sombras; im.receiveShadow = sombras; im.computeBoundingSphere(); scene.add(im);
-    }
-    scene.add(mallaBarro(copaCeiba, { tiempo: tiempoAgua, sombras, mece: 0.06, matrices: especies.ceiba }));
-    scene.add(mallaBarro(uva, { tiempo: tiempoAgua, sombras, mece: 0.03, matrices: especies.uva }));
+    plantas(scene, selva, { sombra: !ligero });
   }
 
   // ---------- mirador del árbol: rampa en espiral, terraza y adornos bohemios (mirador.js) ----------
