@@ -36,28 +36,48 @@ function hoja(g, x, y, l, a, color) {
   g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = color; g.beginPath();
   g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, -l * 0.28, l, 0); g.quadraticCurveTo(l * 0.5, l * 0.28, 0, 0); g.fill(); g.restore();
 }
-// tapete de fibra natural tejida con una enredadera de Metepec al centro
+// tapete tejido de lana estilo telar de Teotitlán: cada celda es una puntada (se ve el tejido), greca escalonada en la
+// orilla, rombos escalonados concéntricos al centro y flecos en las puntas. Colores de tinte natural que van con la
+// caliza, el oro y la teca: crema, ocre, terracota, carbón y salvia.
 const texTapete = () => lienzo(1024, 704, (g, w, h) => {
-  g.fillStyle = "#d3b98d"; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 0 : 6; x < w; x += 12) {
-    const k = 0.9 + Math.random() * 0.18; g.fillStyle = `rgba(${Math.round(150 * k)},${Math.round(118 * k)},${Math.round(74 * k)},.35)`; g.fillRect(x, y, 9, 4);
+  const P = 8, nx = w / P, ny = h / P, F = 5;   // F: filas de fleco en cada punta
+  const COL = { c: [232, 220, 196], o: [196, 148, 74], t: [164, 84, 56], k: [58, 47, 41], s: [125, 136, 102], r: [208, 182, 140] };
+  const celda = (i, j) => {
+    const y = j - F, alto = ny - 2 * F, x = i;
+    if (y < 0 || y >= alto) return null;
+    const bx = Math.min(x, nx - 1 - x), by = Math.min(y, alto - 1 - y), b = Math.min(bx, by);
+    if (b < 2) return "k";                                     // orilla oscura
+    if (b === 2) return "o";
+    if (b < 11) {                                              // banda con greca escalonada (zigzag de dos puntadas)
+      const u = by < bx ? x : y, v = b - 3, t = ((u % 14) + 14) % 14, z = t < 7 ? t : 14 - t;
+      if (v === z || v === z - 1) return "t";
+      if ((v === 0 || v === 7) ) return "r";
+      if (v > z + 1 && (u % 7 === 3) && v === 6) return "k";
+      return "c";
+    }
+    if (b === 11) return "k";
+    if (b === 12) return "o";
+    // campo: rombos escalonados concéntricos (uno grande al centro y dos a los lados)
+    const cy = alto / 2 - 0.5, rombo = (cx, ax) => Math.abs(x - cx) / ax + Math.abs(y - cy);
+    const d0 = rombo(nx / 2 - 0.5, 1.15), d1 = Math.min(rombo(nx * 0.2, 1.15), rombo(nx * 0.8 - 1, 1.15));
+    if (d0 < 28) { const k = Math.floor(d0 / 3); return ["t", "o", "k", "c", "t", "s", "c", "o", "k", "c"][k]; }
+    if (d1 < 14) { const k = Math.floor(d1 / 3); return ["s", "c", "t", "o", "k"][k]; }
+    if ((x + y) % 6 === 0 && (x - y) % 6 === 0) return "t";   // puntitos
+    return "r";
+  };
+  g.clearRect(0, 0, w, h);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const c = celda(i, j);
+    if (!c) {   // flecos: hilos crema que cuelgan de la urdimbre
+      if (i % 2 === 0) { g.fillStyle = "rgb(226,212,184)"; g.fillRect(i * P + 2, j * P, 3, P); }
+      continue;
+    }
+    const [r, gg, b] = COL[c], k = 0.92 + Math.random() * 0.14;
+    g.fillStyle = `rgb(${Math.round(r * k)},${Math.round(gg * k)},${Math.round(b * k)})`; g.fillRect(i * P, j * P, P, P);
+    g.fillStyle = "rgba(255,255,255,.10)"; g.fillRect(i * P, j * P, P, 2);          // la puntada: luz arriba, sombra abajo
+    g.fillStyle = "rgba(0,0,0,.16)"; g.fillRect(i * P, j * P + P - 2, P, 2);
+    g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(i * P + P - 1, j * P, 1, P);
   }
-  g.strokeStyle = "#8d6a45"; g.lineWidth = 10; g.strokeRect(26, 26, w - 52, h - 52);
-  g.strokeStyle = "rgba(141,106,69,.6)"; g.lineWidth = 3; g.strokeRect(46, 46, w - 92, h - 92);
-  g.globalAlpha = 0.88;
-  // tallo central que se abre en ramas a los lados, con hojas y flores
-  const cx = w / 2, verde = "#5b7a3e", cols = ["#b8475f", "#d9773c", "#7d4d8f", "#c55a7a"];
-  g.strokeStyle = verde; g.lineWidth = 7; g.lineCap = "round";
-  g.beginPath(); g.moveTo(cx, h - 70); g.lineTo(cx, 120); g.stroke();
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const y0 = h - 150 - i * 150, x1 = cx + s * (300 - i * 60), y1 = y0 - 70;
-    g.beginPath(); g.moveTo(cx, y0); g.quadraticCurveTo(cx + s * 120, y0 - 110, x1, y1); g.stroke();
-    for (let k = 1; k < 4; k++) hoja(g, cx + ((x1 - cx) * k) / 4, y0 - 20 - k * 22, 46, s > 0 ? -0.9 : Math.PI + 0.9, "#6f8f48");
-    flor(g, x1, y1, 46, cols[(i + (s > 0 ? 1 : 0)) % 4], 7);
-    flor(g, cx + s * (x1 - cx) * 0.55, y0 - 95, 26, cols[(i + 2) % 4]);
-  }
-  flor(g, cx, 112, 60, "#b8475f", 8);
-  flor(g, cx - 150, h - 110, 30, "#d9773c"); flor(g, cx + 150, h - 110, 30, "#7d4d8f");
 });
 // celosía de barro calado: cuadrifolios y rombos (los huecos son transparentes)
 const texCelosia = () => lienzo(128, 256, (g, w, h) => {
@@ -166,7 +186,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
   // ---------- materiales (compartidos por los 20 locales; nunca se liberan) ----------
   const tex = { celosia: texCelosia(), tejido: texTejido(), calado: texCalado(), palma: texPalma(), monstera: texMonstera() };
   const m = {
-    tapete: new THREE.MeshStandardMaterial({ map: texTapete(), roughness: 1 }),
+    tapete: (() => { const t = texTapete(); return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, alphaTest: 0.5, roughness: 1 }); })(),
     piedra: new THREE.MeshStandardMaterial({ map: matPisoLocal.map, color: "#e3d3b6", roughness: 0.95 }),
     celosia: new THREE.MeshStandardMaterial({ map: tex.celosia, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9, emissive: "#ff9a52", emissiveMap: tex.celosia, emissiveIntensity: 0.18 }),
     luzCelosia: new THREE.MeshBasicMaterial({ color: "#ffbf73" }),
@@ -201,6 +221,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
   const fijos = new Set([...Object.values(m), tzalam, matMuro]);
   const geoMono = geoMonolito();
 
+  const geoPedestal = (() => { const p = [[0, 0], [0.5, 0], [0.5, 0.04], [0.44, 0.1], [0.38, 0.45], [0.42, 0.88], [0.48, 0.94], [0.5, 0.97], [0.47, 1], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y)); return new THREE.LatheGeometry(p, 40); })();
   const lamparas = [], macetas = [], floreros = [];   // se instancian en armar()
   const sumar = (lista, g, x, y, z, extra = {}) => lista.push({ g, x, y, z, ...extra });
 
@@ -239,19 +260,19 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
       solidoInv(g, ancho, 1.3, 0, z0 + 0.63);
     }
     // --- centro: tapete, monolito y lo que va encima ---
-    const mz = pro ? 0.55 : 0.2, mw = pro ? 3.0 : 2.3, mh = pro ? 0.9 : 0.82, md = pro ? 1.5 : 1.25;
+    const mz = pro ? 0.55 : 0.2, mw = pro ? 1.25 : 1.05, mh = pro ? 0.9 : 0.85, md = mw;   // pedestal redondo de piedra
+
     L.mono = { z: mz, w: mw, d: md };
     const tw = pro ? 7.6 : 5.4, td = (tw * 704) / 1024;
     est(new THREE.PlaneGeometry(tw, td), m.tapete, 0, 0.066, mz, { rx: -Math.PI / 2, sombra: false });
-    const mono = est(geoMono, m.piedra, 0, 0, mz); mono.scale.set(mw, mh, md);
-    solidoInv(g, mw + 0.2, md + 0.2, 0, mz);
+    est(geoPedestal, m.piedra, 0, 0, mz).scale.set(mw, mh, md);
+    solidoInv(g, mw * 0.8, md * 0.8, 0, mz);
     // logo de la marca en un atril de tzalam, un frasco ámbar en un plato de piedra y un jarrón con buganvilias
-    caja(0.62, 0.05, 0.2, tzalam, -mw * 0.12, mh + 0.025, mz + md * 0.12, { padre: g, solido: false, muro: false });
-    logo(g, -mw * 0.12, mh + 0.33, mz + md * 0.12 + 0.02, 0.5, im);
-    est(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 20), m.piedra, mw * 0.3, mh + 0.02, mz + md * 0.18);
-    est(new THREE.CylinderGeometry(0.055, 0.06, 0.2, 14), m.ambar, mw * 0.3 - 0.05, mh + 0.14, mz + md * 0.18);
-    est(new THREE.CylinderGeometry(0.022, 0.022, 0.06, 8), m.tapa, mw * 0.3 - 0.05, mh + 0.27, mz + md * 0.18);
-    sumar(floreros, g, mw * 0.14, mh, mz - md * 0.15, { s: pro ? 1.2 : 1 });
+    caja(0.5, 0.05, 0.18, tzalam, -0.12, mh + 0.025, mz + 0.08, { padre: g, solido: false, muro: false });
+    logo(g, -0.12, mh + 0.29, mz + 0.1, 0.42, im);
+    est(new THREE.CylinderGeometry(0.13, 0.15, 0.03, 20), m.piedra, 0.28, mh + 0.015, mz + 0.05);
+    est(new THREE.CylinderGeometry(0.05, 0.055, 0.18, 14), m.ambar, 0.28, mh + 0.12, mz + 0.05);
+    est(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 8), m.tapa, 0.28, mh + 0.235, mz + 0.05);
     // --- techo: tragaluz (normal) o cúpula con óculo (Pro), colgados bajo la losa; el haz de luz cae sobre el monolito ---
     let yLuz, rLuz;
     if (!pro) {
@@ -293,7 +314,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
     const maceta = (x, z, tipo, s) => { sumar(macetas, g, x, 0, z, { tipo, s }); solidoInv(g, 0.9 * s, 0.9 * s, x, z); };
     if (pro) {
       [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), -(D / 2 - 0.75), "palma", 1.05));
-      maceta(-(W / 2 - 0.85), D / 2 - 0.85, "olivo", 1.1); maceta(W / 2 - 0.85, D / 2 - 0.85, "monstera", 1.05);
+      maceta(-(W / 2 - 0.85), D / 2 - 0.85, "palma", 1.05); maceta(W / 2 - 0.85, D / 2 - 0.85, "monstera", 1.05);
       // bancas curvas de chukum con cojines de lino, mirando al monolito
       for (const [a0, a1] of [[Math.PI * 0.8, Math.PI * 1.2], [-Math.PI * 0.2, Math.PI * 0.2]]) {
         const r = W / 2 - 1.7, b = new THREE.Group(); b.position.set(0, 0, mz); g.add(b);
@@ -443,18 +464,20 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
     k = Math.min(1, Math.max(0, k + (L ? dt * 2 : -dt * 2)));
     if (!enLocal) return;
     const { H } = enLocal.T, z = enLocal.mono.z, a = (lx, y, lz) => { const p = enLocal.aMundo(lx, lz); return [p.x, y, p.z]; };
-    calida.position.set(...a(0, H - 1.6, 1.2)); calida.intensity = k * (enLocal.pro ? 34 : 22) * (1 + nocheN * 0.6);
+    calida.position.set(...a(0, H - 1.6, 1.2)); calida.intensity = k * (enLocal.pro ? 34 : 22) * (1 - nocheN * 0.45);   // de noche más tenue: que luzca el producto
     haz.position.set(...a(0, H - 0.1, z)); haz.target.position.set(...a(0, 0, z)); haz.target.updateMatrixWorld();
     haz.intensity = k * (enLocal.pro ? 70 : 45) * (1 - nocheN * 0.85);
     if (k === 0) enLocal = null;
   }
   // de noche: el haz se apaga, el cielo del tragaluz oscurece y las lámparas encienden más
-  const cieloDia = new THREE.Color("#eef8ff"), cieloNoche = new THREE.Color("#2a3858");
+  const cieloDia = new THREE.Color("#eef8ff"), cieloNoche = new THREE.Color("#2a3858"), blanco = new THREE.Color("#ffffff"), penumbra = new THREE.Color("#8a7660");
   function noche(n) {
     nocheN = n;
     m.haz.opacity = 0.3 * (1 - n) + 0.04; m.charco.opacity = 0.35 * (1 - n) + 0.12;
     m.cielo.color.copy(cieloDia).lerp(cieloNoche, n);
-    m.tejido.emissiveIntensity = 0.45 + n * 0.9; m.calado.emissiveIntensity = 0.4 + n * 0.9; m.celosia.emissiveIntensity = 0.18 + n * 0.5;
+    m.tejido.emissiveIntensity = 0.45 + n * 0.35; m.calado.emissiveIntensity = 0.4 + n * 0.35; m.celosia.emissiveIntensity = 0.18 + n * 0.15;
+    // la luz escondida de nichos y marco de la pantalla baja de noche (si no, todo se ve lavado y el producto no resalta)
+    m.fondoNicho.color.copy(blanco).lerp(penumbra, n); m.marcoLuz.color.copy(blanco).lerp(penumbra, n * 0.7); m.mural.color.set("#efe2cf").lerp(penumbra, n * 0.6);
   }
 
   return { decorar, armar, nichos, vano, noche, alumbrar, fijos, mats: m };

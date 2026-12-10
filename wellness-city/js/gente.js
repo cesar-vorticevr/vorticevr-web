@@ -31,6 +31,7 @@ export function choca(x, z, solidos, y = 0) {
       if (d > s.r0 - RADIO && d < s.r1 + RADIO) { const a = Math.atan2(z, x); if (!s.huecos.some(([c, h]) => difAng(a, c) < h - RADIO / d)) return true; }
       continue;
     }
+    if (y > 3.2) continue;   // las cajas son de abajo: arriba (terraza del Pro) mandan los niveles
     const dx = x - s.cx, dz = z - s.cz;
     if (Math.abs(dx * s.ax[0] + dz * s.ax[1]) < s.hx + RADIO && Math.abs(dx * s.az[0] + dz * s.az[1]) < s.hz + RADIO) return true;
   }

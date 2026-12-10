@@ -140,9 +140,56 @@ export function orilla(x, z) {
   if (r < c) return MAR * ((r - (c - w)) / w);
   return Math.max(-4, MAR - (r - c) * 0.1);
 }
+// Pisos de los modelos de los locales (escaleras y terraza del Pro), medidos con rayos en Blender (tools/local-pisos.py):
+// por celda, las alturas en cm de lo que se puede pisar. La tienda de adentro y su puerta se dejan a los choques de código.
+const PISOS_LOCALES = [], PASO_LOCAL = 0.75;
+function celdaLocal(x, z, y = 0) {
+  for (const P of PISOS_LOCALES) {
+    const { L, d } = P, dx = x - L.x, dz = z - L.z;
+    if (dx * dx + dz * dz > 200) continue;
+    const p = L.aLocal(x, z);
+    if (y < 3 && Math.abs(p.x) < P.tw && p.z > P.tz0 && p.z < P.tz1) return { tienda: true };   // abajo: la tienda (arriba está la terraza)
+    const i = Math.round((p.x - d.x0) / d.celda), j = Math.round((p.z - P.dz - d.z0) / d.celda);
+    if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) continue;
+    // la celda y sus 4 vecinas: tapa los huecos de una celda (postes del barandal, orillas de los escalones)
+    const c = [];
+    for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const f = d.c[j + v]; const h = f && f[i + u]; if (h) c.push(...h); }
+    return { c, lx: p.x, lz: p.z - P.dz };
+  }
+  return null;
+}
+// Las escaleras curvas del Pro (una por lado, en espejo): la línea del centro medida del mapa de pisos, [x, z del modelo, altura].
+// Se caminan como rampa (los escalones miden 20 cm). Arriba llegan a la terraza (TERRAZA_PRO, la altura más común del mapa).
+const ESCALERA_PRO = [[-6.9, 5.2, 0], [-6.9, 4.9, 0.3], [-7.0, 4.1, 0.73], [-7.2, 3.3, 1.19], [-7.5, 2.5, 1.83], [-7.9, 1.7, 2.45], [-8.1, 0.9, 2.88],
+  [-8.1, 0.1, 3.34], [-8.0, -0.7, 3.85], [-7.8, -1.5, 4.38], [-7.4, -2.1, 4.75], [-6.9, -2.6, 5.1], [-6.45, -2.8, 5.4], [-6.2, -2.65, 5.85], [-5.9, -2.6, 6.26], [-5.3, -2.7, 6.26]];
+const TERRAZA_PRO = 6.26, ANCHO_ESC = 0.8;
+function escaleraPro(lx, lz) {
+  const x = -Math.abs(lx); let mejor = null, dm = ANCHO_ESC;
+  for (let k = 1; k < ESCALERA_PRO.length; k++) {
+    const [ax, az, ay] = ESCALERA_PRO[k - 1], [bx, bz, by] = ESCALERA_PRO[k], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ux + (lz - az) * uz) / l2)), d = Math.hypot(x - ax - ux * t, lz - az - uz * t);
+    if (d < dm) { dm = d; mejor = ay + (by - ay) * t; }
+  }
+  return mejor;
+}
+function nivelLocal(x, z, y) {
+  const k = celdaLocal(x, z, y); if (!k || k.tienda) return k ? undefined : null;
+  const cand = [];
+  for (const h of k.c) if (h < 45) cand.push(h / 100);                       // el suelo (y lo bajito)
+  if (k.c.some((h) => h >= 600 && h <= 655)) cand.push(TERRAZA_PRO);          // la terraza (no los barandales ni el techo)
+  const ye = escaleraPro(k.lx, k.lz); if (ye !== null && Math.abs(ye - y) <= PASO_LOCAL) return ye;   // en la escalera manda la rampa (llega a la terraza)
+  let mejor = null, dd = PASO_LOCAL;
+  for (const yy of cand) if (Math.abs(yy - y) <= dd) { dd = Math.abs(yy - y); mejor = yy; }
+  return mejor;   // null: no hay piso a tu altura (raíces, barandal, orilla de la terraza)
+}
+function bloqueaLocal(x, z, y = 0) {
+  const k = celdaLocal(x, z, y); if (!k || k.tienda) return false;
+  if (y > 12) return false;   // volando
+  return nivelLocal(x, z, y) === null;
+}
 // y (opcional): tu altura actual; en el mirador del árbol la rampa se encima y el piso depende de en qué vuelta vas
 export function altura(x, z, y) {
-  if (y !== undefined) { const ym = nivelMirador(x, z, y); if (ym !== null) return ym; }
+  if (y !== undefined) { const ym = nivelMirador(x, z, y); if (ym !== null) return ym; const yl = nivelLocal(x, z, y); if (yl != null) return yl; }
   if (enMuelle(x, z)) return escalon(x, z) ?? MUELLE.y;
   const yp = enPuente(x, z); if (yp !== null) return yp;
   const d = Math.hypot(x - AUD.x, z - AUD.z);
@@ -290,7 +337,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function pantalla(padre, ancho, x, y, z, datos) {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 288;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, (ancho * 9) / 16), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, (ancho * 9) / 16), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     m.position.set(x, y, z); padre.add(m);
     const pt = { mesh: m, cv, g: cv.getContext("2d"), tex, ...datos };
     m.userData = { tipo: "pantalla", pt, L: datos.L };
@@ -381,7 +428,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const tronco = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 16, 18), mat(C.tronco));
   tronco.position.set(0, 8, 0); tronco.castShadow = sombras; arbolBloques.add(tronco);
   solidos.push({ tipo: "disco", cx: 0, cz: 0, r: 3.2 });   // el tronco (también volando)
-  solidos.push({ tipo: "nivel", bloquea: bloqueaMirador });   // el mirador: rampa, terraza y barandales (gente.js choca con y)
+  solidos.push({ tipo: "nivel", bloquea: bloqueaMirador }, { tipo: "nivel", bloquea: bloqueaLocal });   // el mirador: rampa, terraza y barandales (gente.js choca con y)
   // para que la cámara no atraviese el árbol: base y tronco invisibles
   [[5.4, 5.8, 3, 1.5], [2.6, 3.6, 20, 13]].forEach(([r0, r1, h, y]) => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 16), mat(C.tronco)); c.position.y = y; c.visible = false;
@@ -691,9 +738,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     for (let k = 0; k < uv.count; k++) uv.setXY(k, (c.x + uv.getX(k) * c.w) / AT, 1 - (c.y + (1 - uv.getY(k)) * c.h) / AT);
     return geo;
   };
-  const matLogo = new THREE.MeshStandardMaterial({ map: atLogo.t, emissiveMap: atLogo.t, emissive: "#ffffff", emissiveIntensity: 0.22, roughness: 0.85 });
+  const matLogo = new THREE.MeshStandardMaterial({ map: atLogo.t, emissiveMap: atLogo.t, emissive: "#ffffff", emissiveIntensity: 0.22, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const matManta = new THREE.MeshStandardMaterial({ map: atVert.t, emissiveMap: atVert.t, emissive: "#ffffff", emissiveIntensity: 0.18, roughness: 0.95 });
-  const matTotem = new THREE.MeshBasicMaterial({ map: atVert.t, toneMapped: false });
+  const matTotem = new THREE.MeshBasicMaterial({ map: atVert.t, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // el logo (1:1) recortado en círculo, para los medallones
   const logoCirculo = (padre, i, r, x, y, z, ry) => {
     const geo = new THREE.CircleGeometry(r, 48), uv = geo.attributes.uv, c = celda(atLogo, i);
@@ -806,7 +853,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
 
   // ---------- locales ----------
-  const modelosLocal = [], plantasLocales = [];   // los modelos de raíces (cargarLocales) y el jardín a su pie
+  const modelosLocal = [], plantasLocales = [];
+  const matSoloSombra = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });   // no se ve; solo proyecta sombra   // los modelos de raíces (cargarLocales) y el jardín a su pie
   // un modelo por tipo, compartido; en compu con dos niveles (cerca y lejos), en celular solo el ligero
   function cargarLocales() {
     const url = (n) => new URL(`../modelos/${ligero ? "cel/" : ""}locales/${n}.glb`, import.meta.url).href;
@@ -819,18 +867,28 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       Object.assign(mt, { metalnessMap: null, metalness: 0, roughnessMap: null, roughness: 0.82 }); luzLocal(mt);
       return [geo, mt];
     };
-    return Promise.all(["normal", "pro"].map((tipo) => {
+    const pisos = fetch(new URL("../modelos/locales/local-pro-pisos.json", import.meta.url).href).then((r) => r.json()).then((d) => {
+      modelosLocal.filter((l) => l.tipo === "pro").forEach(({ L }) => {
+        const T = L.T, zP = LOCAL3D.pro.puerta * LOCAL3D.pro.S + LOCAL3D.pro.dz;
+        PISOS_LOCALES.push({ L, d, dz: LOCAL3D.pro.dz, tw: T.W / 2 + 0.35, tz0: -T.D / 2 - 0.35, tz1: zP + 0.6 });
+      });
+    }).catch((e) => console.warn("Locales: sin pisos", e));
+    return Promise.all([pisos, ...["normal", "pro"].map((tipo) => {
       const lista = modelosLocal.filter((l) => l.tipo === tipo); if (!lista.length) return null;
       const M3 = LOCAL3D[tipo], cargas = [cargador.loadAsync(url(`local-${tipo}`))]; if (!ligero) cargas.push(cargador.loadAsync(url(`local-${tipo}-lejos`)));
       return Promise.all(cargas).then(([alta, lejos]) => {
         const A = preparar(alta, M3.S), B = lejos ? preparar(lejos, M3.S) : null;
         lista.forEach(({ L }) => {
           const malla = (P) => { const o = new THREE.Mesh(P[0], P[1]); o.castShadow = sombras; o.receiveShadow = sombras; return o; };
-          let o; if (B) { o = new THREE.LOD(); o.addLevel(malla(A), 0); o.addLevel(malla(B), 42); } else o = malla(A);
+          let o; if (B) {
+            // la sombra la hace siempre el ligero (invisible): de cerca no se vuelve a dibujar el detallado en el mapa de sombras
+            o = new THREE.LOD(); const cerca = malla(A); cerca.castShadow = false; o.addLevel(cerca, 0); const lejos = malla(B); lejos.castShadow = !sombras; o.addLevel(lejos, 32);
+            if (sombras) { const sombra = new THREE.Mesh(B[0], matSoloSombra); sombra.castShadow = true; sombra.receiveShadow = false; sombra.position.set(0, 0, M3.dz); sombra.renderOrder = -1; L.g.add(sombra); }
+          } else o = malla(A);
           o.position.set(0, 0, M3.dz); L.g.add(o); L.modelo = o;
         });
       }).catch((e) => console.warn("Locales: sin modelo", tipo, e));
-    }));
+    })]);
   }
   const pros = marcas.filter((m) => m.pro), normales = marcas.filter((m) => !m.pro);
   lugares().forEach((sl) => {
@@ -895,12 +953,11 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (M3.lados) { const [y, w, , xb] = M3.lados, a = w * S - 0.1; [-1, 1].forEach((s) => anuncio(atVert, im, a, (a * 16) / 9, matTotem, g, s * (xb * S + 0.05), y * S, M3.dz, s * Math.PI / 2)); }
     // choques del modelo (las raíces): a los lados de la puerta, los costados y atrás; en el Pro, las escaleras
     { const fr = zB(-M3.fondo), at = zB(M3.fondo), ax = L.pro ? 6.7 : S * 0.43, x0 = P / 2 + 0.3;
-      [-1, 1].forEach((s) => {
+      if (!L.pro) [-1, 1].forEach((s) => {
         solidoInv(g, ax - x0, fr - zP + 0.2 - 0.9, s * (x0 + ax) / 2, (zP - 0.2 + fr - 0.9) / 2);
         solidoInv(g, 1.2, at * -1 + fr - 1.2, s * (ax - 0.6), (fr + at) / 2 - 0.3);
-        if (L.pro) solidoInv(g, S / 2 - ax, fr - at, s * (S / 2 + ax) / 2, (fr + at) / 2);
       });
-      solidoInv(g, 2 * ax, 1.2, 0, at + 0.8);
+      if (!L.pro) solidoInv(g, 2 * ax, 1.2, 0, at + 0.8);
       L.huella = { x: L.pro ? S / 2 : ax + 0.3, z0: at, z1: fr };
     }
     // jardín al pie de las raíces: calatheas y helechos junto a la puerta, helechos por los lados y pachiras en las esquinas
@@ -1980,21 +2037,34 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ev.tex.needsUpdate = true;
   }
   let reloj = 0, relojCarga = 1;
-  function animar(t, dt, yo) {
+  const vista = new THREE.Frustum(), mVista = new THREE.Matrix4(), esfera = new THREE.Sphere(), vPt = new THREE.Vector3();
+  let turno = 0;
+  function animar(t, dt, yo, camara) {
     tiempoAgua.value = t; mirador.update(t);
     if (portadaMedallon) portadaMedallon.rotation.y = Math.sin(t * 0.6) * 0.05;
     reloj += dt; relojCarga += dt;
     if (relojCarga > 0.5) {
       relojCarga = 0;
       let n = 0;   // hasta 2 por vez para que no se trabe
-      for (const L of locales) { const d = Math.hypot(yo.x - L.x, yo.z - L.z); if (!L.listo && d < 55 && n < 2) { construir(L); n++; } else if (L.listo && d > 85) liberar(L); }
+      for (const L of locales) { const d = Math.hypot(yo.x - L.x, yo.z - L.z); if (!L.listo && d < 55 && n < 1) { construir(L); n++; } else if (L.listo && d > 85) liberar(L); }   // uno por vez: si corres no se traba
     }
     pantAud.visible = Math.hypot(yo.x, yo.z - PZ) < 190;
     pantSpot.visible = Math.hypot(yo.x - spotMira.x, yo.z - spotMira.z) < 50;
     if (reloj < 1 / 12) return;                    // las pantallas se redibujan a 12 cuadros por segundo
     reloj = 0;
     if (Math.hypot(yo.x - AUD.x, yo.z - AUD.z) < 190 || Math.hypot(yo.x - spotCentro.x, yo.z - spotCentro.z) < 60) pintarEvento(t);
-    for (const pt of pantallas) if (Math.hypot(yo.x - pt.L.x, yo.z - pt.L.z) < (pt.exterior ? 60 : 30)) pintarPantalla(pt, t);
+    // cada pantalla cuesta subir su imagen: las que están en cámara, las cercanas a 12 cuadros por segundo y las de más
+    // lejos a 4; de adentro de un local solo si estás en él. Las demás se quedan con su último cuadro.
+    turno++;
+    if (camara) { mVista.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse); vista.setFromProjectionMatrix(mVista); }
+    const dentroDe = locales.find((L) => L.dentro(yo.x, yo.z));
+    for (const pt of pantallas) {
+      const d = Math.hypot(yo.x - pt.L.x, yo.z - pt.L.z);
+      if (pt.exterior ? d > 55 : pt.L !== dentroDe && d > 14) continue;
+      if (d > 22 && turno % 3) continue;
+      if (camara) { pt.mesh.getWorldPosition(vPt); esfera.set(vPt, pt.mesh.geometry.parameters.width * 0.6); if (!vista.intersectsSphere(esfera)) continue; }
+      pintarPantalla(pt, t);
+    }
   }
   pintarEvento(0); pantallas.forEach((pt) => pintarPantalla(pt, 0));
 

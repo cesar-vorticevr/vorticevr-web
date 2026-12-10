@@ -796,7 +796,7 @@ function cuadro(ahora) {
   mundo.interior.alumbrar(zona?.L || null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás
   revisarAsiento();
   colocarCamara(dt);
-  mundo.animar(t, dt, yo.g.position);
+  mundo.animar(t, dt, yo.g.position, camera);
   repartirAnimados(dt);
   calidadAuto(dt);
   if (aro.visible) aro.rotation.z += dt * 2;
