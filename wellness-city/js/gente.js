@@ -392,7 +392,7 @@ const CONSEJOS = [
   "Los locales Pro tienen terraza: sube por sus escaleras",
   "Desde el mirador del árbol se ve toda la isla",
   "Con «Ir a» llegas en un instante a los pabellones y escenarios",
-  "Los grandes pabellones tienen tres pisos y azotea con pista",
+  "Los grandes pabellones tienen tres pisos y terraza con pista",
   "Del muelle saldrán los viajes a otras islas de Vórtice VR",
   "Si bailas, la gente se acerca a bailar contigo",
   "En el auditorio se transmiten los eventos en vivo",

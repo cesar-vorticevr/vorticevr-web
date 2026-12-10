@@ -83,11 +83,11 @@ const BASE = [
     items: [["🥣", "Granola"], ["🌰", "Mezcla de semillas"], ["🥜", "Crema de cacahuate"], ["🌾", "Avena"]], var: ["250 g", "500 g", "1 kg", "con miel", "sin azúcar añadida", "con cacao"] },
   // Grandes pabellones de 3 pisos (gran: true): van donde estaban los jardines de afuera (temazcal, laberinto, cenote, mirador)
   { id: "selva", nombre: "Casa Selva", icono: "🌴", color: "#3f7d5c", giro: "Hogar y bienestar", lema: "Bienestar para toda tu casa", gran: true, n: 100,
-    frases: ["Tres pisos de bienestar", "Nueva colección de temporada", "Vive la experiencia en la azotea"],
+    frases: ["Tres pisos de bienestar", "Nueva colección de temporada", "Vive la experiencia en la terraza"],
     items: [["🛋️", "Cojín de lino"], ["🕯️", "Vela de soya"], ["🧺", "Canasta tejida"], ["🪴", "Maceta de barro"], ["🧴", "Bruma de almohada"], ["🍵", "Set de té"], ["🧘", "Tapete"], ["🛁", "Sales de baño"], ["📔", "Diario"], ["🫖", "Tetera"]],
     var: ["arena", "oliva", "terracota", "blanco", "edición selva", "regalo", "chico", "grande", "set", "viaje"] },
   { id: "luna", nombre: "Luna Maya", icono: "🌕", color: "#5b4f9a", giro: "Rituales y descanso", lema: "Rituales para cada noche", gran: true, n: 72,
-    frases: ["Rituales de luna llena", "Sesiones de sonido en la azotea", "Descanso profundo"],
+    frases: ["Rituales de luna llena", "Sesiones de sonido en la terraza", "Descanso profundo"],
     items: [["🌙", "Antifaz de seda"], ["🔔", "Cuenco de cuarzo"], ["🕯️", "Vela de luna"], ["💧", "Difusor"], ["🛏️", "Almohada"], ["📿", "Mala de semillas"]],
     var: ["luna nueva", "luna llena", "eclipse", "noche", "regalo", "set", "grande", "viaje", "edición maya", "clásico", "chico", "mediano"] },
   { id: "mar", nombre: "Mar de Coral", icono: "🐚", color: "#2f8fa6", giro: "Cuidado de la piel y sol", lema: "Cuida tu piel, cuida el mar", gran: true, n: 64,
@@ -95,7 +95,7 @@ const BASE = [
     items: [["🧴", "Bloqueador mineral"], ["🐚", "Exfoliante de arena"], ["💧", "Sérum de algas"], ["🧖", "Mascarilla de arcilla"], ["🫧", "Gel de sábila"], ["👒", "Sombrero de palma"], ["🩴", "Sandalia"], ["🧺", "Bolsa de playa"]],
     var: ["30 ml", "60 ml", "120 ml", "kit", "viaje", "edición coral", "regalo", "grande"] },
   { id: "maiz", nombre: "Milpa Viva", icono: "🌽", color: "#c58a2c", giro: "Alimentos de la milpa", lema: "Lo mejor de la milpa mexicana", gran: true, n: 90,
-    frases: ["Maíces nativos", "Productores de todo México", "Cocina en vivo en la azotea"],
+    frases: ["Maíces nativos", "Productores de todo México", "Cocina en vivo en la terraza"],
     items: [["🌽", "Tostadas de maíz azul"], ["🫘", "Frijol nativo"], ["🎃", "Pepita tostada"], ["🌶️", "Salsa macha"], ["🍯", "Miel de abeja"], ["🍫", "Chocolate de mesa"], ["☕", "Café de altura"], ["🥣", "Pinole"], ["🌿", "Hierbas de olor"]],
     var: ["250 g", "500 g", "1 kg", "regalo", "con chile", "natural", "orgánico", "temporada", "familiar", "edición milpa"] },
 ];

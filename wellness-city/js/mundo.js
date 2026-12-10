@@ -209,7 +209,7 @@ function bloqueaLocal(x, z, y = 0) {
 // pozos: el pozo de luz de cada piso (x, z): ahí te elevas al piso que elijas. sal: la saliente de la azotea para lanzarte
 // (sale por el costado izquierdo, rampa de x0 a x1 que sube por encima del barandal, y luego plano hasta fin).
 export const GRAN = {
-  S: 22, r: 111.5, nombres: ["Planta baja", "Piso 2", "Azotea"], pisos: [0, 5.5, 12.2], losa: 5.5,
+  S: 22, r: 111.5, nombres: ["Planta baja", "Piso 2", "Terraza"], pisos: [0, 5.5, 12.2], losa: 5.5,
   pozos: [[0, 1.5], [0, 1.0], [0, 3.0]], entrada: [0, 13.4],
   frente: { pant: [-0.02, 8.34, 6.72, 6.12, 3.05], vert: [4.76, 8.39, 6.72, 1.39, 3.06], med: [0, 11.4, 7.14, 0.95] },
   atras: { pant: [0.01, 8.24, -9.65, 6.21, 3.22] },
@@ -843,13 +843,11 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     }
     A.g.drawImage(im, c.x, c.y, c.w, c.h); A.t.needsUpdate = true; }; im.src = url; };
   marcas.forEach((m, i) => {
-    // logo: medallón claro del color de la marca con su icono y su nombre
+    // logo: solo la imagen, sin el nombre (10 dic 2026, César). En el demo, el icono en un círculo del color de la marca
     let c = celda(atLogo, i), g = atLogo.g, s = c.w;
     g.fillStyle = hexMix(m.color, "#fbf6ee", 0.85); g.fillRect(c.x, c.y, s, s);
-    g.strokeStyle = m.color; g.lineWidth = s * 0.02; g.beginPath(); g.arc(c.x + s / 2, c.y + s / 2, s * 0.44, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.arc(c.x + s / 2, c.y + s * 0.42, s * 0.24, 0, Math.PI * 2); g.fillStyle = m.color; g.fill();
-    texto(g, m.icono, c.x + s / 2, c.y + s * 0.43, s * 0.26, "#fff");
-    texto(g, m.nombre, c.x + s / 2, c.y + s * 0.76, s * 0.08, hexMix(m.color, "#2b2018", 0.55), 600, s * 0.6);
+    g.beginPath(); g.arc(c.x + s / 2, c.y + s / 2, s * 0.33, 0, Math.PI * 2); g.fillStyle = m.color; g.fill();
+    texto(g, m.icono, c.x + s / 2, c.y + s * 0.51, s * 0.36, "#fff");
     if (m.logo) pintarImagen(atLogo, i, m.logo);
     // vertical 9:16: fondo del color de la marca, icono, nombre, lema y una frase
     c = celda(atVert, i); g = atVert.g; const w = c.w, h = c.h;
@@ -1140,7 +1138,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const matPozo = new THREE.MeshBasicMaterial({ color: "#ffd98a", transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const texHaz = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const x = c.getContext("2d"), gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(255,220,150,0)"); gr.addColorStop(0.7, "rgba(255,220,150,.35)"); gr.addColorStop(1, "rgba(255,230,170,.75)"); x.fillStyle = gr; x.fillRect(0, 0, 4, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const matHaz = new THREE.MeshBasicMaterial({ map: texHaz, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const geoAro = new THREE.RingGeometry(0.78, 1.0, 48).rotateX(-Math.PI / 2), geoHaz = new THREE.CylinderGeometry(0.95, 0.95, 3.4, 32, 1, true).translate(0, 1.7, 0);
+  const geoAro = new THREE.RingGeometry(0.78, 1.0, 48).rotateX(-Math.PI / 2), geoHaz = new THREE.CylinderGeometry(0.95, 0.85, 1.1, 32, 1, true).translate(0, 0.55, 0);   // bajito: no tapa la vista (10 dic 2026, César)
   const matPista = new THREE.MeshBasicMaterial({ map: texBrillo("#ffd2a0"), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
   marcas.filter((m) => m.gran).slice(0, JARDINES.length).forEach((m, k) => {
     const J = JARDINES[k], x = J.r * Math.cos(J.a), z = J.r * Math.sin(J.a), ry = Math.atan2(-Math.cos(J.a), -Math.sin(J.a));
@@ -1178,10 +1176,23 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       logoCirculo(g, im, r, x + Math.sin(ry) * 0.012, y, z + Math.cos(ry) * 0.012, ry);
     };
     [-1, 1].forEach((s) => { medallon(1.5, s * 8.98, 2.3, -0.2, (s * Math.PI) / 2); medallon(1.25, s * 8.6, 2.5, 0.4, (-s * Math.PI) / 2); });
-    medallon(2.0, 0, 8.4, 5.4, Math.PI);
+    // planta baja: los cortes de los arcos dejaban orillas dentadas (restos del vidrio y las puertas); se forran las pilastras
+    // entre arco y arco con columnas de caliza de esquinas redondas, base y capitel de oro
+    { const pil = (cx, w) => { const d = 1.45, h = 4.35, r = Math.min(w, d) * 0.3, f = new THREE.Shape(), x = w / 2 - r, z = d / 2 - r;
+        f.moveTo(-x, -d / 2); f.lineTo(x, -d / 2); f.absarc(x, -z, r, -Math.PI / 2, 0); f.lineTo(w / 2, z); f.absarc(x, z, r, 0, Math.PI / 2); f.lineTo(-x, d / 2); f.absarc(-x, z, r, Math.PI / 2, Math.PI); f.lineTo(-w / 2, -z); f.absarc(-x, -z, r, Math.PI, Math.PI * 1.5);
+        const geo = new THREE.ExtrudeGeometry(f, { depth: h, bevelEnabled: false, curveSegments: 6 }); uvMundo(geo, 2).rotateX(-Math.PI / 2);
+        const m = new THREE.Mesh(geo, matMuro); m.position.set(cx, 0, 5.22); m.castShadow = m.receiveShadow = sombras; g.add(m);
+        [0.12, h - 0.1].forEach((y) => { const anillo = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: 0.1, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2), matOro); anillo.scale.set(1.06, 1, 1.06); anillo.position.set(cx, y, 5.22); g.add(anillo); }); };
+      [-1, 1].forEach((sg) => { pil(sg * 2.75, 1.32); pil(sg * 6.45, 0.75); }); }
+    // piso 2: muro de caliza delante del vidrio y las puertas del frente (se veían mal por dentro), con filetes de oro y el logo
+    { const w = 11.2, y0 = GRAN.losa + 0.35, alto = 5.6, zM = 5.0;
+      caja(w, alto, 0.3, matMuro, 0, y0 + alto / 2, zM, { padre: g, solido: false, muro: false, tam: 3 });
+      [y0 + 0.06, y0 + alto - 0.06].forEach((y) => caja(w + 0.06, 0.08, 0.36, matOro, 0, y, zM, { padre: g, solido: false, muro: false }));
+      G.bloques.push({ x0: -w / 2, x1: w / 2, z0: zM - 0.3, z1: zM + 0.6, y0: GRAN.losa, y1: GRAN.losa + 3 });
+      medallon(2.0, 0, y0 + alto / 2 + 0.2, zM - 0.17, Math.PI); }
     // azotea: las dos pantallas del modelo (planas, en pedestal, mirando al frente) suenan solo arriba
     [-1, 1].forEach((s) => {
-      const [px, py, pz, w, h] = GRAN.azotea.pant, pt = pantalla(g, ajusta(w, h), s * px, py, pz + 0.06, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la azotea", nota: G.i * 3 + (s > 0 ? 1 : 2) });
+      const [px, py, pz, w, h] = GRAN.azotea.pant, pt = pantalla(g, ajusta(w, h), s * px, py, pz + 0.06, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la terraza", nota: G.i * 3 + (s > 0 ? 1 : 2) });
       G.niveles[2].pantallas.push(pt);
     });
     // pista de la azotea: un resplandor que late con la música
@@ -1203,8 +1214,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     });
     // pozos de luz: un aro dorado en el piso y un haz suave (app.js te eleva al piso que elijas)
     { const [px, pz] = GRAN.entrada, aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
-      aro.position.set(px, 0.06, pz); haz.position.set(px, 0.02, pz); aro.renderOrder = haz.renderOrder = 3; aro.scale.setScalar(1.25); haz.scale.set(1.25, 1.5, 1.25); g.add(aro, haz);
-      const p = G.aMundo(px, pz); G.entrada = { x: p.x, z: p.z }; letrero("Pozo de luz · sube a los 3 pisos", p.x, 3.4, p.z, 2.4); }
+      aro.position.set(px, 0.06, pz); haz.position.set(px, 0.02, pz); aro.renderOrder = haz.renderOrder = 3; aro.scale.setScalar(1.25); haz.scale.set(1.25, 1, 1.25); g.add(aro, haz);
+      const p = G.aMundo(px, pz); G.entrada = { x: p.x, z: p.z }; letrero("Portal elevador · sube a los 3 pisos", p.x, 2.4, p.z, 2.4); }
     GRAN.pozos.forEach(([px, pz], n) => {
       const y0 = GRAN.pisos[n], aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
       aro.position.set(px, y0 + 0.04, pz); haz.position.set(px, y0, pz); aro.renderOrder = haz.renderOrder = 3; g.add(aro, haz);
@@ -2120,7 +2131,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       g.font = "600 40px Jost, system-ui, sans-serif"; g.fillText(m.nombre, w / 2, 178, w * 0.9);
       g.font = "500 24px Jost, system-ui, sans-serif"; g.fillText(v === 3 ? "Entra al local ▶" : m.frases[Math.floor(t / 3) % m.frases.length], w / 2, 220, w * 0.9);
     }
-    g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(0, h - 8, w, 8); g.fillStyle = "#ffffff"; g.fillRect(0, h - 8, w * (((t + pt.nota) % 9) / 9), 8);
+    g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(0, h - 8, w, 8); pt.fase = ((t + pt.nota) % 9) / 9; g.fillStyle = "#ffffff"; g.fillRect(0, h - 8, w * pt.fase, 8);
     g.font = "26px system-ui, 'Segoe UI Emoji', sans-serif"; g.textAlign = "right"; g.fillText(pt.sonando ? "🔊" : "🔇", w - 14, 26);
     pt.tex.needsUpdate = true;
   }
@@ -2161,6 +2172,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (camara) { mVista.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse); vista.setFromProjectionMatrix(mVista); }
     const dentroDe = locales.find((L) => L.dentro(yo.x, yo.z));
     for (const pt of pantallas) {
+      if (pt.grande) { pintarPantalla(pt, t); continue; }   // abierta en pantalla completa (app.js)
       const d = Math.hypot(yo.x - pt.L.x, yo.z - pt.L.z);
       if (pt.exterior ? d > 55 : pt.L !== dentroDe && d > 14) continue;
       if (d > 22 && turno % 3) continue;

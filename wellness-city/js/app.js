@@ -137,11 +137,11 @@ function revisarAsiento() {
   const terraza = !mirador && enTerraza();
   const ver = terraza || !mirador && !!zona && (zona.id === "auditorio" || zona.id === "escenario");
   if (btnSentarse.hidden === ver) btnSentarse.hidden = !ver;
-  const txt = sentado() ? "⬆️ Levantarse" : terraza ? "🧘 Sentarse a ver el panorama" : "🪑 Sentarse a ver";
+  const txt = sentado() ? "Levantarse" : terraza ? "Sentarse a ver el panorama" : "Sentarse a ver";
   if (btnSentarse.textContent !== txt) btnSentarse.textContent = txt;
   const enf = sentado() && !viendo.panorama;
   if (btnEnfocar.hidden === enf) btnEnfocar.hidden = !enf;
-  const tx2 = verCerca ? "🧘 Ver mi personaje" : "🔍 Pantalla centrada";
+  const tx2 = verCerca ? "Ver mi personaje" : "Pantalla centrada";
   if (btnEnfocar.textContent !== tx2) btnEnfocar.textContent = tx2;
 }
 // Dos vistas sentado: con tu personaje (de espaldas, sentado de piernas cruzadas, con la pantalla completa arriba)
@@ -382,10 +382,37 @@ function sonidos(dt) {
   }
 }
 function tocarPantalla(pt) {
-  if (pt === audioActivo && !pt.L.silencio) return alternarSilencio(pt.L);     // ya sonaba: la silencias
   if (pt.L.silencio) alternarSilencio(pt.L, false);
-  elegida = pt; aviso(`🔊 ${pt.nombre}`);
+  elegida = pt; verGrande(pt);
 }
+// Video en grande (10 dic 2026, César): al tocar una pantalla se abre con una animación desde donde está, suena, y al
+// terminar el video (la barra de avance llega al final) o con la X se cierra y todo queda como antes.
+const vg = document.createElement("div"); vg.id = "video-grande"; vg.hidden = true;
+vg.innerHTML = '<div class="vg-marco"><canvas width="512" height="288"></canvas><button class="vg-cerrar" aria-label="Cerrar video">×</button></div>';
+document.body.appendChild(vg);
+const vgCanvas = vg.querySelector("canvas"), vgG = vgCanvas.getContext("2d");
+let vgPt = null, vgFase = 0, vgAnim = 0;
+function verGrande(pt) {
+  if (vgPt) vgPt.grande = false;
+  vgPt = pt; pt.grande = true; vgFase = pt.fase ?? 0;
+  vg.hidden = false; vg.classList.remove("cierra"); void vg.offsetWidth; vg.classList.add("abre");
+  cancelAnimationFrame(vgAnim); vgAnim = requestAnimationFrame(cuadroGrande);
+}
+function cuadroGrande() {
+  if (!vgPt) return;
+  vgG.drawImage(vgPt.cv, 0, 0, 512, 288);
+  const f = vgPt.fase ?? 0;
+  if (f + 0.5 < vgFase) return cerrarGrande();   // la barra volvió a empezar: terminó el video
+  vgFase = f; vgAnim = requestAnimationFrame(cuadroGrande);
+}
+function cerrarGrande() {
+  if (!vgPt) return;
+  vgPt.grande = false; vgPt = null; cancelAnimationFrame(vgAnim);
+  vg.classList.remove("abre"); vg.classList.add("cierra"); setTimeout(() => { if (!vgPt) vg.hidden = true; }, 380);
+}
+vg.querySelector(".vg-cerrar").onclick = (e) => { e.stopPropagation(); cerrarGrande(); };
+vg.onclick = (e) => { if (e.target === vg) cerrarGrande(); };
+addEventListener("keydown", (e) => { if (e.key === "Escape" && vgPt) cerrarGrande(); });
 function alternarSilencio(L, avisar = true) {
   L.silencio = !L.silencio; silencio[L.m.id] = L.silencio; localStorage.setItem(K.silencio, JSON.stringify(silencio));
   if (L.silencio && elegida?.L === L) elegida = null;
@@ -709,11 +736,11 @@ const PREGUNTAS = [
   ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
     <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los grandes pabellones o al muelle.</li>
-    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>pozo de luz</b>; en la azotea hay una saliente para lanzarte y las palomas te bajan.</li>
+    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>portal elevador</b>; en la terraza hay una saliente para lanzarte y las palomas te bajan.</li>
     <li><b>💃</b>: bailes, gestos y cambiar de personaje. Si bailas, la gente se acerca a bailar contigo.</li>
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
-    <li>En el auditorio y el escenario chico, <b>🪑 Sentarse a ver</b>.</li>
+    <li>En el auditorio y el escenario chico, <b>Sentarse a ver</b>.</li>
     <li>Dentro de un local: <b>Catálogo</b>, <b>Información</b> y 🔊 para el sonido. Toca un producto para ver su ficha.</li></ul>`],
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
   ["¿Qué hay hoy?", () => `<p>Eventos de hoy (hora de México):</p><ul>${EVENTOS.map((e) => `<li><b>${textoHora(e.h)}</b> · ${e.titulo} · ${e.lugar}</li>`).join("")}</ul><p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>`],
@@ -781,7 +808,7 @@ function pintarPisos() {
   if (btnPisos.hidden === ver) btnPisos.hidden = !ver;
   if (!ver) return;
   const pulsa = !elevando && enPozo();
-  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("✨ Estás en el pozo de luz: elige a qué piso", 2600);
+  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("✨ Estás en el portal elevador: elige a qué piso", 2600);
   btnPisos.classList.toggle("pulsa", pulsa);
   btnPisos.querySelectorAll("[data-piso]").forEach((b) => { const act = +b.dataset.piso === L.piso; b.classList.toggle("activo", act); b.setAttribute("aria-current", act ? "true" : "false"); b.disabled = !!elevando; });
 }
@@ -791,7 +818,7 @@ function irAPiso(n) {
   if (n === L.piso) return aviso(`Ya estás en ${mundo.GRAN.nombres[n].toLowerCase()}`);
   activarAudio(); cerrarModal(); panelGestos.hidden = true;
   const G = L.G, [px, pz] = L.piso < 0 ? mundo.GRAN.entrada : mundo.GRAN.pozos[L.piso], p = G.aMundo(px, pz);
-  aviso(`✨ Ve al pozo de luz: te llevo a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
+  aviso(`✨ Ve al portal elevador: te llevo a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
   aro.visible = false;
   yo.irA({ x: p.x, z: p.z }, () => {
     const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = n === 2 ? mundo.altura(q.x, q.z, 12.3) : mundo.GRAN.pisos[n];
