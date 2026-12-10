@@ -220,7 +220,7 @@ export const GRAN = {
 };
 const LOSA_GRAN = [5.3,5.3,5.3,5.5,5.8,6,6.5,6.9,7.4,7.7,7.9,8.1,8,8.1,8.3,8.5,8.6,8.7,9,9.5,9.7,9.8,9.9,10,10.1,9.7,9.5,9.3,9.2,9.2,9.1,9.2,9.2,9.3,9.5,9.8,10.1,10.1,9.9,9.8,9.7,9.6,9,8.7,8.6,8.5,8.3,8.1,8.1,8.2,7.9,7.8,7.4,6.9,6.5,6,5.8,5.5,5.3,5.3];
 function radioLosa(a) { const t = (((a / (Math.PI / 30)) % 60) + 60) % 60, k = Math.floor(t), f = t - k; return LOSA_GRAN[k] * (1 - f) + LOSA_GRAN[(k + 1) % 60] * f; }
-const enLosa = (lx, lz) => Math.hypot(lx, lz) < radioLosa(Math.atan2(lx, lz));
+const enLosa = (lx, lz, m = 0) => Math.hypot(lx, lz) < radioLosa(Math.atan2(lx, lz)) + m;
 const GRANDES_M = [], PASO_GRAN = 0.75;
 function salGran(lx, lz) {   // altura de la saliente (null: no estás en ella)
   const s = GRAN.sal; if (Math.abs(lz - s.z) > s.ancho / 2 || lx > s.x0 || lx < s.fin) return null;
@@ -252,7 +252,8 @@ function nivelGran(x, z, y) {
   if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) return undefined;
   for (const b of G.bloques) if (y > b.y0 - 0.5 && y < b.y1 && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return null;
   const cerca = (h) => { let m = null, dd = PASO_GRAN; if (h) for (const c of h) { const e = Math.abs(c / 100 - y); if (e <= dd) { dd = e; m = c / 100; } } return m; };
-  if (enLosa(p.x, p.z)) { const h = [0, GRAN.losa * 100, ...(d.c[j][i] || []).filter((c) => c > 1100)], q = cerca(h); return q; }   // el salón: planta baja, losa del piso 2 y azotea
+  // el salón: planta baja (hasta 0.8 m más allá de la losa, para cruzar el umbral de los arcos), losa del piso 2 y azotea
+  if (enLosa(p.x, p.z, p.z > 4 && Math.abs(p.x) < 6.2 ? 0.8 : 0)) { const h = [0, ...(enLosa(p.x, p.z) ? [GRAN.losa * 100] : []), ...(d.c[j][i] || []).filter((c) => c > 1100)], q = cerca(h); return q; }   // el salón: planta baja, losa del piso 2 y azotea
   const propia = cerca(d.c[j][i]); if (propia !== null) return propia;
   // un hueco de una celda (poste, orilla de un escalón): si 3 de sus 4 vecinas tienen piso, también se pisa
   const v = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([u, w]) => cerca(d.c[j + w]?.[i + u])).filter((q) => q !== null);
