@@ -1078,18 +1078,22 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     };
     const muroDoble = matMuro.clone(); muroDoble.side = THREE.DoubleSide;
     const teca = matMadera.clone(); teca.side = THREE.DoubleSide; teca.color.set("#e2c6a2");
-    const luces = [], columnas = [], oculos = [], verdes = [];
+    const luces = [], columnas = [], verdes = [];
     const perfil = [[0.62, 0], [0.5, 0.35], [0.4, 1.4], [0.36, 3.2], [0.4, 5.2], [0.52, 6.6], [0.7, alto]].map(([r, y]) => new THREE.Vector2(r, y));
     const geoCol = new THREE.LatheGeometry(perfil, 20); { const uv = geoCol.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.9, (uv.getY(i) * alto) / 3); }
     const anilloOro = new THREE.TorusGeometry(0.47, 0.045, 8, 28).rotateX(Math.PI / 2);
     tramos.forEach(([a0, a1]) => {
       const n = Math.round(((a1 - a0) * rF) / 0.45);
-      // techo: losa de caliza, canto con filete de oro y azotea de pasto
+      // techo: losa de caliza y canto con filete de oro
       const losa = new THREE.ExtrudeGeometry(sector(rIn, rOut, a0, a1), { depth: 0.55, bevelEnabled: false, curveSegments: 1 });
       uvMundo(losa, 3); losa.rotateX(-Math.PI / 2); losa.translate(0, yS, 0); fija(losa, matMuro);
-      const pasto = new THREE.ShapeGeometry(sector(rIn + 0.5, rOut - 0.5, a0 + 0.006, a1 - 0.006)); uvMundo(pasto, TAM.pasto); pasto.rotateX(-Math.PI / 2); pasto.translate(0, alto + 0.02, 0); fija(pasto, matPasto, { sombra: false });
-      fija(banda(rIn - 0.02, yS - 0.05, 0.6, a0, a1, muroDoble), muroDoble);
-      [yS + 0.02, alto - 0.04].forEach((y) => fija(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 24; return new THREE.Vector3((rIn - 0.06) * Math.cos(a), y, (rIn - 0.06) * Math.sin(a)); })), 48, 0.045, 6, false), matOro, { sombra: false }));
+      // azotea de caliza (10 dic 2026, César: los árboles que salían del techo no tenían sentido) con una jardinera corrida al
+      // frente: murete de caliza, tierra y helechos que se asoman por la orilla; las pachiras van en el suelo, detrás
+      const azotea = new THREE.ShapeGeometry(sector(rIn + 0.4, rOut - 0.4, a0 + 0.004, a1 - 0.004)); uvMundo(azotea, 3); azotea.rotateX(-Math.PI / 2); azotea.translate(0, alto + 0.02, 0); fija(azotea, matMuro, { sombra: false });
+      fija(banda(rIn + 1.6, alto, 0.42, a0 + 0.004, a1 - 0.004, muroDoble), muroDoble);
+      const tierra = new THREE.ShapeGeometry(sector(rIn + 0.05, rIn + 1.6, a0 + 0.004, a1 - 0.004)); uvMundo(tierra, 0.9); tierra.rotateX(-Math.PI / 2); tierra.translate(0, alto + 0.36, 0); fija(tierra, matTierra, { sombra: false });
+      fija(banda(rIn - 0.02, yS - 0.05, 1.02, a0, a1, muroDoble), muroDoble);   // el canto sube y es el frente de la jardinera
+      [yS + 0.02, alto + 0.38].forEach((y) => fija(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 24; return new THREE.Vector3((rIn - 0.06) * Math.cos(a), y, (rIn - 0.06) * Math.sin(a)); })), 48, 0.045, 6, false), matOro, { sombra: false }));
       // pretil bajo de caliza alrededor de la azotea
       fija(banda(rOut + 0.02, yS, 0.55 + 0.45, a0, a1, muroDoble), muroDoble);
       // muro de atrás (cierra los huecos entre local y local) y las puntas
@@ -1119,22 +1123,14 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         [rF + 0.3, rIn + 0.55].forEach((r) => columnas.push([r * Math.cos(a), r * Math.sin(a)]));
         const rj = rIn - 1.9; jardinera(scene, rj * Math.cos(a), rj * Math.sin(a), 2.6, -a - Math.PI / 2);
       }
-      // azotea: matas de calathea y helecho y dos óculos con su pachira
-      for (let k = 0; k < 3; k++) {
-        const a = a0 + (k + 0.5) * ancho;
-        [[rIn + 2.2, -0.3], [rIn + 2.4, 0.32], [rOut - 1.6, 0]].forEach(([r, da]) => verdes.push({ tipo: k % 2 ? "helecho" : "calathea", x: r * Math.cos(a + da * ancho), y: alto, z: r * Math.sin(a + da * ancho), e: 1.6 + Math.random() * 0.6 }));
-      }
-      [a0 + ancho, a1 - ancho].forEach((a) => oculos.push({ x: (rOut - 3.4) * Math.cos(a), z: (rOut - 3.4) * Math.sin(a) }));
+      // helechos en la jardinera del frente y pachiras en el suelo, atrás (se asoman por encima del techo)
+      for (let s = 1.2; s < (a1 - a0) * rIn - 0.8; s += 2.3) { const a = a0 + s / rIn; verdes.push({ tipo: "helecho", x: (rIn + 0.8) * Math.cos(a), y: alto + 0.34, z: (rIn + 0.8) * Math.sin(a), e: 1.5 + Math.random() * 0.4 }); }
+      for (let k = 0; k < 4; k++) { const a = a0 + ((k + 0.5) * (a1 - a0)) / 4, r = rOut + 3.2 + (k % 2) * 1.6; verdes.push({ tipo: "pachira", x: r * Math.cos(a), z: r * Math.sin(a), e: 7.4 + Math.random() * 1.4 }); }
     });
     columnas.forEach(([x, z]) => {
       const c = new THREE.Mesh(geoCol, matMuro); c.position.set(x, 0, z); c.castShadow = c.receiveShadow = sombras; c.userData.est = true; c.userData.muro = true; scene.add(c);
       [0.32, alto - 1.3].forEach((y) => { const o = new THREE.Mesh(anilloOro, matOro); o.position.set(x, y, z); o.scale.setScalar(y < 1 ? 1.05 : 1.12); o.userData.est = true; scene.add(o); });
       solidoInv(scene, 0.95, 0.95, x, z);
-    });
-    oculos.forEach(({ x, z }) => {
-      const aro = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.16, 10, 36).rotateX(Math.PI / 2), matMuro); aro.position.set(x, alto + 0.12, z); aro.userData.est = true; scene.add(aro);
-      const fil = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.035, 6, 36).rotateX(Math.PI / 2), matOro); fil.position.set(x, alto + 0.2, z); fil.userData.est = true; scene.add(fil);
-      verdes.push({ tipo: "pachira", x, y: alto, z, e: 4.6 + Math.random() * 0.8 });
     });
     // luces empotradas del plafón: discos cálidos (de noche brillan más, con las lámparas)
     const geoLuz = new THREE.CircleGeometry(0.13, 16).rotateX(Math.PI / 2), matLuzP = new THREE.MeshBasicMaterial({ color: "#ffe2a8" });
