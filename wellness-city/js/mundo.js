@@ -751,7 +751,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // jardinera de autor (10 dic 2026, César: las cajas se veían pobres): cápsula de caliza crema con el borde redondeado y los
   // costados que se abren un poco hacia arriba, filete de oro en la orilla y tierra oscura. Una geometría por largo; todas se
   // unen por material con las piezas fijas (un dibujo por material).
-  const geoJard = new Map(), matTierra = new THREE.MeshStandardMaterial({ color: "#3b2c22", roughness: 1 });
+  const geoJard = new Map(), matTierra = new THREE.MeshStandardMaterial({ map: foto("sascab"), color: "#6b4a33", roughness: 1 });   // tierra: el grano del sascab teñido de café
   function formaJard(largo) {
     if (geoJard.has(largo)) return geoJard.get(largo);
     const W = 1.2, r = W / 2, cap = (l, w) => { const f = new THREE.Shape(), rr = w / 2, x = l / 2 - rr; f.moveTo(-x, -rr); f.lineTo(x, -rr); f.absarc(x, 0, rr, -Math.PI / 2, Math.PI / 2); f.lineTo(-x, rr); f.absarc(-x, 0, rr, Math.PI / 2, Math.PI * 1.5); return f; };
@@ -759,7 +759,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const p = cuerpo.attributes.position; for (let k = 0; k < p.count; k++) { const t = Math.max(0, Math.min(1, (p.getZ(k) + 0.1) / 0.62)), e = 0.9 + 0.1 * t; p.setX(k, p.getX(k) * (1 + (e - 1) * (r * 2) / largo)); p.setY(k, p.getY(k) * e); }
     const uv = cuerpo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 1.6, uv.getY(k) / 1.6);
     cuerpo.rotateX(-Math.PI / 2).translate(0, 0.1, 0); cuerpo.computeVertexNormals();
-    const tierra = new THREE.ShapeGeometry(cap(largo - 0.3, W - 0.3), 14).rotateX(-Math.PI / 2).translate(0, 0.6, 0);
+    const tierra = new THREE.ShapeGeometry(cap(largo - 0.22, W - 0.22), 14); { const u = tierra.attributes.uv, q = tierra.attributes.position; for (let k = 0; k < u.count; k++) u.setXY(k, q.getX(k) / 0.9, q.getY(k) / 0.9); }
+    tierra.rotateX(-Math.PI / 2).translate(0, 0.64, 0);   // encima de la tapa del cuerpo (que llega a 0.62)
     const pts = cap(largo - 0.06, W - 0.06).getSpacedPoints(80).map((q) => new THREE.Vector3(q.x, 0.63, -q.y));
     const filete = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.03, 6, true);
     const r2 = { cuerpo, tierra, filete }; geoJard.set(largo, r2); return r2;
