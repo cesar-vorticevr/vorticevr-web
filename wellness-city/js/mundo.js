@@ -2319,13 +2319,14 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const d = (icono, nombre, x, z, tx, tz, extra = {}) => ({ icono, nombre, x, z, yaw: Math.atan2(-(tx - x), -(tz - z)), ...extra });
     const spotVer = spotG.localToWorld(new THREE.Vector3(0, 0, 7));
     return [
-      d("👋", "Llegada · Bienvenida", MUELLE.inicio.x, MUELLE.inicio.z, 0, 0),
-      d("🌳", "Árbol de la vida", 0, R.isla - 3, 0, 0),
-      d("🪜", "Mirador del árbol", mirador.destino.x, mirador.destino.z, mirador.destino.x * 4, mirador.destino.z * 4, { y: mirador.destino.y }),
-      d("🎤", "Auditorio · escenario principal", AUD.x + 4.5, AUD.z + AUD.r1 + 2.5, AUD.x, AUD.fondo),
-      d("🎶", "Escenario chico", spotVer.x, spotVer.z, spotMira.x, spotMira.z),
-      ...grandes.map((G) => { const p = G.aMundo(0, 19); return d("🏛️", `${G.m.nombre} · gran pabellón`, p.x, p.z, G.x, G.z, { y: 0, gran: G }); }),
-      d("⛵", "Muelle · otras islas", MUELLE.pabellon.x, MUELLE.pabellon.z, 0, 400, { aviso: "⛵ Desde este muelle saldrán los viajes a otras islas de Vórtice VR. ¡Muy pronto!" }),
+      d("", "Llegada · Bienvenida", MUELLE.inicio.x, MUELLE.inicio.z, 0, 0),
+      ...GAL.centros.map(([c, nombre]) => { const p = enAng(54, c), q = enAng(80, c); return d("", `${nombre} · 6 marcas`, p.x, p.z, q.x, q.z); }),
+      d("", "Árbol de la vida", 0, R.isla - 3, 0, 0),
+      d("", "Mirador del árbol", mirador.destino.x, mirador.destino.z, mirador.destino.x * 4, mirador.destino.z * 4, { y: mirador.destino.y }),
+      d("", "Auditorio · escenario principal", AUD.x + 4.5, AUD.z + AUD.r1 + 2.5, AUD.x, AUD.fondo),
+      d("", "Escenario chico", spotVer.x, spotVer.z, spotMira.x, spotMira.z),
+      ...grandes.map((G) => { const p = G.aMundo(0, 19); return d("", `${G.m.nombre} · gran pabellón`, p.x, p.z, G.x, G.z, { y: 0, gran: G }); }),
+      d("", "Muelle · otras islas", MUELLE.pabellon.x, MUELLE.pabellon.z, 0, 400, { aviso: "Desde este muelle saldrán los viajes a otras islas de Vórtice VR. ¡Muy pronto!" }),
     ];
   })();
 

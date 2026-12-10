@@ -271,3 +271,37 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .metricas small { display: block; font-size: 0.72rem; opacity: 0.75; }
 .metricas b { font-size: 1.15rem; }
 .metricas.clics b { font-size: 1rem; }
+
+/* ---- 10 dic 2026 (César): «Ir a» de lujo, sin emojis ---- */
+.modal-ir .modal-caja { width: min(620px, 100%); padding: 26px 24px 24px; border-radius: 26px; background: linear-gradient(160deg, rgba(255, 251, 244, .97), rgba(246, 236, 222, .95)); border: 1px solid rgba(201, 162, 90, .55); box-shadow: 0 24px 60px rgba(47, 39, 33, .28), inset 0 0 0 6px rgba(255, 255, 255, .35); }
+.modal-ir .cerrar { background: rgba(255, 255, 255, .6); border: 1px solid rgba(201, 162, 90, .5); }
+.ir-lujo { text-align: center; }
+.ir-lujo > small { font-family: Cinzel, serif; font-size: .7rem; letter-spacing: .32em; text-transform: uppercase; color: var(--oro); }
+.ir-lujo h2 { font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; font-size: 1.9rem; padding: 0 40px; margin-top: 2px; }
+.ir-filete { display: block; width: 140px; height: 10px; margin: 8px auto 4px; background: linear-gradient(90deg, transparent, var(--oro) 30%, var(--oro) 70%, transparent) center / 100% 1px no-repeat; position: relative; }
+.ir-filete::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; background: var(--oro); transform: translate(-50%, -50%) rotate(45deg); }
+.modal-ir .destinos { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-top: 14px; }
+.modal-ir .destinos button { position: relative; overflow: hidden; display: grid; gap: 2px; align-content: center; justify-items: center; text-align: center; min-height: 64px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(170deg, rgba(255, 255, 255, .75), rgba(250, 241, 226, .55)); border: 1px solid rgba(201, 162, 90, .45); box-shadow: 0 2px 10px rgba(120, 90, 40, .08); transition: transform .25s, box-shadow .25s, border-color .25s; }
+.modal-ir .destinos button b { font-family: Cinzel, serif; font-weight: 600; font-size: .86rem; letter-spacing: .06em; color: var(--tinta); }
+.modal-ir .destinos button small { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1rem; color: var(--suave); }
+.modal-ir .destinos button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 236, 190, .7) 50%, transparent 65%); transform: translateX(-120%); transition: transform .7s; }
+.modal-ir .destinos button:hover { transform: translateY(-2px); border-color: var(--oro); box-shadow: 0 8px 22px rgba(201, 162, 90, .3); background: linear-gradient(170deg, #fff, #f8ecd6); }
+.modal-ir .destinos button:hover::after { transform: translateX(120%); }
+
+/* ---- botón y panel del personaje: gestos con nombre, sin emojis ni bailes ---- */
+.expresar { display: grid; place-content: center; justify-items: center; gap: 1px; font-size: 1rem; border: 1px solid rgba(201, 162, 90, .5); }
+.expresar svg { width: 26px; height: 26px; fill: none; stroke: #a9823d; stroke-width: 1.8; stroke-linecap: round; }
+.expresar svg circle { fill: #a9823d; stroke: none; }
+.expresar small { font-size: .58rem; font-weight: 700; color: var(--tinta); }
+.ir { border: 1px solid rgba(201, 162, 90, .5); }
+.gestos { background: linear-gradient(165deg, rgba(255, 251, 244, .96), rgba(246, 236, 222, .93)); border: 1px solid rgba(201, 162, 90, .5); backdrop-filter: blur(8px); }
+.g-titulo { font-family: Cinzel, serif; font-size: .7rem; letter-spacing: .3em; text-transform: uppercase; color: var(--oro); text-align: center; }
+.g-fila { grid-template-columns: repeat(2, 1fr); }
+.g-fila button { height: auto; padding: 10px 6px; font-size: .9rem; font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; background: rgba(255, 255, 255, .6); border: 1px solid rgba(201, 162, 90, .35); transition: border-color .2s, background .2s; }
+.g-fila button:hover, .g-personaje:hover { border-color: var(--oro); background: #fff; }
+.g-personaje { font-family: Cinzel, serif; font-size: .8rem; letter-spacing: .06em; background: rgba(255, 255, 255, .6); border: 1px solid rgba(201, 162, 90, .45); }
+
+/* ---- pantalla centrada: la interfaz se esconde y sale al mover el mouse o tocar ---- */
+.barra, .local-barra, .ir, .expresar, .ayuda, .mirador, .pisos, .gestos { transition: opacity .45s ease, filter .45s ease, visibility 0s; }
+.inmersivo:not(.despierto) :is(.barra, .local-barra, .ir, .expresar, .ayuda, .mirador, .pisos, .gestos, .medidor) { opacity: 0; filter: blur(6px); visibility: hidden; pointer-events: none; transition: opacity .6s ease, filter .6s ease, visibility 0s .6s; }
+@media (prefers-reduced-motion: reduce) { .inmersivo :is(.barra, .local-barra, .ir, .expresar, .ayuda, .mirador, .pisos, .gestos) { transition: none; } }

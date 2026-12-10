@@ -145,7 +145,18 @@ function revisarAsiento() {
   if (btnEnfocar.hidden === enf) btnEnfocar.hidden = !enf;
   const tx2 = verCerca ? "Ver mi personaje" : "Pantalla centrada";
   if (btnEnfocar.textContent !== tx2) btnEnfocar.textContent = tx2;
+  const inm = enf && verCerca;
+  if (document.body.classList.contains("inmersivo") !== inm) { document.body.classList.toggle("inmersivo", inm); if (inm) despertarUI(); }
 }
+// Pantalla centrada (10 dic 2026, César): todo lo demás se esconde; al mover el mouse o tocar sale con animación y a los
+// 2.6 s sin moverte se vuelve a esconder.
+let tUI = 0;
+function despertarUI() {
+  if (!document.body.classList.contains("inmersivo")) return;
+  document.body.classList.add("despierto"); clearTimeout(tUI);
+  tUI = setTimeout(() => document.body.classList.remove("despierto"), 2600);
+}
+addEventListener("pointermove", despertarUI); addEventListener("pointerdown", despertarUI);
 // Dos vistas sentado: con tu personaje (de espaldas, sentado de piernas cruzadas, con la pantalla completa arriba)
 // o la pantalla centrada (la cámara justo enfrente, como pantalla completa). El botón 🔍 cambia entre las dos.
 let verCerca = false;
@@ -243,7 +254,6 @@ addEventListener("keydown", (e) => {
   teclas[e.key.toLowerCase()] = true;
   if (e.key === "Escape") { cerrarModal(); if (mirador) alternarMirador(); }
   if (e.key.toLowerCase() === "m" && audioActivo) alternarSilencio(audioActivo.L);
-  if (e.key.toLowerCase() === "b" && !e.repeat && $("#modal").hidden) bailar();
   activarAudio();
 });
 addEventListener("keyup", (e) => { teclas[e.key.toLowerCase()] = false; });
@@ -503,10 +513,10 @@ function bailar(clip) {
 }
 const panelGestos = $("#gestos");
 panelGestos.innerHTML = `
-  <div class="g-fila">${GESTOS.map(([c, e, t]) => `<button data-clip="${c}" title="${t}" aria-label="${t}">${e}</button>`).join("")}</div>
-  <div class="g-bailes">${BAILES.map(([c, t]) => `<button data-clip="${c}">💃 ${t}</button>`).join("")}</div>
-  <button class="g-personaje" data-personaje>👤 Cambiar personaje</button>
-  <p class="nota">Muévete para dejar de bailar<span class="solo-compu"> · B cambia de baile · Shift para correr</span></p>`;
+  <small class="g-titulo">Gestos</small>
+  <div class="g-fila">${GESTOS.map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}</div>
+  <button class="g-personaje" data-personaje>Cambiar personaje</button>
+  <p class="nota">Muévete para terminar el gesto<span class="solo-compu"> · Shift para correr</span></p>`;
 $("#expresar").onclick = () => { panelGestos.hidden = !panelGestos.hidden; activarAudio(); };
 panelGestos.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -516,7 +526,7 @@ panelGestos.addEventListener("click", (e) => {
 canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
 function elegirPersonaje(primera) {
   const caja = modal(`<h2>${primera ? "¿Con quién recorres la Isla Yaxché?" : "Cambiar personaje"}</h2>
-    <p class="suave">Elige tu personaje. Lo puedes cambiar cuando quieras en 💃.</p>
+    <p class="suave">Elige tu personaje. Lo puedes cambiar cuando quieras en el botón de tu personaje, abajo a la derecha.</p>
     <div class="personajes">${PERSONAJES.map((p) => `<button data-id="${p.id}" class="${p.id === yo.personaje?.id ? "activo" : ""}"><img src="modelos/personajes/fotos/${p.id}.jpg" alt=""><b>${p.nombre}</b></button>`).join("")}</div>`);
   caja.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => {
     localStorage.setItem(K.personaje, JSON.stringify(b.dataset.id));
@@ -754,19 +764,19 @@ function transportar(d) {
     yo.parar(); yo.expresion = null; viendo = null; aro.visible = false;
     yo.g.position.set(d.x, mundo.altura(d.x, d.z, d.y ?? 0), d.z); yo.g.rotation.y = d.yaw + Math.PI;
     cam.yaw = d.yaw; cam.pitch = 0.3;
-    if (d.aviso) aviso(d.aviso, 4600); else aviso(`${d.icono} ${d.nombre}`);
+    if (d.aviso) aviso(d.aviso, 4600); else aviso(d.nombre);
   }, 380);
 }
-const botonesDestino = () => `<div class="destinos">${mundo.destinos.map((d, i) => `<button data-ir="${i}"><span>${d.icono}</span>${d.nombre}</button>`).join("")}</div>`;
+const botonesDestino = () => `<div class="destinos">${mundo.destinos.map((d, i) => { const [t, sub] = d.nombre.split(" · "); return `<button data-ir="${i}"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</button>`; }).join("")}</div>`;
 function conDestinos(caja) { caja.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => transportar(mundo.destinos[+b.dataset.ir]))); return caja; }
-$("#ir").onclick = () => { activarAudio(); conDestinos(modal(`<h2>🧭 ¿A dónde quieres ir?</h2><p class="nota">Te llevo en un instante, con un destello de luz.</p>${botonesDestino()}`)); };
+$("#ir").onclick = () => { activarAudio(); conDestinos(modal(`<div class="ir-lujo"><small>Isla Yaxché</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>${botonesDestino()}</div>`, "modal-ir")); };
 
 const PREGUNTAS = [
   ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
     <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los grandes pabellones o al muelle.</li>
     <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>portal elevador</b>; en la terraza hay una saliente para lanzarte y las palomas te bajan.</li>
-    <li><b>💃</b>: bailes, gestos y cambiar de personaje. Si bailas, la gente se acerca a bailar contigo.</li>
+    <li>El botón de <b>tu personaje</b>, abajo a la derecha: gestos (saludar, corazón, reverencia…) y cambiar de personaje.</li>
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
     <li>En el auditorio y el escenario chico, <b>Sentarse a ver</b>.</li>
