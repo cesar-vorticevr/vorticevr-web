@@ -1149,7 +1149,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     G.aLocal = (wx, wz) => { const dx = wx - x, dz = wz - z; return { x: dx * cos - dz * sin, z: dx * sin + dz * cos }; };
     G.dentro = (wx, wz) => { const p = G.aLocal(wx, wz), D = GRAN.dentro; return Math.abs(p.x) < D.x && p.z > D.z0 && p.z < D.z1; };
     G.pisoDe = (y) => (y < 3 ? 0 : y < 11 ? 1 : 2);
-    G.puertaFuera = G.aMundo(0, 14); G.anteInfo = G.aMundo(3.2, 13.5); G.antePantalla = G.aMundo(0, 0); G.ante = () => G.aMundo(0, 0);
+    G.puertaFuera = G.aMundo(0, 14); G.puertaArco = G.aMundo(0, 8.2); G.puertaDentro = G.aMundo(0, 2.5);   // se entra por el arco del centro G.anteInfo = G.aMundo(3.2, 13.5); G.antePantalla = G.aMundo(0, 0); G.ante = () => G.aMundo(0, 0);
     // cada piso es una zona aparte (su sonido, su barra): planta baja y piso 2 con muros de nichos a los lados (vitrina, galería
     // o videos, como los locales; se arman al acercarte); la azotea solo con sus dos pantallas
     const T = { W: 12, D: 10, H: 4.3, pared: { largo: 7, alto: 2.8, y0: 0.6 }, videos: 3, cartel: [3, 2], celda: 128 };

@@ -56,12 +56,14 @@ export function mover(p, dx, dz, solidos) {
 
 // Ruta sencilla: entra y sale de los locales por su puerta; entre la plaza y las zonas de afuera, por el paso o el portal
 export function ruta(desde, hasta, mundo) {
-  const a = mundo.locales.find((L) => L.dentro(desde.x, desde.z)), b = mundo.locales.find((L) => L.dentro(hasta.x, hasta.z));
+  // los grandes pabellones también: se entra y se sale por el arco del centro (si no, te atorabas en las columnas)
+  const todos = [...mundo.locales, ...(mundo.grandes || [])];
+  const a = todos.find((L) => L.dentro(desde.x, desde.z)), b = todos.find((L) => L.dentro(hasta.x, hasta.z));
   if (a && a === b) return [{ x: hasta.x, z: hasta.z }];
   const pts = [];
-  if (a) pts.push(a.puertaDentro, a.puertaFuera);
+  if (a) pts.push(a.puertaDentro, ...(a.puertaArco ? [a.puertaArco] : []), a.puertaFuera);
   pts.push(...mundo.pasos(a ? a.puertaFuera : desde, b ? b.puertaFuera : hasta));   // paso norte o portal sur si cambias de zona
-  if (b) pts.push(b.puertaFuera, b.puertaDentro);
+  if (b) pts.push(b.puertaFuera, ...(b.puertaArco ? [b.puertaArco] : []), b.puertaDentro);
   pts.push(hasta);
   return pts.map((q) => ({ x: q.x, z: q.z }));
 }
