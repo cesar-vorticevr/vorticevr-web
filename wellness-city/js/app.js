@@ -794,7 +794,7 @@ function irAPiso(n) {
   aviso(`✨ Ve al pozo de luz: te llevo a ${mundo.GRAN.nombres[n].toLowerCase()}`, 2400);
   aro.visible = false;
   yo.irA({ x: p.x, z: p.z }, () => {
-    const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = n === 2 ? mundo.altura(q.x, q.z, 16.3) : mundo.GRAN.pisos[n];
+    const [qx, qz] = mundo.GRAN.pozos[n], q = G.aMundo(qx, qz), y1 = n === 2 ? mundo.altura(q.x, q.z, 12.3) : mundo.GRAN.pisos[n];
     yo.llevar(true); magiaRecorrido();
     elevando = { t: 0, y0: yo.g.position.y, x0: yo.g.position.x, z0: yo.g.position.z, x1: q.x, z1: q.z, y1, sube: n > L.piso, n, G };   // L.piso -1: el pozo de la entrada
   });

@@ -201,22 +201,26 @@ function bloqueaLocal(x, z, y = 0) {
   if (y > 12) return false;   // volando
   return nivelLocal(x, z, y) === null;
 }
-// ---------- grandes pabellones de 3 pisos (concepto A, docs/meshy/mundo-wc/locales-v3/; van donde estaban los jardines) ----------
+// ---------- grandes pabellones de 3 pisos (v4, docs/meshy/mundo-wc/locales-v4/; van donde estaban los jardines) ----------
 // En metros del modelo escalado a S de ancho: x centrado, z centrado (el frente, +z, mira al árbol), base en 0. Medido con rayos
 // en Blender: pisos (tools/local-pisos.py → gran-pisos.json) y paneles negros de las pantallas (x, y, z, ancho, alto).
-// pisos: planta baja, piso 2 (el salón alto: 10 m libres en el centro) y azotea (un domo de 15.4 a 16.7 m con la pista).
+// Por dentro el modelo es un salón de 12 m: la losa del piso 2 (LOSA_GRAN, contorno medido desde el centro cada 6°, el 0 al
+// frente) es de código. pisos: planta baja, piso 2 (losa) y azotea (plana, con el domo atrás y dos pantallas en pedestal).
 // pozos: el pozo de luz de cada piso (x, z): ahí te elevas al piso que elijas. sal: la saliente de la azotea para lanzarte
-// (sale por el costado izquierdo, rampa de x0 a x1 que sube por encima del barandal y las raíces, y luego plano hasta fin).
+// (sale por el costado izquierdo, rampa de x0 a x1 que sube por encima del barandal, y luego plano hasta fin).
 export const GRAN = {
-  S: 20, r: 111.5, nombres: ["Planta baja", "Piso 2", "Azotea"], pisos: [0.3, 5.94, 16.2],
-  pozos: [[0, 1.6], [0, 1.2], [0, 3.6]], entrada: [0, 13.4],
-  frente: { pant: [0, 12.28, 6.38, 6.25, 3.23], vert: [5.78, 12.49, 6.0, 1.52, 3.65], med: [0, 15.0, 6.64, 0.9] },
-  atras: { pant: [0, 12.4, -10.05, 3.14, 2.5], med: [0, 15.25, -10.5, 0.85] },
-  lados: { pant: [8.2, 12.38, -1.02, 4.4, 2.53] },
-  azotea: { pant: [5.42, 18.08, -7.74, 4.3, 2.27] },
-  sal: { z: -2.5, ancho: 2.4, x0: -5.3, x1: -7.5, fin: -12.4, y0: 16.2, y1: 16.95 },
-  dentro: { x: 9.6, z0: -11, z1: 4.8 },
+  S: 22, r: 111.5, nombres: ["Planta baja", "Piso 2", "Azotea"], pisos: [0, 5.5, 12.2], losa: 5.5,
+  pozos: [[0, 1.5], [0, 1.0], [0, 3.0]], entrada: [0, 13.4],
+  frente: { pant: [-0.02, 8.34, 6.72, 6.12, 3.05], vert: [4.76, 8.39, 6.72, 1.39, 3.06], med: [0, 11.4, 7.14, 0.95] },
+  atras: { pant: [0.01, 8.24, -9.65, 6.21, 3.22] },
+  lados: { pant: [10.26, 7.83, -2.39, 4.8, 2.59] },
+  azotea: { pant: [6.11, 14.4, -1.15, 3.38, 1.85] },
+  sal: { z: 2.0, ancho: 2.4, x0: -8.6, x1: -10.6, fin: -15.0, y0: 12.2, y1: 13.1 },
+  dentro: { x: 10.4, z0: -10.6, z1: 5.6 },
 };
+const LOSA_GRAN = [5.3,5.3,5.3,5.5,5.8,6,6.5,6.9,7.4,7.7,7.9,8.1,8,8.1,8.3,8.5,8.6,8.7,9,9.5,9.7,9.8,9.9,10,10.1,9.7,9.5,9.3,9.2,9.2,9.1,9.2,9.2,9.3,9.5,9.8,10.1,10.1,9.9,9.8,9.7,9.6,9,8.7,8.6,8.5,8.3,8.1,8.1,8.2,7.9,7.8,7.4,6.9,6.5,6,5.8,5.5,5.3,5.3];
+function radioLosa(a) { const t = (((a / (Math.PI / 30)) % 60) + 60) % 60, k = Math.floor(t), f = t - k; return LOSA_GRAN[k] * (1 - f) + LOSA_GRAN[(k + 1) % 60] * f; }
+const enLosa = (lx, lz) => Math.hypot(lx, lz) < radioLosa(Math.atan2(lx, lz));
 const GRANDES_M = [], PASO_GRAN = 0.75;
 function salGran(lx, lz) {   // altura de la saliente (null: no estás en ella)
   const s = GRAN.sal; if (Math.abs(lz - s.z) > s.ancho / 2 || lx > s.x0 || lx < s.fin) return null;
@@ -224,7 +228,7 @@ function salGran(lx, lz) {   // altura de la saliente (null: no estás en ella)
 }
 // escalera imperial del frente (dos brazos en espejo): línea del centro medida caminándola sobre gran-pisos.json (x, z, altura).
 // Arriba, junto al descanso, la medición tiene huecos (postes y barandal): esta rampa manda a lo largo de la línea.
-const ESC_GRAN = [[6.3, 11.6, 0.06], [6.3, 11.2, 0.24], [6.4, 10.2, 1.1], [6.6, 9.4, 2.1], [6.8, 8.6, 2.93], [6.1, 7.8, 3.86], [5.3, 7.3, 4.71], [4.6, 6.7, 5.37], [3.6, 6.2, 5.75], [2.4, 5.6, 5.94], [1.6, 5.0, 5.94]];
+const ESC_GRAN = [[8.3, 11.3, 0.1], [8.3, 10.9, 0.5], [8.2, 10.0, 1.3], [8.2, 9.5, 1.8], [8.2, 9.0, 2.25], [8.1, 8.5, 2.75], [7.9, 8.0, 3.15], [7.6, 7.4, 3.7], [7.0, 7.0, 4.1], [6.3, 7.0, 4.5], [5.5, 7.2, 4.9], [4.6, 7.4, 5.15], [3.8, 7.6, 5.33], [3.0, 7.6, 5.33]];
 function escGran(lx, lz) {
   const x = Math.abs(lx); let mejor = null, dm = 0.85;
   for (let k = 0; k < ESC_GRAN.length - 1; k++) {
@@ -248,6 +252,7 @@ function nivelGran(x, z, y) {
   if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) return undefined;
   for (const b of G.bloques) if (y > b.y0 - 0.5 && y < b.y1 && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return null;
   const cerca = (h) => { let m = null, dd = PASO_GRAN; if (h) for (const c of h) { const e = Math.abs(c / 100 - y); if (e <= dd) { dd = e; m = c / 100; } } return m; };
+  if (enLosa(p.x, p.z)) { const h = [0, GRAN.losa * 100, ...(d.c[j][i] || []).filter((c) => c > 1100)], q = cerca(h); return q; }   // el salón: planta baja, losa del piso 2 y azotea
   const propia = cerca(d.c[j][i]); if (propia !== null) return propia;
   // un hueco de una celda (poste, orilla de un escalón): si 3 de sus 4 vecinas tienen piso, también se pisa
   const v = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([u, w]) => cerca(d.c[j + w]?.[i + u])).filter((q) => q !== null);
@@ -1123,14 +1128,14 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     G.aMundo = (lx, lz) => ({ x: x + lx * cos + lz * sin, z: z - lx * sin + lz * cos });
     G.aLocal = (wx, wz) => { const dx = wx - x, dz = wz - z; return { x: dx * cos - dz * sin, z: dx * sin + dz * cos }; };
     G.dentro = (wx, wz) => { const p = G.aLocal(wx, wz), D = GRAN.dentro; return Math.abs(p.x) < D.x && p.z > D.z0 && p.z < D.z1; };
-    G.pisoDe = (y) => (y < 3.2 ? 0 : y < 13 ? 1 : 2);
+    G.pisoDe = (y) => (y < 3 ? 0 : y < 11 ? 1 : 2);
     G.puertaFuera = G.aMundo(0, 14); G.anteInfo = G.aMundo(3.2, 13.5); G.antePantalla = G.aMundo(0, 0); G.ante = () => G.aMundo(0, 0);
     // cada piso es una zona aparte (su sonido, su barra): planta baja y piso 2 con muros de nichos a los lados (vitrina, galería
     // o videos, como los locales; se arman al acercarte); la azotea solo con sus dos pantallas
     const T = { W: 12, D: 10, H: 4.3, pared: { largo: 7, alto: 2.8, y0: 0.6 }, videos: 3, cartel: [3, 2], celda: 128 };
-    G.niveles = [[0, -5.0, "vitrina", "galeria"], [1, -5.2, "vitrina2", "videos"], [2, 0, null, null]].map(([n, zc, izq, der]) => {
+    G.niveles = [[0, -4.6, "vitrina", "galeria"], [1, -4.6, "vitrina2", "videos"], [2, 0, null, null]].map(([n, zc, izq, der]) => {
       const pg = new THREE.Group(); pg.position.set(0, GRAN.pisos[n], zc); g.add(pg);
-      const Tn = n === 1 ? { ...T, H: 3.4, pared: { largo: 7, alto: 2.3, y0: 0.5 }, cartel: [3, 2] } : T;   // el piso 2 es más bajo
+      const Tn = T;
       if (izq) [-1, 1].forEach((s) => G.bloques.push({ x0: s < 0 ? -T.W / 2 - 0.3 : T.W / 2 - 0.85, x1: s < 0 ? -T.W / 2 + 0.85 : T.W / 2 + 0.3, z0: zc - T.pared.largo / 2 - 0.4, z1: zc + T.pared.largo / 2 + 0.4, y0: GRAN.pisos[n], y1: GRAN.pisos[n] + 3 }));
       const ante = G.aMundo(0, zc + 3);
       return { gran: G, piso: n, m, g: pg, T: Tn, pro: false, i: G.i, x, z, modo: m.vitrina, lados: izq ? { izq, der } : null, pantallas: [], piezas: [], listo: false, silencio: false,
@@ -1142,26 +1147,22 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     { const [vx, vy, vz, w, h] = GRAN.frente.vert, a = Math.min(w - 0.08, ((h - 0.08) * 9) / 16); [-1, 1].forEach((s) => anuncio(atVert, im, a, (a * 16) / 9, matTotem, g, s * vx, vy, vz + 0.06)); }
     { const [mx, my, mz, r] = GRAN.frente.med; logoCirculo(g, im, r, mx, my, mz + 0.04, 0); }
     { const [px, py, pz, w, h] = GRAN.atras.pant, pt = pantalla(g, ajusta(w, h), px, py, pz - 0.06, { L: G, variante: 1, nombre: "Pantalla de atrás", nota: G.i * 3 + 1, exterior: true }); pt.mesh.rotation.y = Math.PI; G.pantallas.push(pt); }
-    { const [mx, my, mz, r] = GRAN.atras.med;
-      const aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 10, 48), matOro); aro.position.set(mx, my, mz - 0.06); aro.castShadow = sombras; g.add(aro);
-      const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 48), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(mx, my, mz); g.add(disco);
-      logoCirculo(g, im, r - 0.06, mx, my, mz - 0.08, Math.PI); }
     [-1, 1].forEach((s) => { const [px, py, pz, w, h] = GRAN.lados.pant, pt = pantalla(g, ajusta(w, h), s * (px + 0.06), py, pz, { L: G, variante: 2, nombre: "Pantalla del costado", nota: G.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = (s * Math.PI) / 2; G.pantallas.push(pt); });
-    // azotea: las dos pantallas del modelo (en diagonal, mirando a la pista) suenan solo arriba
+    // azotea: las dos pantallas del modelo (planas, en pedestal, mirando al frente) suenan solo arriba
     [-1, 1].forEach((s) => {
-      const [px, py, pz, w, h] = GRAN.azotea.pant, nx = -s * 0.7, nz = 0.71, sale = 0.6, an = ajusta(w, h) * 1.12, ry = Math.atan2(nx, nz);
-      const marco = new THREE.Group(); marco.position.set(s * px + nx * (sale - 0.08), py, pz + nz * (sale - 0.08)); marco.rotation.y = ry; g.add(marco);
-      caja(an + 0.5, (an * 9) / 16 + 0.5, 0.18, matMuro, 0, 0, 0, { padre: marco, solido: false, muro: false, tam: 3 });
-      [1, -1].forEach((v) => caja(an + 0.62, 0.08, 0.24, matOro, 0, v * ((an * 9) / 32 + 0.29), 0, { padre: marco, solido: false, muro: false }));
-      [1, -1].forEach((v) => caja(0.08, (an * 9) / 16 + 0.66, 0.24, matOro, v * (an / 2 + 0.29), 0, 0, { padre: marco, solido: false, muro: false }));
-      const pt = pantalla(g, an, s * px + nx * sale, py, pz + nz * sale, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la azotea", nota: G.i * 3 + (s > 0 ? 1 : 2) });
-      pt.mesh.rotation.y = ry; G.niveles[2].pantallas.push(pt);
+      const [px, py, pz, w, h] = GRAN.azotea.pant, pt = pantalla(g, ajusta(w, h), s * px, py, pz + 0.06, { L: G.niveles[2], variante: s > 0 ? 1 : 2, nombre: "Pantalla de la azotea", nota: G.i * 3 + (s > 0 ? 1 : 2) });
+      G.niveles[2].pantallas.push(pt);
     });
     // pista de la azotea: un resplandor que late con la música
-    { const p = new THREE.Mesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), matPista); p.position.set(0, 16.72, -1.2); p.renderOrder = 2; g.add(p); }
+    { const p = new THREE.Mesh(new THREE.PlaneGeometry(12, 7).rotateX(-Math.PI / 2), matPista); p.position.set(0, 12.23, 3.2); p.renderOrder = 2; g.add(p); }
     // pantalla del fondo de la planta baja y del piso 2: muro de chukum con bisel y filete de oro
-    // (techo medido con rayos: planta baja a 5.06 m, piso 2 a 9.44 m: ahí solo caben 3.5 m)
-    [[0, -9.0, 6.4, 0.85, 5.06], [1, -8.5, 4.8, 0.45, 9.44]].forEach(([n, zc, ancho, base, techo]) => {
+    // (la losa del piso 2 es el techo de la planta baja; arriba el techo del modelo está a 12.2 m)
+    { const sh = new THREE.Shape(); for (let k = 0; k <= 60; k++) { const a = (k * Math.PI) / 30, r = LOSA_GRAN[k % 60] + 0.25; sh[k ? "lineTo" : "moveTo"](r * Math.sin(a), r * Math.cos(a)); }
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false, curveSegments: 1 }); uvMundo(geo, 3).rotateX(Math.PI / 2);
+      const losa = new THREE.Mesh(geo, matMuro); losa.position.y = GRAN.losa; losa.receiveShadow = sombras; g.add(losa);
+      const pts = []; for (let k = 0; k <= 60; k++) { const a = (k * Math.PI) / 30, r = LOSA_GRAN[k % 60] + 0.05; pts.push(new THREE.Vector3(r * Math.sin(a), GRAN.losa - 0.02, r * Math.cos(a))); }
+      const filete = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.05, 6, true), matOro); g.add(filete); }
+    [[0, -8.8, 6.4, 0.85, GRAN.losa - 0.05], [1, -9.0, 7.6, 1.0, 12.1]].forEach(([n, zc, ancho, base, techo]) => {
       const y0 = GRAN.pisos[n], hp = (ancho * 9) / 16, alto = Math.min(hp + 1.5, techo - y0 - 0.04), w = ancho + 1.0;
       caja(w, alto, 0.45, matMuro, 0, y0 + alto / 2, zc, { padre: g, solido: false, muro: false, tam: 3 });
       if (hp + 1.5 < techo - y0) caja(w + 0.12, 0.1, 0.55, matOro, 0, y0 + alto + 0.05, zc, { padre: g, solido: false, muro: false });
@@ -1172,9 +1173,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     // pozos de luz: un aro dorado en el piso y un haz suave (app.js te eleva al piso que elijas)
     { const [px, pz] = GRAN.entrada, aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
       aro.position.set(px, 0.06, pz); haz.position.set(px, 0.02, pz); aro.renderOrder = haz.renderOrder = 3; aro.scale.setScalar(1.25); haz.scale.set(1.25, 1.5, 1.25); g.add(aro, haz);
-      const p = G.aMundo(px, pz); G.entrada = { x: p.x, z: p.z }; letrero("Pozo de luz · sube a los 3 pisos", p.x, 4.3, p.z, 2.4); }
+      const p = G.aMundo(px, pz); G.entrada = { x: p.x, z: p.z }; letrero("Pozo de luz · sube a los 3 pisos", p.x, 3.4, p.z, 2.4); }
     GRAN.pozos.forEach(([px, pz], n) => {
-      const y0 = n === 2 ? 16.3 : GRAN.pisos[n], aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
+      const y0 = GRAN.pisos[n], aro = new THREE.Mesh(geoAro, matPozo), haz = new THREE.Mesh(geoHaz, matHaz);
       aro.position.set(px, y0 + 0.04, pz); haz.position.set(px, y0, pz); aro.renderOrder = haz.renderOrder = 3; g.add(aro, haz);
       G.pozos.push({ n, x: px, z: pz, y: y0, aro, haz });
     });
@@ -1185,12 +1186,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       [rampa, plano].forEach((o) => { o.castShadow = o.receiveShadow = sombras; g.add(o); });
       [-1, 1].forEach((lado) => { const f = new THREE.Mesh(new THREE.BoxGeometry(L2 + 0.1, 0.08, 0.08), matOro); f.position.set((s.x1 + s.fin) / 2, s.y1 + 0.01, s.z + lado * (s.ancho / 2 - 0.04)); g.add(f); });
       const sol = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32).rotateX(-Math.PI / 2), matOro); sol.position.set(s.fin + 1.1, s.y1 + 0.005, s.z); g.add(sol);
-      const a = new THREE.Vector3(-9.1, 13.6, s.z), b = new THREE.Vector3(s.fin + 0.9, s.y1 - 0.25, s.z), tir = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, a.distanceTo(b), 12), teca);
+      const a = new THREE.Vector3(-9.6, 10.4, s.z), b = new THREE.Vector3(s.fin + 0.9, s.y1 - 0.25, s.z), tir = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, a.distanceTo(b), 12), teca);
       tir.position.copy(a).lerp(b, 0.5); tir.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); tir.castShadow = sombras; g.add(tir); }
     // el nombre flotando en la entrada y plantas al pie
-    { const p = G.aMundo(0, 12.2); letrero(m.nombre, p.x, 7.6, p.z, 6.5); }
+    { const p = G.aMundo(0, 13.4); letrero(m.nombre, p.x, 5.4, p.z, 6.5); }
     const pl = (lx, lz, tipo, e) => { const p = G.aMundo(lx, lz); plantasLocales.push({ tipo, x: p.x, z: p.z, e, ry: Math.random() * 6.28 }); };
-    [-1, 1].forEach((s) => { pl(s * 2.3, 11.6, "calathea", 1.6); pl(s * 10.3, 9.4, "pachira", 3.0); pl(s * 10.7, -9.6, "pachira", 3.2); pl(s * 10.5, -0.5, "helecho", 1.9); pl(s * 10.5, 4.5, "calathea", 1.7); });
+    [-1, 1].forEach((s) => { pl(s * 3.2, 11.8, "calathea", 1.6); pl(s * 10.4, 10.6, "pachira", 3.0); pl(s * 11.2, -9.8, "pachira", 3.2); pl(s * 11.6, -0.5, "helecho", 1.9); pl(s * 11.4, 5.0, "calathea", 1.7); });
     grandes.push(G); GRANDES_M.push(G);
   });
   function cargarGrandes() {
