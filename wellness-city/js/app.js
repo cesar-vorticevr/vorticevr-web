@@ -1,7 +1,7 @@
 // Isla Yaxché (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
-import { crearMundo, dibujarProducto, dibujarCartel, texTexto, MUELLE } from "./mundo.js";
+import { crearMundo, dibujarProducto, dibujarCartel, texTexto, texCartel, MUELLE } from "./mundo.js";
 import { crearJugador, crearVisitantes, crearAnfitrionas, crearBienvenida, choca } from "./gente.js";
 import { MIRADOR, enSaliente, avanceSaliente, dirSaliente } from "./mirador.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
@@ -60,9 +60,12 @@ const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
 const reloj = crearReloj(params);
 const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, +(params.get("venados") ?? (tactil ? 4 : 6)))), ligero, sombras });
 const nParam = (n, def) => Math.max(0, Math.min(12, +(params.get(n) ?? def)));
-const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texTexto, reloj, eventos: EVENTOS, milagro: () => milagro });
+const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texCartel, reloj, eventos: EVENTOS, milagro: () => milagro });
 const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 6 : 10), tortugas: nParam("tortugas", tactil ? 2 : 4) });
 const palomas = crearPalomas(scene, mundo, { ligero, sombras, grupos: nParam("palomas", tactil ? 3 : 5) });   // grupos de palomas blancas en el centro
+// con los venados y los flamencos también chocas (los demás animales vuelan o nadan)
+Promise.resolve(venados.listo).then(() => venados.venados.forEach((v) => mundo.cuerpos.push({ p: v.g.position, r: 0.6 }))).catch(() => {});
+Promise.resolve(fauna.listo).then(() => fauna.flamencos.forEach((f) => mundo.cuerpos.push({ p: f.g.position, r: 0.3 }))).catch(() => {});
 const recorrido = crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar: (t, ms) => aviso(t, ms), alMagia: magiaRecorrido });   // recorrido aéreo con las palomas
 const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
 const mariposas = crearMariposas(scene, { yo, gente, ligero, camara: camera });
@@ -685,7 +688,7 @@ function calidadAuto(dt) {
 }
 
 // ---------- bienvenida: Aurora, la anfitriona de la llegada, y el botón «🧭 Ir a» para transportarte ----------
-const bienvenida = crearBienvenida(scene, mundo, { sombras, personajes, texTexto, pos: { x: 2.4, z: MUELLE.z0 + 2 }, mira: MUELLE.inicio });
+const bienvenida = crearBienvenida(scene, mundo, { sombras, personajes, texCartel, reloj, eventos: EVENTOS, milagro: () => milagro, pos: { x: 2.4, z: MUELLE.z0 + 2 }, mira: MUELLE.inicio });
 function transportar(d) {
   cerrarModal(); panelGestos.hidden = true;
   if (recorrido.activo) return;

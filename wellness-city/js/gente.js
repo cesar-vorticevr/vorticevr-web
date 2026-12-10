@@ -21,6 +21,14 @@ export function figura(color, sombras) {
 // y el límite de la isla (hasta donde se puede entrar al agua).
 // Se mueve por eje para resbalar sobre los muros.
 const difAng = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const RADIO_YO = 0.3;
+// quien camina se aparta de ti: si su paso lo encima contigo, se queda en tu orilla
+export function apartarDeYo(mundo, p) {
+  const yo = mundo.yoPos; if (!yo || Math.abs(yo.y - p.y) > 1.6) return false;
+  const ex = p.x - yo.x, ez = p.z - yo.z, d = Math.hypot(ex, ez), rr = RADIO_YO + 0.32;
+  if (d >= rr) return false;
+  const k = rr / (d || 1); p.x = yo.x + ex * k; p.z = yo.z + ez * k; return true;
+}
 export function choca(x, z, solidos, y = 0) {
   for (const s of solidos) {
     if (s.tipo === "nivel") { if (s.bloquea(x, z, y)) return true; continue; }
@@ -125,6 +133,18 @@ export function poseLevitar(g, w, t) {
 
 export function crearJugador(scene, mundo, { sombras, inicio, personajes, personaje }) {
   const g = figura("#c9a25a", sombras); g.position.set(inicio.x, mundo.altura(inicio.x, inicio.z), inicio.z); g.rotation.y = Math.PI; scene.add(g);
+  mundo.yoPos = g.position;
+  function moverYo(p, dx, dz) {
+    const x0 = p.x, z0 = p.z, anda = mover(p, dx, dz, mundo.solidos);
+    for (const c of mundo.cuerpos) {
+      const ex = p.x - c.p.x, ez = p.z - c.p.z, d = Math.hypot(ex, ez), rr = c.r + RADIO_YO;
+      if (d >= rr || Math.abs((c.p.y || 0) - p.y) > 1.6) continue;
+      if (Math.hypot(x0 - c.p.x, z0 - c.p.z) < rr - 0.05) continue;   // ya estabas encimado (alguien llegó a ti): puedes salir
+      const k = rr / (d || 1); p.x = c.p.x + ex * k; p.z = c.p.z + ez * k;
+      if (choca(p.x, p.z, mundo.solidos, p.y)) { p.x = x0; p.z = z0; }
+    }
+    return anda && Math.hypot(p.x - x0, p.z - z0) > 1e-3;
+  }
   const CAMINA = 2.1, CORRE = 5.4;
   const j = { g, camino: [], alLlegar: null, andando: false, corre: false, correrCamino: false, anim: null, expresion: null, vel: 0, personaje: null };
   j.irA = (destino, alLlegar = null) => {
@@ -248,7 +268,7 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
     }
     j.andando = false;
     if (dx || dz) {
-      j.andando = mover(p, dx, dz, mundo.solidos);
+      j.andando = moverYo(p, dx, dz);
       girarHacia(g, dx, dz, Math.min(1, dt * 12));
       if (!j.andando && j.camino.length) { j.atorado = (j.atorado || 0) + dt; if (j.atorado > 0.6) { j.atorado = 0; j.parar(); } } else j.atorado = 0;
     }
@@ -278,7 +298,7 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
     g.position.set(p.x, mundo.altura(p.x, p.z), p.z); scene.add(g);
     const per = PERSONAJES[k % PERSONAJES.length];
     const b = { g, camino: [], espera: Math.random() * 3, vel: 1.1 + Math.random() * 0.4, fase: k, atorado: 0, genero: per.genero, anim: null, baile: null, acum: 0 };
-    bots.push(b);
+    bots.push(b); mundo.cuerpos.push({ p: g.position, r: 0.3 });
     if (personajes) personajes.vestir(g, per.id).then((a) => { b.anim = a; a.poner(azar(QUIETOS), { fundido: 0 }); a.mezcla.setTime(Math.random() * 4); g.scale.setScalar(0.96 + Math.random() * 0.08); });
   }
   const quieto = (b) => b.anim && b.anim.poner(azar(QUIETOS), { fundido: 0.4 });
@@ -349,7 +369,8 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
         }
         const vel = b.baile ? 2.2 : b.vel;
         const paso = Math.min(d, vel * d0), dx = ((q.x - p.x) / d) * paso, dz = ((q.z - p.z) / d) * paso;
-        const anda = mover(p, dx, dz, mundo.solidos);
+        let anda = mover(p, dx, dz, mundo.solidos);
+        if (apartarDeYo(mundo, p)) anda = false;
         p.y += (mundo.altura(p.x, p.z) - p.y) * Math.min(1, d0 * 14);
         girarHacia(b.g, dx, dz, Math.min(1, d0 * 6));
         if (b.anim && anda) { const nm = caminar(b.genero); b.anim.poner(nm, { ritmo: vel / PASO[nm], fundido: 0.3 }); }
@@ -360,35 +381,114 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
   };
 }
 
-// Anfitrionas de Vórtice VR (personaje "anfitriona": uniforme morado y blanco con el logo). Recorren el paseo de local en
-// local; en cada puerta se paran mirando hacia el paseo y te invitan a pasar con un letrero sobre la cabeza.
-// Si llegas cerca te saludan. Su personaje no está en PERSONAJES: nadie más lo usa y tú no lo puedes escoger.
-const INVITAR = ["✨ ¡Pasa a conocer %!", "💜 Te invito a %", "🌿 Entra a %, te va a encantar", "👋 Bienvenida, bienvenido a %"];
-// Anfitrionas de Vórtice VR: una recorre los locales del oeste, otra los del este y otra anda junto al árbol.
-// Su letrero invita a pasar al local de junto, a ver el milagro de las 4:20 y a los eventos que siguen.
-export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texTexto, reloj, eventos = [], milagro = () => null }) {
-  const hostas = [], L = mundo.locales;
+// Anfitrionas de Vórtice VR (personaje "anfitriona": uniforme morado y blanco con el logo) y Aurora, la de la llegada.
+// Su letrero (vidrio morado con filete de oro, texCartel) solo sale cuando están contigo: cuando te acercas te saludan y
+// te cuentan cosas, y a veces se quedan a acompañarte un rato (20–35 s) caminando a tu lado; luego se despiden y
+// regresan a lo suyo. Mientras te acompañan, el letrero cambia cada 3 s, como anuncio: el local que tienes cerca, el
+// siguiente evento, el milagro de las 4:20 y consejos. Solo una te acompaña a la vez.
+const CONSEJOS = [
+  "Toca una pantalla para escuchar su video",
+  "En cada local puedes ver el catálogo y pedir información",
+  "Los locales Pro tienen terraza: sube por sus escaleras",
+  "Desde el mirador del árbol se ve toda la isla",
+  "Con «Ir a» llegas en un instante a jardines y escenarios",
+  "Temazcal, cenote y laberinto: jardines para bajar el ritmo",
+  "Del muelle saldrán los viajes a otras islas de Vórtice VR",
+  "Si bailas, la gente se acerca a bailar contigo",
+  "En el auditorio se transmiten los eventos en vivo",
+];
+const CAMBIO = 3.2, PASO_ANF = 1.25, CORRE_ANF = 3.8;
+let ocupada = null;   // la que te acompaña ahora
+
+function crearGuia({ locales, reloj, eventos, milagro }) {
   const textoHora = (h) => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60), h12 = ((hh + 11) % 12) + 1; return `${h12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "a. m." : "p. m."}`; };
   function msgMilagro() {
     let m = null; try { m = milagro(); } catch { /* el milagro aún no existe al arrancar */ }
-    if (m?.activo) return "✨ ¡Mira el árbol! Está pasando el milagro";
-    const h = reloj.ahora(), falta = Math.round(((((4 + 20 / 60) - (h % 12)) % 12) + 12) % 12 * 60);   // minutos
-    if (falta <= 15) return `✨ En ${Math.max(1, falta)} min, el milagro del árbol de la vida`;
-    return "🌳 Ven a las 4:20 a ver el milagro del árbol";
+    if (m?.activo) return "¡Mira el árbol! Está pasando el milagro";
+    const h = reloj.ahora(), falta = Math.round(((((4 + 20 / 60) - (h % 12)) % 12) + 12) % 12 * 60);
+    if (falta <= 15) return `En ${Math.max(1, falta)} min empieza el milagro del árbol de la vida`;
+    return "A las 4:20 el árbol de la vida hace su milagro";
   }
   function msgEvento() {
     if (!eventos.length) return msgMilagro();
     const h = reloj.ahora(), e = eventos.find((x) => x.h > h - 0.25);
-    if (e && e.h <= h) return `🎶 Ya empezó: ${e.titulo} · ${e.lugar}`;
-    return e ? `🎶 ${textoHora(e.h)} · ${e.titulo} · ${e.lugar}` : `🎶 Mañana ${textoHora(eventos[0].h)} · ${eventos[0].titulo}`;
+    if (e && e.h <= h) return `Ya empezó: ${e.titulo} · ${e.lugar}`;
+    return e ? `${textoHora(e.h)} · ${e.titulo} · ${e.lugar}` : `Mañana ${textoHora(eventos[0].h)} · ${eventos[0].titulo}`;
   }
-  function letrero(h, txt) {
+  // lo que te cuenta, según dónde vas
+  function temas(yo, saludo) {
+    const out = saludo ? [saludo] : [];
+    const cerca = locales.map((L) => ({ L, d: Math.hypot(L.x - yo.x, L.z - yo.z) })).filter((q) => q.d < 35).sort((a, b) => a.d - b.d).slice(0, 2);
+    for (const { L } of cerca) out.push(`${L.m.nombre} · ${L.m.lema}`, `Pasa a ${L.m.nombre}: ${L.m.giro.toLowerCase()}`);
+    out.push(msgEvento(), msgMilagro());
+    const c = [...CONSEJOS].sort(() => Math.random() - 0.5).slice(0, 4);
+    for (let i = 0; i < c.length; i++) out.splice(2 + i * 2, 0, c[i]);
+    return out;
+  }
+  return { temas, msgMilagro, msgEvento };
+}
+
+// lo que comparten las anfitrionas y Aurora: hablar contigo, acompañarte y despedirse
+function crearAnfitriona(h, { mundo, texCartel, guia }) {
+  const g = h.g;
+  mundo.cuerpos.push({ p: g.position, r: 0.32 });
+  function letrero(txt) {
     if (h.texto === txt) return; h.texto = txt;
-    const t = texTexto(txt, { w: 1536, h: 150, fondo: "rgba(107,42,155,.92)", color: "#ffffff", tam: 62 });
+    const t = texCartel(txt, { tono: "morado", w: 1536, h: 240 });
     if (h.cartel) { h.cartel.material.map.dispose(); h.cartel.material.map = t; h.cartel.material.needsUpdate = true; return; }
-    h.cartel = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
-    h.cartel.scale.set(5, 0.49, 1); h.cartel.position.y = 2.45; h.cartel.renderOrder = 5; h.g.add(h.cartel);
+    h.cartel = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true, opacity: 0 }));
+    h.cartel.scale.set(4.6, (4.6 * 240) / 1536, 1); h.cartel.position.y = 2.45; h.cartel.renderOrder = 5; g.add(h.cartel);
   }
+  function platicar(yo, saludo, seg) { h.lista = guia.temas(yo, saludo); h.k = 0; letrero(h.lista[0]); h.cambio = CAMBIO; h.habla = seg; }
+  return {
+    letrero,
+    // te saluda; a veces se queda contigo
+    saludar(yo, { acompanar = Math.random() < 0.5, saludo = "Hola, soy de Vórtice VR. ¿Te acompaño un ratito?", dur = 20 + Math.random() * 15 } = {}) {
+      girarHacia(g, yo.x - g.position.x, yo.z - g.position.z, 1);
+      if (acompanar && !ocupada) { ocupada = h; h.modo = "acompana"; h.tiempo = dur; platicar(yo, saludo, 1e9); }
+      else platicar(yo, saludo.replace(" ¿Te acompaño un ratito?", ""), 10);
+      if (h.anim) h.anim.poner("Saludar", { fundido: 0.3, alTerminar: () => h.anim && h.modo !== "camina" && h.anim.poner("Hablar", { fundido: 0.4 }) });
+    },
+    // cada cuadro: el letrero, el paso a tu lado y la despedida. Devuelve true si está ocupada contigo.
+    update(d0, yo, dYo) {
+      if (h.cartel) { const ver = h.habla > 0 && dYo < 14; h.cartel.material.opacity += ((ver ? 1 : 0) - h.cartel.material.opacity) * Math.min(1, d0 * 5); h.cartel.visible = h.cartel.material.opacity > 0.02; }
+      if (h.habla > 0) {
+        h.habla -= d0; h.cambio -= d0;
+        if (h.cambio <= 0 && h.lista) { h.k = (h.k + 1) % h.lista.length; letrero(h.lista[h.k]); h.cambio = CAMBIO; if (h.k === 0) h.lista = guia.temas(yo); }
+      }
+      if (h.modo !== "acompana") return false;
+      h.tiempo -= d0;
+      if (h.tiempo <= 0 || dYo > 16 || (h.lejos && h.lejos())) { this.despedir(yo); return false; }
+      // a tu lado, a 1.7 m, del lado donde viene
+      const p = g.position, ux = (p.x - yo.x) / (dYo || 1), uz = (p.z - yo.z) / (dYo || 1), tx = yo.x + ux * 1.7, tz = yo.z + uz * 1.7;
+      const d = Math.hypot(tx - p.x, tz - p.z);
+      if (dYo > 2.3 && d > 0.15) {
+        const corre = dYo > 5, vel = corre ? CORRE_ANF : PASO_ANF, paso = Math.min(d, vel * d0), dx = ((tx - p.x) / d) * paso, dz = ((tz - p.z) / d) * paso;
+        const anda = mover(p, dx, dz, mundo.solidos);
+        girarHacia(g, dx, dz, Math.min(1, d0 * 6));
+        if (h.anim) { const nm = corre ? "Correr" : "CaminarMujer"; h.anim.poner(nm, { ritmo: vel / PASO[nm], fundido: 0.3 }); }
+        h.parada = false;
+        if (!anda) { h.atorado = (h.atorado || 0) + d0; if (h.atorado > 2.5) { h.atorado = 0; this.despedir(yo); } } else h.atorado = 0;
+      } else {
+        girarHacia(g, yo.x - p.x, yo.z - p.z, Math.min(1, d0 * 4));
+        if (!h.parada && h.anim) { h.parada = true; h.anim.poner("Hablar", { fundido: 0.4 }); }
+      }
+      p.y += (mundo.altura(p.x, p.z) - p.y) * Math.min(1, d0 * 14);
+      return true;
+    },
+    despedir(yo) {
+      if (ocupada === h) ocupada = null;
+      h.modo = "ronda"; h.lista = null; h.habla = 3.5; letrero("Te dejo disfrutar la isla. ¡Aquí ando si me necesitas!");
+      h.saludo = 70 + Math.random() * 50;   // no vuelve a acompañarte enseguida
+      h.anim && h.anim.poner("Saludar", { fundido: 0.3 });
+      h.regresar && h.regresar();
+    },
+  };
+}
+
+// Anfitrionas de Vórtice VR: una recorre los locales del oeste, otra los del este y otra anda junto al árbol.
+export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texCartel, reloj, eventos = [], milagro = () => null }) {
+  const hostas = [], L = mundo.locales, guia = crearGuia({ locales: L, reloj, eventos, milagro });
   // paradas de cada una: los locales de su lado (de sur a norte) o puntos alrededor del árbol
   const lado = (s) => L.map((Lc, i) => ({ i, p: Lc.puertaFuera, a: Math.atan2(Lc.x * s, Lc.z) })).filter((q) => Math.sign(L[q.i].x) === s).sort((x, y) => x.a - y.a);
   const centro = [90, 30, -30, -90, -150, 150].map((g) => { const r = (g * Math.PI) / 180; return { i: -1, p: { x: Math.cos(r) * 12.5, z: Math.sin(r) * 12.5 } }; });
@@ -397,20 +497,15 @@ export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texText
     const paradas = RONDAS[k % 3], j = k % 3 === 2 ? 0 : Math.floor(paradas.length / 2), p = paradas[j].p;   // la del árbol empieza del lado del muelle
     const g = figura("#6b2a9b", sombras);
     g.position.set(p.x, mundo.altura(p.x, p.z), p.z); scene.add(g);
-    const h = { g, paradas, j, paso: k % 2 ? -1 : 1, centro: k % 3 === 2, camino: [], espera: 1 + Math.random() * 4, anim: null, acum: 0, fase: k * 7, atorado: 0, saludo: 0, msg: 0, cambio: 0 };
-    hostas.push(h); mensaje(h);
+    const h = { g, paradas, j, paso: k % 2 ? -1 : 1, centro: k % 3 === 2, camino: [], espera: 1 + Math.random() * 4, anim: null, acum: 0, fase: k * 7, atorado: 0, saludo: 0, habla: 0, modo: "ronda" };
+    h.regresar = () => { h.camino = ruta(h.g.position, h.paradas[h.j].p, mundo); h.espera = 0; };
+    h.ctl = crearAnfitriona(h, { mundo, texCartel, guia });
+    hostas.push(h);
     if (personajes) personajes.vestir(g, "anfitriona").then((a) => { h.anim = a; a.poner("Respirar", { fundido: 0 }); a.mezcla.setTime(Math.random() * 4); });
   }
-  // cada rato cambia el letrero: el local de junto, el milagro y el siguiente evento
-  function mensaje(h) {
-    const q = h.paradas[h.j], Lc = q.i >= 0 ? L[q.i] : null;
-    const op = h.centro ? [msgMilagro, msgEvento, () => "🌳 Bienvenida, bienvenido al Wellness Business Summit"] : [() => INVITAR[(q.i + h.fase) % INVITAR.length].replace("%", Lc.m.nombre), msgMilagro, msgEvento];
-    letrero(h, op[h.msg % op.length]()); h.msg++; h.cambio = 6;
-  }
   function llegar(h) {
-    const p = h.g.position, q = h.paradas[h.j], f = q.i >= 0 ? L[q.i].aMundo(0, L[q.i].T.D / 2 + 6) : { x: p.x * 2, z: p.z * 2 };
+    const p = h.g.position, q = h.paradas[h.j], f = q.i >= 0 ? L[q.i].aMundo(0, L[q.i].T.D / 2 + 9) : { x: p.x * 2, z: p.z * 2 };
     girarHacia(h.g, f.x - p.x, f.z - p.z, 1);                    // mira al paseo (o hacia afuera, junto al árbol)
-    h.msg = 0; mensaje(h);
     h.espera = 12 + Math.random() * 8;
     h.anim && h.anim.poner("Respirar", { fundido: 0.4 });
   }
@@ -421,21 +516,15 @@ export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texText
         const p = h.g.position;
         h.acum += dt;
         const dYo = Math.hypot(p.x - yo.x, p.z - yo.z);
-        if (h.cartel) h.cartel.visible = dYo < 45;
-        if (dYo > 60 && (Math.floor(t * 10) + h.fase) % 3) continue;
+        if (dYo > 60 && h.modo === "ronda" && (Math.floor(t * 10) + h.fase) % 3) continue;
         const d0 = Math.min(0.2, h.acum); h.acum = 0;
         if (h.anim) h.anim.update(d0);
         h.saludo -= d0;
+        if (h.ctl.update(d0, yo, dYo)) continue;   // te está acompañando
+        // si llegas cerca, te saluda y platica contigo (y a veces se queda a acompañarte)
+        if (dYo < 6 && h.saludo <= 0 && h.anim) { h.saludo = 45; h.ctl.saludar(yo); if (h.modo === "acompana") continue; h.espera = Math.max(h.espera, 8); }
         if (h.espera > 0) {
           h.espera -= d0;
-          // si llegas cerca, te mira y te saluda (una vez cada rato)
-          // si llegas cerca, te mira, te saluda y te cuenta del milagro o del siguiente evento
-          if (dYo < 7 && h.saludo <= 0 && h.anim) {
-            h.saludo = 20; girarHacia(h.g, yo.x - p.x, yo.z - p.z, 1); h.espera = Math.max(h.espera, 7);
-            letrero(h, (h.fase + Math.floor(t / 20)) % 2 ? msgEvento() : msgMilagro()); h.cambio = 7;
-            h.anim.poner("Saludar", { fundido: 0.3, alTerminar: () => h.anim.poner("Hablar", { fundido: 0.4 }) });
-          }
-          h.cambio -= d0; if (h.cambio <= 0) mensaje(h);
           if (h.espera <= 0) {
             // va y viene por sus paradas (las del árbol son una vuelta)
             const N = h.paradas.length;
@@ -459,41 +548,47 @@ export function crearAnfitrionas(scene, mundo, n, { sombras, personajes, texText
   };
 }
 
-// Anfitriona de bienvenida: se queda en la llegada (donde el muelle toca la playa), te mira cuando estás cerca, te saluda
-// y en su letrero invita a preguntarle. Las preguntas se abren con el botón «💬 Preguntar a Aurora» (app.js).
-export function crearBienvenida(scene, mundo, { sombras, personajes, texTexto, pos, mira }) {
+// Aurora, la anfitriona de bienvenida: espera en la llegada (donde el muelle toca la playa). La primera vez que llegas
+// te acompaña un tramo contándote de la isla; después, a veces. Con «💬 Preguntar a Aurora» (app.js) le preguntas.
+export function crearBienvenida(scene, mundo, { sombras, personajes, texCartel, reloj, eventos = [], milagro = () => null, pos, mira }) {
   const g = figura("#6b2a9b", sombras);
   g.position.set(pos.x, mundo.altura(pos.x, pos.z), pos.z); scene.add(g);
   girarHacia(g, mira.x - pos.x, mira.z - pos.z, 1);
-  mundo.solidos.push({ tipo: "disco", cx: pos.x, cz: pos.z, r: 0.45 });
-  const h = { anim: null, volver: 0, saludo: 1.5, cartel: null, texto: "", msg: 0, cambio: 0 };
-  const MSG = ["👋 ¡Bienvenidos al Wellness Business Summit!", "💬 Soy Aurora: pregúntame lo que quieras", "🧭 Toca «Ir a» para transportarte"];
-  function letrero(txt) {
-    if (h.texto === txt) return; h.texto = txt;
-    const t = texTexto(txt, { w: 1536, h: 150, fondo: "rgba(107,42,155,.92)", color: "#ffffff", tam: 62 });
-    if (h.cartel) { h.cartel.material.map.dispose(); h.cartel.material.map = t; h.cartel.material.needsUpdate = true; return; }
-    h.cartel = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
-    h.cartel.scale.set(5, 0.49, 1); h.cartel.position.y = 2.45; h.cartel.renderOrder = 5; g.add(h.cartel);
-  }
-  letrero(MSG[0]);
+  const guia = crearGuia({ locales: mundo.locales, reloj, eventos, milagro });
+  const h = { g, anim: null, saludo: 1.5, habla: 0, modo: "ronda", primera: true, volviendo: false };
+  h.lejos = () => Math.hypot(g.position.x - pos.x, g.position.z - pos.z) > 75;   // no se aleja mucho de la llegada
+  h.regresar = () => { h.volviendo = true; };
+  const ctl = crearAnfitriona(h, { mundo, texCartel, guia });
   if (personajes) personajes.vestir(g, "anfitriona").then((a) => { h.anim = a; a.poner("Respirar", { fundido: 0 }); });
   return {
     g, pos,
-    distancia: (yo) => Math.hypot(yo.x - pos.x, yo.z - pos.z),
+    distancia: (yo) => Math.hypot(yo.x - g.position.x, yo.z - g.position.z),
     update(dt, yo) {
-      const d = Math.hypot(yo.x - pos.x, yo.z - pos.z);
-      if (h.cartel) h.cartel.visible = d < 45;
-      if (d > 60) return;
+      const p = g.position, dYo = Math.hypot(yo.x - p.x, yo.z - p.z);
+      if (dYo > 90 && h.modo === "ronda" && !h.volviendo) return;
       if (h.anim) h.anim.update(dt);
-      h.cambio -= dt; if (h.cambio <= 0) { letrero(MSG[h.msg++ % MSG.length]); h.cambio = 5; }
-      if (d < 12) girarHacia(g, yo.x - pos.x, yo.z - pos.z, Math.min(1, dt * 3));
-      if (h.volver > 0 && (h.volver -= dt) <= 0 && h.anim) h.anim.poner("Respirar", { fundido: 0.5 });
       h.saludo -= dt;
-      if (d < 12 && h.saludo <= 0 && h.anim) {
-        h.saludo = 25;
-        h.anim.poner("Saludar", { fundido: 0.3, alTerminar: () => { h.anim.poner("Hablar", { fundido: 0.4 }); h.volver = 4; } });
+      if (ctl.update(dt, yo, dYo)) return;
+      if (h.volviendo) {   // regresa a su lugar
+        const d = Math.hypot(pos.x - p.x, pos.z - p.z);
+        if (d < 0.3) { h.volviendo = false; girarHacia(g, mira.x - p.x, mira.z - p.z, 1); h.anim && h.anim.poner("Respirar", { fundido: 0.5 }); }
+        else {
+          const paso = Math.min(d, PASO_ANF * dt), dx = ((pos.x - p.x) / d) * paso, dz = ((pos.z - p.z) / d) * paso;
+          if (!mover(p, dx, dz, mundo.solidos)) { p.x += dx; p.z += dz; }   // si algo le estorba, pasa (es su camino de siempre)
+          p.y += (mundo.altura(p.x, p.z) - p.y) * Math.min(1, dt * 14);
+          girarHacia(g, dx, dz, Math.min(1, dt * 6)); h.anim && h.anim.poner("CaminarMujer", { ritmo: PASO_ANF / PASO.CaminarMujer, fundido: 0.3 });
+        }
+        return;
+      }
+      if (dYo < 12) girarHacia(g, yo.x - p.x, yo.z - p.z, Math.min(1, dt * 3));
+      if (dYo < 9 && h.saludo <= 0 && h.anim) {
+        h.saludo = 40;
+        ctl.saludar(yo, h.primera
+          ? { acompanar: true, saludo: "¡Bienvenida, bienvenido! Soy Aurora y te acompaño un tramo", dur: 28 }
+          : { saludo: "Hola de nuevo, soy Aurora. ¿Te acompaño un ratito?", acompanar: Math.random() < 0.35 });
+        h.primera = false;
       }
     },
-    hablar() { if (h.anim) { h.anim.poner("Hablar", { fundido: 0.3 }); h.volver = 5; } },
+    hablar() { if (h.anim) h.anim.poner("Hablar", { fundido: 0.3 }); h.habla = Math.max(h.habla, 4); },
   };
 }

@@ -87,7 +87,7 @@ export function crearCiclo({ scene, mundo, hemi, sol, ligero, reloj }) {
     base.set([x, 0.6 + Math.random() * 2.4, z, Math.random() * 100], i * 4);
   }
   const gL = new THREE.BufferGeometry(); gL.setAttribute("position", new THREE.BufferAttribute(pl, 3));
-  const matL = new THREE.PointsMaterial({ map: texBrillo("#d6ff8a"), size: 0.7, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const matL = new THREE.PointsMaterial({ map: texBrillo("#ffe7b8"), size: 0.55, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const luciernagas = new THREE.Points(gL, matL); luciernagas.frustumCulled = false; scene.add(luciernagas);
 
   // luz cálida en el árbol (solo en compu: en celular cuesta)

@@ -243,6 +243,52 @@ export function texTexto(txt, { w = 1024, h = 160, fondo = null, color = "#3b2f2
   return t;
 }
 
+// Letrero de lujo: vidrio esmerilado translúcido con filete de oro, brillo suave alrededor, rombos en las puntas y unos
+// destellos; sin emojis. Nombres cortos en Cinzel; frases en Cormorant Garamond. tono: "crema" (lugares) o "morado"
+// (lo que dicen las anfitrionas). Se redibuja al llegar las letras.
+const SIN_EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu;
+export const sinEmoji = (s) => String(s).replace(SIN_EMOJI, "").replace(/\s{2,}/g, " ").trim();
+export function texCartel(txt, { tono = "crema", w = 1024, h = 220 } = {}) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const texto = sinEmoji(txt), corto = texto.length <= 30;
+  const T = tono === "morado"
+    ? { a: "rgba(84,40,116,.70)", b: "rgba(46,20,70,.58)", tinta: "#fbf1de", oro: "#e6c27a", brillo: "rgba(214,170,255,.55)" }
+    : { a: "rgba(255,251,243,.74)", b: "rgba(246,232,208,.52)", tinta: "#3a2a1c", oro: "#c9a24e", brillo: "rgba(255,214,150,.6)" };
+  const dibujar = () => {
+    g.clearRect(0, 0, w, h);
+    let tam = corto ? 70 : 66, fuente;
+    const medir = () => { fuente = corto ? `600 ${tam}px Cinzel, Georgia, serif` : `italic 600 ${tam}px "Cormorant Garamond", Georgia, serif`; g.font = fuente; if ("letterSpacing" in g) g.letterSpacing = corto ? `${Math.round(tam * 0.08)}px` : "0px"; return g.measureText(corto ? texto.toUpperCase() : texto).width; };
+    let tw = medir(); while (tw > w - 230 && tam > 30) { tam -= 3; tw = medir(); }
+    const pw = Math.min(w - 40, tw + 190), x0 = (w - pw) / 2, y0 = 42, ph = h - 84, r = ph / 2;
+    // vidrio con brillo alrededor
+    g.save(); g.shadowColor = T.brillo; g.shadowBlur = 34;
+    const gr = g.createLinearGradient(0, y0, 0, y0 + ph); gr.addColorStop(0, T.a); gr.addColorStop(1, T.b);
+    g.fillStyle = gr; g.beginPath(); g.roundRect(x0, y0, pw, ph, r); g.fill(); g.restore();
+    // reflejo arriba
+    const rf = g.createLinearGradient(0, y0, 0, y0 + ph * 0.5); rf.addColorStop(0, "rgba(255,255,255,.35)"); rf.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = rf; g.beginPath(); g.roundRect(x0 + 6, y0 + 4, pw - 12, ph * 0.5, [r - 6, r - 6, 8, 8]); g.fill();
+    // filetes de oro
+    g.strokeStyle = T.oro; g.lineWidth = 3; g.beginPath(); g.roundRect(x0, y0, pw, ph, r); g.stroke();
+    g.globalAlpha = 0.45; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x0 + 9, y0 + 9, pw - 18, ph - 18, r - 9); g.stroke(); g.globalAlpha = 1;
+    // rombos en las puntas
+    g.fillStyle = T.oro;
+    for (const s of [-1, 1]) { const cx = w / 2 + s * (pw / 2 - r * 0.55), cy = y0 + ph / 2, k = 9; g.beginPath(); g.moveTo(cx, cy - k); g.lineTo(cx + k * 0.7, cy); g.lineTo(cx, cy + k); g.lineTo(cx - k * 0.7, cy); g.fill(); }
+    // destellos de cuatro puntas sobre el filete
+    const estrella = (x, y, k) => { g.save(); g.translate(x, y); g.fillStyle = "#fffaf0"; g.shadowColor = T.oro; g.shadowBlur = 12; g.beginPath();
+      for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? k * 0.22 : k; g.lineTo(Math.sin(a) * rr, -Math.cos(a) * rr); } g.fill(); g.restore(); };
+    estrella(x0 + pw * 0.16, y0 + 2, 15); estrella(x0 + pw * 0.86, y0 + ph - 2, 12); estrella(x0 + pw * 0.62, y0 - 1, 8);
+    // el texto
+    g.fillStyle = T.tinta; g.font = fuente; g.textAlign = "center"; g.textBaseline = "middle";
+    if ("letterSpacing" in g) g.letterSpacing = corto ? `${Math.round(tam * 0.08)}px` : "0px";
+    g.fillText(corto ? texto.toUpperCase() : texto, w / 2, y0 + ph / 2 + tam * 0.04);
+    t.needsUpdate = true;
+  };
+  dibujar();
+  if (document.fonts) Promise.all([document.fonts.load("600 70px Cinzel"), document.fonts.load('italic 600 66px "Cormorant Garamond"')]).then(dibujar).catch(() => {});
+  return t;
+}
+
 // Tarjeta de producto (vitrina, ficha y catálogo)
 export function dibujarProducto(g, p, marca, x, y, s) {
   const r = s * 0.08;
@@ -296,6 +342,7 @@ const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, ligero = false } = {}) {
   const pendientes = [], solidos = [], muros = [], clic = [], locales = [], pantallas = [], sprites = [];
+  const cuerpos = [];   // { p: posición (se mueve), r, activo? }: gente y animales; solo tú chocas con ellos (gente.js)
   let portadaMedallon = null;   // el medallón de la portada se mece tantito con el viento (animar)
   const cacheMat = new Map();
   const mat = (color, extra) => {
@@ -325,9 +372,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   const plano = (w, d) => new THREE.PlaneGeometry(w, d);
   function letrero(txt, x, y, z, ancho = 8, opc = {}) {
-    const t = texTexto(txt, { fondo: "rgba(255,250,242,.92)", ...opc });
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false }));
-    sp.scale.set(ancho, ancho * (t.image.height / t.image.width), 1); sp.position.set(x, y, z);
+    const t = texCartel(txt, opc), k = 1.25;   // el vidrio trae margen para el brillo
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
+    sp.scale.set(ancho * k, ancho * k * (t.image.height / t.image.width), 1); sp.position.set(x, y, z); sp.userData.y0 = y;
     scene.add(sp); sprites.push(sp); return sp;
   }
   function placa(txt, padre, x, y, z, ancho, opc = {}) {
@@ -1513,7 +1560,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const pedestal = new THREE.CylinderGeometry(2.2, 2.4, 0.6, 24);
   [["🧠 Trivia en grupo", -50], ["🗺️ Búsqueda del tesoro", -30], ["🌬️ Respira", 30], ["🏁 Carrera", 50]].forEach(([t, x]) => {
     const p = new THREE.Mesh(pedestal, mat("#e8f4f1")); p.position.set(x, 0.3, 100); p.receiveShadow = sombras; p.userData.est = true; scene.add(p);
-    letrero(t, x, 3.2, 100, 5.4); letrero("Próximamente", x, 2.3, 100, 3, { color: "#5fa8a0" });
+    letrero(t, x, 3.2, 100, 5.4); letrero("Próximamente", x, 2.3, 100, 3);
   });
   letrero("🎮  Zona de juegos", -40, 5.2, 92, 7); letrero("🎮  Zona de juegos", 40, 5.2, 92, 7);
 
@@ -2031,6 +2078,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   let turno = 0;
   function animar(t, dt, yo, camara) {
     tiempoAgua.value = t; mirador.update(t);
+    for (let i = 0; i < sprites.length; i++) { const sp = sprites[i]; sp.position.y = sp.userData.y0 + Math.sin(t * 0.9 + i * 1.7) * 0.07; }
     if (portadaMedallon) portadaMedallon.rotation.y = Math.sin(t * 0.6) * 0.05;
     reloj += dt; relojCarga += dt;
     if (relojCarga > 0.5) {
@@ -2073,5 +2121,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }
