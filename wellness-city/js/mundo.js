@@ -1879,8 +1879,6 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   function rearreglar(L, arreglo, modo) { if (L.listo) liberar(L); L.arreglo = arreglo; L.modo = modo; construir(L); }
 
-  // ---------- puertas del seto ----------
-  [-1, 1].forEach((s) => { caja(1, 4.5, 1, "#c9a25a", -6, 2.25, s * R.seto); caja(1, 4.5, 1, "#c9a25a", 6, 2.25, s * R.seto); });
 
   // ---------- suelo de la isla (con la orilla que baja al agua), mar, cielo y nubes ----------
   const suelo = [];
