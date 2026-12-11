@@ -3,10 +3,11 @@
 // arreglo: qué va en cada pared (lo elige el expositor). vitrina: "repetir" llena los lugares; "solo" muestra los que hay, más grandes.
 // Eventos programados de EJEMPLO (todos los días, hora de México). Las anfitrionas los anuncian.
 export const EVENTOS = [
-  { h: 10, titulo: "Meditación guiada", lugar: "Escenario chico" },
-  { h: 13, titulo: "Charla: rituales de bienestar", lugar: "Auditorio" },
-  { h: 18, titulo: "Sound bath al atardecer", lugar: "Escenario chico" },
-  { h: 20.5, titulo: "Concierto bajo las estrellas", lugar: "Auditorio" },
+  // hora de México; marca: quién presenta (id de MARCAS). Lo del auditorio se transmite igual en el escenario chico.
+  { h: 10, titulo: "Meditación guiada", lugar: "Escenario chico", marca: "yoga" },
+  { h: 13, titulo: "Charla: rituales de bienestar", lugar: "Auditorio", marca: "selva" },
+  { h: 18, titulo: "Sound bath al atardecer", lugar: "Escenario chico", marca: "eco" },
+  { h: 20.5, titulo: "Concierto bajo las estrellas", lugar: "Auditorio", marca: "luna" },
 ];
 
 export const ARREGLOS = {
@@ -132,7 +133,13 @@ export const MARCAS = BASE.map((b, k) => {
   // galería: carteles de ejemplo (en la versión real, imágenes que sube la marca)
   const galeria = [...b.frases, `${b.items[0][1]}`, "Nueva colección", b.lema, `${b.items[1 % b.items.length][1]}`, "Visítanos"].map((t, i) => ({ titulo: t, icono: i < b.items.length ? b.items[i][0] : b.icono }));
   // agenda de ejemplo (en la versión real la sube la marca): días a partir de hoy, hora y lugar dentro de la isla
-  const it0 = b.items[0][1].toLowerCase(), it1 = b.items[1 % b.items.length][1].toLowerCase(), enLocal = b.pro || b.gran ? "En su local" : "Escenario chico";
-  const agenda = [{ dia: 1 + (k % 3), h: 11 + (k % 4), titulo: `Demostración: ${it0}`, lugar: enLocal }, { dia: 4 + (k % 3), h: 17 + (k % 2), titulo: `Charla con ${b.nombre}`, lugar: k % 2 ? "Auditorio" : "Escenario chico" }, { dia: 8 + (k % 4), h: 12, titulo: `Taller: ${it1}`, lugar: enLocal }];
+  const it0 = b.items[0][1].toLowerCase(), it1 = b.items[1 % b.items.length][1].toLowerCase(), propio = b.pro || b.gran;
+  // en el auditorio y el escenario chico (es la misma transmisión) cada marca tiene su propio turno: nunca dos a la vez
+  const turno = (n) => ({ dia: 1 + Math.floor(n / 5), h: [11, 12, 15, 16, 17][n % 5] });
+  const agenda = [
+    { ...turno(k * 2), titulo: `Charla con ${b.nombre}`, lugar: k % 2 ? "Auditorio" : "Escenario chico" },
+    propio ? { dia: 1 + (k % 5), h: 11 + (k % 4), titulo: `Demostración: ${it0}`, lugar: "En su local" } : { ...turno(k * 2 + 1), titulo: `Demostración: ${it0}`, lugar: "Escenario chico" },
+    { dia: 2 + (k % 6), h: 13 + (k % 3), titulo: `Taller: ${it1}`, lugar: "En su local" },
+  ];
   return { ...b, arreglo: b.arreglo || "videos", vitrina: b.vitrina || "solo", pro: !!b.pro, gran: !!b.gran, productos, galeria, agenda, contacto: { correo: `hola@${b.id}.ejemplo`, whatsapp: "+52 00 0000 0000 (demo)", web: `${b.id}.ejemplo`, instagram: `@${b.id}.ejemplo` } };
 });

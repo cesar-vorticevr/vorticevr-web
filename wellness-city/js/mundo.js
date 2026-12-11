@@ -294,6 +294,8 @@ export function altura(x, z, y) {
 }
 const dentroIsla = (x, z) => enMuelle(x, z) || Math.hypot(x, z) < COSTA(Math.atan2(z, x)) + VADO(Math.atan2(z, x));
 
+// pantallas de la agenda en el pasto del paseo: ángulos (atan2(z, x), -90 = norte) entre los puentes y radio
+const AGENDA_PASEO = [0, 180, 65, 115, -65, -115], AGENDA_R = 38;
 const PUENTES = [-90, -40, -140, 90, 40, 140].map((g) => g * RAD);      // ángulo atan2(z, x): -90 = norte, 90 = sur
 // puentes en arco suave sobre el estanque: largo (radial), ancho del tablero y cuánto sube al centro
 const PUENTE = { L: 14, A: 4.2, sube: 0.55, base: 0.1, r: 25 };
@@ -635,6 +637,26 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     arbol.sol = esfera;
     scene.add(m); scene.remove(arbolBloques); arbol.modelo = m;
   }).catch((e) => console.warn("Árbol de la vida: se queda el de bloques", e));
+
+  // la agenda del Summit (11 dic 2026, César): un canvas para todas sus pantallas; app.js lo pinta (js/agenda.js)
+  const agenda = { canvas: document.createElement("canvas"), mallas: [] };
+  agenda.canvas.width = ligero ? 768 : 1024; agenda.canvas.height = ligero ? 432 : 576;
+  agenda.tex = new THREE.CanvasTexture(agenda.canvas); agenda.tex.colorSpace = THREE.SRGBColorSpace; agenda.tex.anisotropy = 4;
+  const matAgenda = new THREE.MeshBasicMaterial({ map: agenda.tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  function pantallaAgenda(padre, w, x, y, z) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, (w * 9) / 16), matAgenda);
+    m.position.set(x, y, z); padre.add(m); m.userData = { tipo: "agenda" }; clic.push(m); agenda.mallas.push(m); return m;
+  }
+  // el marco de caliza con filetes de oro (el mismo de los monolitos de patrocinadores), de cara a +z del padre
+  function marcoAgenda(P, W, yc, z, conZocalo) {
+    const H = (W * 9) / 16;
+    caja(W + 0.7, H + 0.7, 0.4, matMuro, 0, yc, z, { padre: P, solido: false, tam: 1.6 });
+    caja(W + 1.1, 0.14, 0.6, matMuro, 0, yc + H / 2 + 0.42, z + 0.05, { padre: P, solido: false, muro: false, tam: 1.6 });   // cornisa
+    [1, -1].forEach((v) => caja(W + 0.26, 0.06, 0.08, matOro, 0, yc + v * (H / 2 + 0.13), z + 0.22, { padre: P, solido: false, muro: false }));
+    [1, -1].forEach((v) => caja(0.06, H + 0.32, 0.08, matOro, v * (W / 2 + 0.13), yc, z + 0.22, { padre: P, solido: false, muro: false }));
+    if (conZocalo) placa("AGENDA DEL SUMMIT", P, 0, (yc - H / 2) * 0.5, z + 0.46, 3.2, { color: "#9a7426", peso: 600, tam: 80 });
+    return pantallaAgenda(P, W, 0, yc, z + 0.21);
+  }
 
   // la señal de eventos en vivo: se ve en la pantalla gigante del auditorio y en la del escenario chico
   const evento = { anuncio: null, pantallas: {} };   // si hay anuncio (p. ej. el milagro de las 4:20), sale en vez del evento de prueba
@@ -1115,6 +1137,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       caja(vw + 0.32, 0.05, 0.16, matOro, s * 3.85, vy + vh / 2 + 0.15, zF + 0.01, o);
       anuncio(atVert, im, vw, vh, matTotem, g, s * 3.85, vy, zF + 0.075);
     });
+    // --- atrás: la agenda del Summit en la pared que da al jardín (11 dic 2026, César: "atrás de las casas de 2 pisos") ---
+    { const B = new THREE.Group(); B.position.set(0, 0, -D / 2 - 0.02); B.rotation.y = Math.PI; g.add(B);
+      marcoAgenda(B, 5.2, 3.3, 0, false); placa("AGENDA DEL SUMMIT", B, 0, 1.25, 0.24, 3.4, { color: "#9a7426", peso: 600, tam: 80 }); }
     // --- la losa de la terraza (encima de la losa del local, que sigue siendo el cielo de adentro), cantos y plafón del volado ---
     const lz = dk.z1 - dk.z0, cz = (dk.z1 + dk.z0) / 2;
     caja(2 * dk.x, 0.3, lz, matMuro, 0, yT - 0.15, cz, { ...o, tam: 3 });
@@ -2457,6 +2482,18 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
 
   }
 
+  // la agenda en el pasto del paseo, entre los puentes (11 dic 2026, César): monolitos de caliza de cara a los locales
+  AGENDA_PASEO.forEach((gr) => {
+    const a = gr * RAD, x = Math.cos(a) * AGENDA_R, z = Math.sin(a) * AGENDA_R, P = new THREE.Group();
+    P.position.set(x, altura(x, z), z); P.rotation.y = Math.atan2(x, z); scene.add(P);
+    const W = 4.4, H = (W * 9) / 16, Y0 = 1.35;
+    caja(W + 0.9, Y0, 0.9, matMuro, 0, Y0 / 2, 0, { padre: P, tam: 1.6 });                                   // zócalo (choca)
+    caja(W + 0.95, 0.05, 0.95, matOro, 0, Y0 + 0.02, 0, { padre: P, solido: false, muro: false });
+    caja(W + 0.7, H + 0.7, 0.4, matMuro, 0, Y0 + H / 2 + 0.3, 0, { padre: P, solido: false, tam: 1.6 });   // espalda
+    marcoAgenda(P, W, Y0 + H / 2 + 0.3, 0.05, true);
+    placa("WELLNESS BUSINESS SUMMIT", P, 0, Y0 + H / 2 + 0.3, -0.21, 3.6, { color: "#9a7426", peso: 600, tam: 80 }).rotation.y = Math.PI;
+  });
+
   // ---------- jardines de afuera: temazcal, laberinto, cenote y mirador (JARDINES) ----------
   // Cada uno es un grupo con su +z hacia el mar y su -z hacia la isla (por ahí se entra, entre dos pendones de patrocinador).
   // ---------- árboles entre el seto y la orilla ----------
@@ -2843,5 +2880,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { trepables, asientoCerca, grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { agenda, trepables, asientoCerca, grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }

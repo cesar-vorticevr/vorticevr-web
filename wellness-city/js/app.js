@@ -8,6 +8,7 @@ import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
 import { crearVenados } from "./animales.js";
 import { crearFauna } from "./fauna.js";
 import { crearMapaches } from "./mapaches.js";
+import { agendaSummit, textos, instanteMx, pintarAgenda, paginasAgenda, tuZona, mismaHora, TZ_MX } from "./agenda.js";
 import { crearPalomas } from "./palomas.js";
 import { crearRecorrido } from "./recorrido.js";
 import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
@@ -349,6 +350,7 @@ function tocar(cx, cy) {
       return enLocal(L, L.ante(u.lado), () => micrositio(L.m, "galeria", { tipo: "foto", k }));
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
+    if (u.tipo === "agenda") return verAgenda();
     if (u.tipo === "evento") { metricas.clic("pantalla", "evento"); return verGrande({ cv: u.cv, L: { m: null }, evento: true }); }   // como en los locales: la pantalla centrada en grande
   }
   // el suelo tiene desniveles (gradas, playa): se busca el punto en dos pasos
@@ -805,6 +807,38 @@ function registroTarjeta(alTerminar = null, primera = false) {
     if (alTerminar) alTerminar(); else cerrarModal();
   };
 }
+// ---------- agenda del Summit (11 dic 2026, César): pantallas en el paseo y atrás de los pabellones con terraza ----------
+// Todas comparten un canvas (mundo.agenda); cambia de página cada 9 s y la lista se rehace cada minuto. Al tocar una, la ventana
+// con toda la agenda: hora de México y, si el visitante está en otra zona, también su hora.
+let listaAgenda = [], tListaAgenda = 0, pagAgenda = -1, tPagAgenda = 0, letrasAgenda = false;
+document.fonts?.ready.then(() => { letrasAgenda = true; pagAgenda = -1; });
+function pantallasAgenda() {
+  const A = mundo.agenda; if (!A) return;
+  const ahora = performance.now();
+  if (ahora > tListaAgenda) { listaAgenda = agendaSummit(MARCAS, EVENTOS); tListaAgenda = ahora + 60000; pagAgenda = -1; }
+  if (pagAgenda >= 0 && ahora < tPagAgenda) return;
+  // solo se pinta si hay una cerca (a 60 m)
+  const p = yo.g.position; if (!A.mallas.some((m) => { m.getWorldPosition(posPt); return Math.hypot(posPt.x - p.x, posPt.z - p.z) < 60; })) { tPagAgenda = ahora + 1000; return; }
+  pagAgenda = (pagAgenda + 1) % paginasAgenda(listaAgenda); tPagAgenda = ahora + 9000;
+  pintarAgenda(A.canvas.getContext("2d"), A.canvas.width, A.canvas.height, listaAgenda, pagAgenda); A.tex.needsUpdate = true;
+}
+function verAgenda(filtro = "todo") {
+  metricas.clic("agenda");
+  const lista = agendaSummit(MARCAS, EVENTOS).filter((e) => filtro === "todo" || (filtro === "escenarios" ? e.transmite : !e.transmite));
+  const tz = tuZona(), otra = !mismaHora(tz), dias = [];
+  lista.forEach((e) => { const d = dias.at(-1); if (d && d.dia === e.diaLargo) d.ev.push(e); else dias.push({ dia: e.diaLargo, corto: e.diaMx, ev: [e] }); });
+  const fila = (e) => `<div class="ag-ev${e.vivo ? " vivo" : ""}"><div class="ag-hora"><b>${esc(e.horaMx)}</b>${e.vivo ? "<small class=\"ag-vivo\">En vivo</small>" : ""}${e.tuHora ? `<small>${esc(e.tuHora)} tu hora</small>` : ""}</div>
+      <div class="ag-txt"><b>${esc(e.titulo)}</b><span>${e.marca ? `Presenta <button class="enlace" data-marca="${e.marca.id}" style="--c:${e.marca.color}">${esc(e.marca.nombre)}</button> · ` : ""}${esc(e.lugarTxt)}</span></div></div>`;
+  const caja = modal(`<div class="agenda-v">
+      <small class="ag-sup">Wellness Business Summit</small><h2>Agenda</h2>
+      <p class="suave">Horario de México${otra ? `. Estás en <b>${esc(tz.split("/").pop().replace(/_/g, " "))}</b>: junto a cada hora va también la tuya.` : "."} Lo del auditorio se transmite igual en el escenario chico.</p>
+      <nav class="ag-filtros">${[["todo", "Todo"], ["escenarios", "Auditorio y escenario"], ["locales", "En los locales"]].map(([k, t]) => `<button data-f="${k}" class="${k === filtro ? "activo" : ""}">${t}</button>`).join("")}</nav>
+      ${dias.length ? dias.map((d) => `<h3>${esc(d.corto === "Hoy" || d.corto === "Mañana" ? `${d.corto} · ${d.dia}` : d.dia)}</h3><div class="ag-lista">${d.ev.map(fila).join("")}</div>`).join("") : `<p class="vacio">No hay eventos en los próximos días.</p>`}
+      <p class="nota">Demo: eventos de ejemplo. En la versión real los sube el organizador y cada marca desde su portal.</p></div>`, "completo agenda-modal");
+  $$("[data-f]", caja).forEach((b) => (b.onclick = () => verAgenda(b.dataset.f)));
+  $$("[data-marca]", caja).forEach((b) => (b.onclick = () => micrositio(MARCAS.find((m) => m.id === b.dataset.marca), "agenda")));
+}
+
 // Mis datos (11 dic 2026, César): tu personaje, tu tarjeta, el permiso y las marcas que ya la tienen; desde aquí se edita
 function misDatos() {
   const t = tarjeta(), per = PERSONAJES.find((p) => p.id === (yo.personaje?.id || leer(K.personaje, null))) || PERSONAJES[0];
@@ -845,11 +879,8 @@ function contacto(m, p = null) {
 // También se abre directo con un enlace: …/wellness-city/#marca=<id>
 const iniciales = (n) => n.split(/\s+/).filter((w) => w.length > 2 || /^[A-ZÁÉÍÓÚ]/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const medallon = (m, clase = "") => (m.logo ? `<span class="medallon ${clase}" style="--c:${m.color}"><img src="${esc(m.logo)}" alt=""></span>` : `<span class="medallon ${clase}" style="--c:${m.color}">${esc(iniciales(m.nombre))}</span>`);
-const fechaEvento = (ev) => {
-  const d = new Date(); d.setDate(d.getDate() + ev.dia); d.setHours(Math.floor(ev.h), Math.round((ev.h % 1) * 60), 0, 0);
-  const dia = d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
-  return { dia: dia[0].toUpperCase() + dia.slice(1), hora: d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" }) };
-};
+// fecha y hora de un evento de la marca: se guarda en hora de México y se muestra también en la de quien lo ve
+const fechaEvento = (ev) => { const e = textos({ t: instanteMx(ev.dia, ev.h), lugar: ev.lugar }); return { dia: e.diaLargo, hora: `${e.horaMx} hora de México${e.tuHora ? ` · ${e.tuHora} en tu hora` : ""}` }; };
 const SECCIONES = [["inicio", "Inicio"], ["catalogo", "Catálogo"], ["videos", "Videos"], ["galeria", "Galería"], ["agenda", "Próximo evento"], ["contacto", "Contacto"]];
 let microVivo = null; var miPt = null, miMudo = false;   // miPt: el video seleccionado en la página (suena solo él)   // los videos que se copian del mundo mientras el micrositio está abierto
 function pantallasDe(m) { return mundo.pantallas.filter((pt) => (pt.L?.m || pt.L?.gran?.m) === m).slice(0, 6); }
@@ -973,6 +1004,7 @@ function htmlMetricas(m) {
   return `<h3>Métricas de ${esc(m.nombre)}</h3>
     <div class="metricas">${fila("Entradas", r.entradas)}${fila("Visitantes distintos", r.visitantes)}${fila("Tiempo promedio", duracion(r.promedio))}${fila("Tiempo acumulado", duracion(r.ms))}</div>
     <div class="metricas clics">${Object.entries(CLICS).map(([k, t]) => fila(t, r.clics[k] || 0)).join("")}</div>
+    <h3>De dónde entran</h3><div class="metricas">${Object.entries(r.origen).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([z, n]) => fila(esc(z.split("/").pop().replace(/_/g, " ")), n)).join("") || fila("Sin datos", 0)}</div>
     <p class="nota">Demo: cuenta solo las visitas de este navegador. El local cuenta desde su portal (el frente con su piso de travertino).</p>`;
 }
 
@@ -1192,6 +1224,7 @@ function cuadro(ahora) {
   venados.update(dt, yo.g.position, milagro.levita);
   fauna.update(dt, yo.g.position, milagro.levita);
   mapaches.update(dt, yo.g.position, yo.corre);
+  pantallasAgenda();
   palomas.update(dt, yo.g.position, milagro.levita);
   // cerca de una casa de 3 pisos, de vez en cuando llegan de repente unas palomas a su azotea (de noche, sin colibríes, más seguido)
   { const p = yo.g.position, G = mundo.grandes.find((G) => Math.hypot(p.x - G.x, p.z - G.z) < 45);

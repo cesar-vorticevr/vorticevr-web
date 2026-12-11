@@ -489,3 +489,22 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .md-marcas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .mis-datos .acciones, .confirmar .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .mis-datos .acciones .btn, .confirmar .acciones .btn { flex: 1 1 160px; min-height: 46px; }
+
+/* agenda del Summit (11 dic 2026): ventana con todos los eventos, hora de México y la del visitante */
+.agenda-modal #modal-caja { width: min(900px, 100%); }
+.agenda-v .ag-sup { display: block; font-family: Cinzel, serif; font-size: .72rem; letter-spacing: .3em; text-transform: uppercase; color: var(--oro); }
+.agenda-v h2 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .05em; font-size: 1.7rem; margin: 2px 0 6px; }
+.agenda-v h3 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .04em; font-size: 1rem; margin: 20px 0 8px; color: #8a6a32; }
+.ag-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.ag-filtros button { padding: 10px 16px; min-height: 44px; border-radius: 14px; font-family: Cinzel, serif; font-weight: 600; font-size: .78rem; letter-spacing: .04em; background: #fff; border: 1px solid rgba(201, 162, 90, .45); color: var(--tinta); }
+.ag-filtros button.activo { color: #fff9ec; background: linear-gradient(170deg, #d3ad62, #a8813e); border-color: #b48c44; }
+.ag-lista { display: grid; gap: 8px; }
+.ag-ev { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; padding: 12px 16px; border-radius: 14px; background: rgba(255, 255, 255, .78); border: 1px solid rgba(201, 162, 90, .4); }
+.ag-ev.vivo { background: rgba(201, 162, 90, .16); border-color: var(--oro); }
+.ag-hora b { display: block; font-family: Cinzel, serif; font-weight: 600; font-size: 1.15rem; }
+.ag-hora small { display: block; color: var(--suave); font-size: .85rem; }
+.ag-hora .ag-vivo { color: #b0392b; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: .72rem; }
+.ag-txt b { display: block; font-size: 1.05rem; font-weight: 600; }
+.ag-txt span { color: var(--suave); }
+.ag-txt .enlace { color: color-mix(in srgb, var(--c) 80%, black); font-weight: 600; }
+@media (max-width: 600px) { .ag-ev { grid-template-columns: 1fr; gap: 4px; } .ag-hora { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .ag-filtros button { flex: 1 1 auto; } }
