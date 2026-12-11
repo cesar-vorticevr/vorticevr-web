@@ -1928,13 +1928,47 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   const fondoMar = new THREE.Mesh(new THREE.CircleGeometry(420, 48), new THREE.MeshBasicMaterial({ color: "#3f8fa3" }));
   fondoMar.rotation.x = -Math.PI / 2; fondoMar.position.y = -4.6; scene.add(fondoMar);
-  // el agua es un plano con un hueco del tamaño de la isla (así no tapa el auditorio, que está más abajo que el mar)
-  const formaMar = new THREE.Shape(), hueco = new THREE.Path();
-  for (let i = 0; i <= 96; i++) { const t = (i / 96) * Math.PI * 2; i ? formaMar.lineTo(420 * Math.cos(t), 420 * Math.sin(t)) : formaMar.moveTo(420, 0); }
-  for (let i = 0; i <= 256; i++) { const t = (i / 256) * Math.PI * 2, r = COSTA(t) - 0.5, x = r * Math.cos(t), y = -r * Math.sin(t); i ? hueco.lineTo(x, y) : hueco.moveTo(x, y); }
-  formaMar.holes.push(hueco);
-  const mar = new THREE.Mesh(new THREE.ShapeGeometry(formaMar), aguaViva(new THREE.MeshStandardMaterial({ color: "#6cc0cf", transparent: true, opacity: 0.74, depthWrite: false }), 0.45, 1.2));
-  mar.rotation.x = -Math.PI / 2; mar.position.y = MAR; mar.renderOrder = 1; scene.add(mar);
+  // el mar (11 dic 2026, César: "no hay olas"): malla en anillo de la costa hacia afuera (más densa junto a la orilla), con
+  // oleaje suave que sube y baja (casi nada en la orilla, ~30 cm mar adentro) y espuma: una línea donde el agua toca la arena y
+  // franjas que llegan a la playa. El atributo `orilla` es la distancia a la costa (negativo, tierra adentro, bajo la arena).
+  // El hueco del agua empieza 2.5 m tierra adentro: ahí la arena siempre queda arriba del agua y no se ve el borde.
+  function geoMar() {
+    const NA = ligero ? 192 : 288, NR = ligero ? 34 : 48, pos = [], dist = [], idx = [];
+    for (let i = 0; i <= NA; i++) {
+      const t = (i / NA) * Math.PI * 2, c = COSTA(t), r0 = c - 2.5;
+      for (let j = 0; j <= NR; j++) { const u = j / NR, r = r0 + (430 - r0) * u * u; pos.push(r * Math.cos(t), 0, r * Math.sin(t)); dist.push(r - c); }
+    }
+    for (let i = 0; i < NA; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }   // de cara hacia arriba
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("orilla", new THREE.Float32BufferAttribute(dist, 1));
+    g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  function olasYEspuma(m) {
+    const antes = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      antes(sh, r);
+      sh.vertexShader = "attribute float orilla;\nvarying float vOr;\nuniform float uT;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        vOr = orilla;
+        { vec2 wp = (modelMatrix * vec4(transformed, 1.0)).xz;
+          float amp = mix(0.03, 0.3, smoothstep(3.0, 40.0, orilla));
+          transformed.y += amp * (sin(dot(wp, vec2(0.11, 0.06)) + uT * 0.8) * 0.55 + sin(dot(wp, vec2(-0.05, 0.15)) + uT * 1.15) * 0.3 + sin(dot(wp, vec2(0.21, -0.17)) + uT * 1.7) * 0.15);
+          transformed.y += 0.035 * sin(orilla * 1.2 + uT * 1.2) * (1.0 - smoothstep(0.0, 8.0, orilla)); }`);
+      sh.fragmentShader = `varying float vOr;
+        float hEs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float rEs(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hEs(i), hEs(i + vec2(1, 0)), f.x), mix(hEs(i + vec2(0, 1)), hEs(i + vec2(1, 1)), f.x), f.y); }
+        ` + sh.fragmentShader.replace("#include <alphamap_fragment>", `#include <alphamap_fragment>
+        { float rr = rEs(vMundo.xz * 0.9) * 0.6 + rEs(vMundo.xz * 2.7 + uT * 0.2) * 0.4;
+          float borde = smoothstep(-1.6, -0.6, vOr) * (1.0 - smoothstep(0.2, 1.6 + rr * 1.2, vOr));          // donde el agua toca la arena
+          float llega = sin(vOr * 1.25 + uT * 1.2 + rr * 2.0) * 0.5 + 0.5;                                      // franjas que llegan a la orilla
+          float franjas = smoothstep(0.72, 0.95, llega) * (1.0 - smoothstep(0.5, 7.0, vOr)) * smoothstep(-0.5, 0.5, vOr) * smoothstep(0.35, 0.7, rr);
+          float espuma = clamp(borde * (0.55 + rr * 0.45) + franjas * 0.75, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 1.0), espuma);
+          diffuseColor.a = max(diffuseColor.a, espuma * 0.95); }`);
+    };
+    return m;
+  }
+  const mar = new THREE.Mesh(geoMar(), olasYEspuma(aguaViva(new THREE.MeshStandardMaterial({ color: "#6cc0cf", transparent: true, opacity: 0.74, depthWrite: false }), 0.45, 1.2)));
+  mar.position.y = MAR; mar.renderOrder = 1; mar.frustumCulled = false; scene.add(mar);
   // cielo (11 dic 2026, César: las nubes de bloques se veían chafas): el degradado del momento del día más nubes dibujadas en el
   // sombreador (ruido fractal proyectado en un techo de nubes, más espesas hacia el horizonte, que avanzan despacio con el viento),
   // iluminadas del lado del sol, y el disco del sol con su resplandor, que cruza el cielo con la hora real (ciclo.js pone uSol).
