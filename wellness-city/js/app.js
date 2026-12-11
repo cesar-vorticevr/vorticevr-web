@@ -17,6 +17,7 @@ import { crearColibries } from "./colibries.js";
 import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
 import { crearLuz } from "./luz.js";
 import { crearMetricas } from "./metricas.js";
+import { crearBuzon } from "./buzon.js";
 const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -747,10 +748,12 @@ function htmlContacto(m) {
   return `<div class="tarjeta-marca">
       <div><small>Correo</small><b>${esc(c.correo)}</b></div><div><small>WhatsApp</small><b>${esc(c.whatsapp)}</b></div>
       <div><small>Sitio</small><b>${esc(c.web)}</b></div><div><small>Instagram</small><b>${esc(c.instagram)}</b></div></div>
-    <div class="k-acciones"><button class="btn" data-canal="whatsapp" data-txt="su WhatsApp">Escribir por WhatsApp</button><button class="btn sec" data-canal="correo" data-txt="un correo">Enviar correo</button><button class="btn sec" data-canal="instagram" data-txt="su Instagram">Instagram</button><button class="btn sec" data-canal="web" data-txt="su sitio">Sitio web</button></div>
+    <button class="btn k-buzon" data-buzon="${m.id}">Escribir a la marca aquí</button>
+    <div class="k-acciones"><button class="btn sec" data-canal="whatsapp" data-txt="su WhatsApp">Escribir por WhatsApp</button><button class="btn sec" data-canal="correo" data-txt="un correo">Enviar correo</button><button class="btn sec" data-canal="instagram" data-txt="su Instagram">Instagram</button><button class="btn sec" data-canal="web" data-txt="su sitio">Sitio web</button></div>
     <div id="k-zona"></div>`;
 }
 function enlazarCanales(caja, m) {
+  $$("[data-buzon]", caja).forEach((b) => (b.onclick = () => buzon.escribirA(b.dataset.buzon)));
   $$("[data-canal]", caja).forEach((b) => (b.onclick = () => { metricas.clic(`contacto_${b.dataset.canal}`, m.id); aviso(`Demo: en la versión real se abre ${b.dataset.txt} (${m.nombre})`); }));
 }
 // lo de abajo de los datos de la marca: si ya tiene tu tarjeta y el interruptor del permiso
@@ -831,7 +834,8 @@ function verAgenda(diaSel = null) {
   metricas.clic("agenda");
   const todos = agendaSummit(MARCAS, EVENTOS), tz = tuZona(), otra = !mismaHora(tz), ahora = Date.now();
   const dias = []; todos.forEach((e) => { const d = dias.at(-1); if (d && d.dia === e.diaLargo) d.ev.push(e); else dias.push({ dia: e.diaLargo, corto: e.diaMx, ev: [e] }); });
-  const dSel = dias.find((d) => d.dia === diaSel) || dias[0];
+  const mios = todos.filter((e) => agendado(claveEv(e))), verMios = diaSel === "mis";
+  const dSel = verMios ? null : dias.find((d) => d.dia === diaSel) || dias[0];
   // destacados: lo que está en vivo; si nada, lo siguiente del escenario y lo siguiente en un local
   const vivos = todos.filter((e) => e.vivo), destacados = vivos.length ? vivos.slice(0, 2) : [todos.find((e) => e.transmite), todos.find((e) => !e.transmite)].filter(Boolean).sort((a, b) => a.t - b.t);
   const tarjeta = (e) => `<article class="agd-card${e.vivo ? " vivo" : ""}" style="--c:${e.marca?.color || "#a8813e"}">
@@ -839,18 +843,18 @@ function verAgenda(diaSel = null) {
       <div class="agd-hora">${esc(e.horaMx)}<small>hora de México${e.tuHora ? ` · ${esc(e.tuHora)} tu hora` : ""}</small></div>
       <h3>${esc(e.titulo)}</h3>
       ${e.marca ? `<p class="agd-presenta">${medallon(e.marca)}<span>Presenta<b>${esc(e.marca.nombre)}</b></span></p>` : ""}
-      <div class="agd-acc"><button class="btn" data-ir-ev="${todos.indexOf(e)}">${e.vivo ? "Ir a verlo" : e.transmite ? "Ir al auditorio" : "Ir al local"}</button>${e.marca ? `<button class="btn sec" data-marca="${e.marca.id}">Página de la marca</button>` : ""}</div>
+      <div class="agd-acc">${btnAgendar(e, "agd-ag")}<button class="btn" data-ir-ev="${todos.indexOf(e)}">${e.vivo ? "Ir a verlo" : e.transmite ? "Ir al auditorio" : "Ir al local"}</button>${e.marca ? `<button class="btn sec" data-marca="${e.marca.id}">Página de la marca</button>` : ""}</div>
     </article>`;
   const item = (e) => `<li class="agd-item${e.vivo ? " vivo" : ""}${e.t + 3600000 < ahora ? " paso" : ""}" style="--c:${e.marca?.color || "#a8813e"}">
       <span class="agd-t">${esc(e.horaMx)}${e.tuHora ? `<small>${esc(e.tuHora)}</small>` : ""}</span><i class="agd-punto"></i>
-      <button class="agd-txt" data-ir-ev="${todos.indexOf(e)}">${e.vivo ? '<em>En vivo</em>' : ""}<b>${esc(e.titulo)}</b><span>${e.marca ? esc(e.marca.nombre) : "Wellness Business Summit"}${e.transmite ? "" : " · en su local"}</span></button></li>`;
+      <button class="agd-txt" data-ir-ev="${todos.indexOf(e)}">${e.vivo ? '<em>En vivo</em>' : ""}<b>${esc(e.titulo)}</b><span>${e.marca ? esc(e.marca.nombre) : "Wellness Business Summit"}${e.transmite ? "" : " · en su local"}</span></button>${btnAgendar(e, "mini")}</li>`;
   const col = (titulo, lista) => `<section class="agd-col"><h4>${titulo}</h4>${lista.length ? `<ol class="agd-linea">${lista.map(item).join("")}</ol>` : '<p class="vacio">Nada este día.</p>'}</section>`;
   const caja = modal(`<div class="agd">
       <header class="agd-top"><small>Wellness Business Summit</small><h2>Agenda</h2>
         <p>Hora de México${otra ? ` · también en tu hora (${esc(tz.split("/").pop().replace(/_/g, " "))})` : ""} · lo del auditorio se ve igual en el escenario chico</p></header>
       <div class="agd-dest">${destacados.map(tarjeta).join("")}</div>
-      <nav class="agd-dias">${dias.map((d) => `<button data-dia="${esc(d.dia)}" class="${d === dSel ? "activo" : ""}">${esc(d.corto)}<small>${d.ev.length} eventos</small></button>`).join("")}</nav>
-      ${dSel ? `<div class="agd-cols">${col("Auditorio y escenario chico", dSel.ev.filter((e) => e.transmite))}${col("En los locales", dSel.ev.filter((e) => !e.transmite))}</div>` : '<p class="vacio">No hay eventos en los próximos días.</p>'}
+      <nav class="agd-dias"><button data-dia="mis" class="agd-mis${verMios ? " activo" : ""}">Mis eventos<small>${mios.length} agendados</small></button>${dias.map((d) => `<button data-dia="${esc(d.dia)}" class="${d === dSel ? "activo" : ""}">${esc(d.corto)}<small>${d.ev.length} eventos</small></button>`).join("")}</nav>
+      ${verMios ? (mios.length ? `<ol class="agd-linea agd-solo">${mios.map((e) => item({ ...e, horaMx: `${e.diaMx} · ${e.horaMx}` })).join("")}</ol>` : '<p class="vacio">Todavía no agendas eventos. Toca «Agendar» en uno y te avisamos arriba 10 minutos antes y cuando empiece.</p>') : dSel ? `<div class="agd-cols">${col("Auditorio y escenario chico", dSel.ev.filter((e) => e.transmite))}${col("En los locales", dSel.ev.filter((e) => !e.transmite))}</div>` : '<p class="vacio">No hay eventos en los próximos días.</p>'}
       <p class="nota">Demo: eventos de ejemplo. En la versión real los sube el organizador y cada marca desde su portal.</p></div>`, "completo agenda-modal");
   $$("[data-dia]", caja).forEach((b) => (b.onclick = () => { verAgenda(b.dataset.dia); const n = $(".agd-dias"); n && n.scrollIntoView({ block: "start" }); }));
   $$("[data-ir-ev]", caja).forEach((b) => (b.onclick = () => irAEvento(todos[+b.dataset.irEv])));
@@ -917,7 +921,7 @@ function vivos(caja) {
 function micrositio(m, sec = "inicio", sel = null) {
   soltarVideos(); metricas.clic(`micrositio_${sec}`, m.id);
   const ag = (m.agenda || []).map((ev) => ({ ...ev, ...fechaEvento(ev) }));
-  const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Isla Yaxché</span></div>`;
+  const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><div><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Isla Yaxché</span></div>${btnAgendar(`${instanteMx(ev.dia, ev.h)}|${ev.titulo}`)}</div>`;
   const prodHtml = (lista) => lista.map((p) => `<button class="cat-item" data-p="${p.id}"><img src="${imagen(m, p, 240)}" alt="" loading="lazy"><b>${esc(p.nombre)}</b><small>${esc(p.precio)}</small></button>`).join("");
   const cartel = (it, w = 600, h = 400) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, w, h); dibujarCartel(g, it, m, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.85); };
   const pts = pantallasDe(m); if (sel?.pt && !pts.includes(sel.pt)) pts.unshift(sel.pt);
@@ -1102,6 +1106,9 @@ function abrirIr(pestana = "lugares", q = "") {
   const bus = $("#ir-buscar", caja); if (bus) { bus.oninput = (e) => { const v = e.target.value, pos = e.target.selectionStart; abrirIr("marcas", v); const nb = $("#ir-buscar"); nb.focus(); nb.setSelectionRange(pos, pos); }; if (!tactil) bus.focus(); }
 }
 $("#ir").onclick = () => abrirIr();
+// buzón: escribir a las marcas y a los organizadores (js/buzon.js)
+const buzon = crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarjeta,
+  alNuevo: (n) => notificar({ titulo: n > 1 ? `Tienes ${n} mensajes nuevos` : "Tienes un mensaje nuevo", texto: "En tu buzón del Wellness Business Summit", boton: "Ver", fn: () => buzon.abrir() }) });
 
 const PREGUNTAS = [
   ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
@@ -1116,6 +1123,7 @@ const PREGUNTAS = [
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
   ["¿Qué hay hoy?", () => htmlHoy()],
   ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio.</p>`],
+  ["Escribir a los organizadores", () => { setTimeout(() => buzon.escribirA("summit"), 0); return "<p>Te abro el buzón de los organizadores…</p>"; }],
   ["¿A dónde puedo ir?", () => `<p>Toca un lugar y te llevo:</p>${botonesDestino()}`],
 ];
 function hablarAurora(i = -1) {
@@ -1128,9 +1136,60 @@ function hablarAurora(i = -1) {
   conDestinos(caja); enlazarHoy(caja);
 }
 // lo de hoy (hora de México): lo que está en vivo o lo que sigue, en grande, y la tabla del día; botón a toda la agenda
+// ---------- Mi agenda (11 dic 2026, César: "que también puedas agendar eventos... y que te salga una notificación arriba") ----------
+// Agendas un evento desde la agenda, Aurora, las anfitrionas o la página de la marca; te avisa arriba 10 minutos antes y cuando
+// empieza, con botón para ir. Se guarda en este dispositivo (wcb-mi-agenda, wcb-avisados).
+const K_MIA = "wcb-mi-agenda";
+const miAgenda = () => leer(K_MIA, []);
+const claveEv = (e) => `${e.t}|${e.titulo}`;
+const agendado = (k) => miAgenda().includes(k);
+const ICONO_CAMPANA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.6H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+function btnAgendar(e, clase = "") {
+  const k = typeof e === "string" ? e : claveEv(e), on = agendado(k);
+  return `<button type="button" class="agendar ${clase}${on ? " on" : ""}" data-agendar="${esc(k)}" aria-pressed="${on}" title="${on ? "Quitar de mi agenda" : "Agendar: te avisamos antes de que empiece"}">${ICONO_CAMPANA}<span>${on ? "Agendado" : "Agendar"}</span></button>`;
+}
+const eventoDe = (k) => agendaSummit(MARCAS, EVENTOS).find((e) => claveEv(e) === k);
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-agendar]"); if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const k = b.dataset.agendar, l = miAgenda(), on = !l.includes(k);
+  localStorage.setItem(K_MIA, JSON.stringify(on ? [...l, k] : l.filter((x) => x !== k)));
+  document.querySelectorAll("[data-agendar]").forEach((x) => { if (x.dataset.agendar !== k) return; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); x.querySelector("span").textContent = on ? "Agendado" : "Agendar"; });
+  const n = miAgenda().length; document.querySelectorAll(".agd-mis small").forEach((x) => (x.textContent = `${n} agendados`));
+  const e = eventoDe(k); metricas.clic(on ? "agendar" : "desagendar", e?.marca?.id);
+  if (on) aviso(e ? `Agendado: ${e.titulo}. Te avisamos 10 minutos antes.` : "Agendado. Te avisamos 10 minutos antes.", 3200);
+}, true);
+// el aviso de arriba (evento o mensaje): vidrio con filete de oro, con un botón; se va solo o con la ×
+function notificar({ titulo, texto, boton, fn, ms = 14000 }) {
+  let cont = $("#notis"); if (!cont) { cont = document.createElement("div"); cont.id = "notis"; cont.className = "notis"; cont.setAttribute("aria-live", "polite"); document.body.appendChild(cont); }
+  const el = document.createElement("div"); el.className = "noti";
+  el.innerHTML = `<span class="noti-ico">${ICONO_CAMPANA}</span><div><b>${esc(titulo)}</b><small>${esc(texto)}</small></div>${boton ? `<button class="btn">${esc(boton)}</button>` : ""}<button class="noti-x" aria-label="Cerrar">✕</button>`;
+  const fuera = () => { el.classList.add("fuera"); setTimeout(() => el.remove(), 400); };
+  if (boton) $(".btn", el).onclick = () => { fuera(); fn && fn(); };
+  $(".noti-x", el).onclick = fuera;
+  cont.prepend(el); while (cont.children.length > 3) cont.lastChild.remove();
+  try { navigator.vibrate?.(60); } catch {}
+  setTimeout(fuera, ms);
+}
+function revisarMiAgenda() {
+  const l = miAgenda(); if (!l.length) return;
+  const avisados = leer("wcb-avisados", []), ahora = Date.now();
+  agendaSummit(MARCAS, EVENTOS).forEach((e) => {
+    const k = claveEv(e); if (!l.includes(k)) return;
+    const falta = e.t - ahora, tipo = falta <= 60000 && falta > -15 * 60000 ? "ya" : falta <= 600000 && falta > 60000 ? "10" : null;
+    if (!tipo || avisados.includes(`${k}|${tipo}`)) return;
+    avisados.push(`${k}|${tipo}`); if (tipo === "ya") avisados.push(`${k}|10`);
+    notificar({ titulo: tipo === "ya" ? `Empieza ahora: ${e.titulo}` : `En ${Math.max(1, Math.round(falta / 60000))} min: ${e.titulo}`,
+      texto: `${e.marca ? `${e.marca.nombre} · ` : ""}${e.lugarTxt}`, boton: e.transmite ? "Ir al auditorio" : "Ir al local", fn: () => { cerrarModal(); irAEvento(e); }, ms: 20000 });
+    metricas.clic("aviso_evento", e.marca?.id);
+  });
+  localStorage.setItem("wcb-avisados", JSON.stringify(avisados.slice(-300)));
+}
+setInterval(revisarMiAgenda, 20000); setTimeout(revisarMiAgenda, 4000);
+
 function htmlHoy() {
   const todos = agendaSummit(MARCAS, EVENTOS), sig = todos[0], hoy = todos.filter((e) => e.diaMx === "Hoy" && e !== sig);
-  const fila = (e) => `<div class="ag-ev${e.vivo ? " vivo" : ""}"><div class="ag-hora"><b>${esc(e.horaMx)}</b>${e.vivo ? "<small class=\"ag-vivo\">En vivo</small>" : ""}${e.tuHora ? `<small>${esc(e.tuHora)} tu hora</small>` : ""}</div><div class="ag-txt"><b>${esc(e.titulo)}</b><span>${e.marca ? `Presenta ${esc(e.marca.nombre)} · ` : ""}${esc(e.lugarTxt)}</span></div></div>`;
+  const fila = (e) => `<div class="ag-ev${e.vivo ? " vivo" : ""}"><div class="ag-hora"><b>${esc(e.horaMx)}</b>${e.vivo ? "<small class=\"ag-vivo\">En vivo</small>" : ""}${e.tuHora ? `<small>${esc(e.tuHora)} tu hora</small>` : ""}</div><div class="ag-txt"><b>${esc(e.titulo)}</b><span>${e.marca ? `Presenta ${esc(e.marca.nombre)} · ` : ""}${esc(e.lugarTxt)}</span></div>${btnAgendar(e, "mini")}</div>`;
   return `${sig ? `<p class="hoy-ya">${sig.vivo ? "Ahora mismo, en vivo" : `Lo que sigue · ${esc(sig.diaMx)}, ${esc(sig.horaMx)} hora de México`}</p><div class="ag-lista">${fila(sig)}</div>` : ""}
     ${hoy.length ? `<p class="hoy-ya">Más tarde, hoy</p><div class="ag-lista">${hoy.map(fila).join("")}</div>` : sig?.diaMx === "Hoy" ? "" : `<p>Hoy ya no hay más eventos. Mañana seguimos.</p>`}
     <p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>
@@ -1342,3 +1401,14 @@ requestAnimationFrame(cuadro);
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
 if (prueba) window.__wc = { mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+
+// Sin zoom en el celular (11 dic 2026, César: "a veces cuando avanzo en el celular me hace zoom"): Safari ignora
+// user-scalable=no, así que se frena el pellizco (dos dedos, p. ej. joystick + girar cámara) y el doble toque.
+["gesturestart", "gesturechange", "gestureend"].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+{ let ultimo = 0;
+  document.addEventListener("touchend", (e) => {
+    const t = Date.now();
+    if (t - ultimo < 300 && !e.target.closest("input, textarea, select, [contenteditable]")) e.preventDefault();   // doble toque = zoom
+    ultimo = t;
+  }, { passive: false }); }
