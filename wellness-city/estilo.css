@@ -773,3 +773,22 @@ input, textarea, select { font-size: max(16px, 1em); }
 @media (max-width: 560px) {
   .chat-panel { left: 8px; right: 8px; width: auto; bottom: auto; top: calc(env(safe-area-inset-top) + 64px); height: min(52vh, 420px); }
 }
+
+/* Identidad del Wellness Business Summit (11 dic 2026, César eligió el sello WBS con hojas de ceiba; sin «Isla Yaxché» en el logo).
+   La letra Cinzel va guardada en el proyecto (fuentes/Cinzel.ttf, licencia OFL) para que el logo quede siempre igual. */
+@font-face { font-family: "Cinzel"; src: url("fuentes/Cinzel.ttf") format("truetype"); font-weight: 400 900; font-display: swap; }
+.cargando { background: radial-gradient(ellipse 70% 60% at 50% 42%, #2f4a3a 0%, #1f2e26 62%, #17231d 100%); color: #f4ecdf; gap: 4px; }
+.carga-sello { width: min(180px, 42vw); height: auto; margin-bottom: 18px; filter: drop-shadow(0 0 28px rgba(232, 204, 138, .35)); animation: sello 3.2s ease-in-out infinite alternate; }
+@keyframes sello { from { transform: translateY(4px); filter: drop-shadow(0 0 18px rgba(232, 204, 138, .25)); } to { transform: translateY(-4px); filter: drop-shadow(0 0 34px rgba(232, 204, 138, .5)); } }
+.cargando b { font-family: Cinzel, serif; font-weight: 600; font-size: clamp(1.25rem, 4.6vw, 2.3rem); letter-spacing: .14em; text-transform: uppercase; color: #f1dfb4; }
+.cargando small { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.15rem; letter-spacing: .02em; text-transform: none; color: #e9dfcc; }
+.carga-pista { position: relative; width: min(300px, 70vw); height: 12px; margin-top: 22px; background: none; overflow: visible; }
+.carga-pista::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 1px; background: rgba(232, 204, 138, .35); }
+.carga-pista i { position: absolute; left: 0; right: 0; top: 4px; height: 3px; border-radius: 2px; background: #e8cc8a; }
+.carga-pista span { position: absolute; left: 50%; top: 1px; width: 9px; height: 9px; margin-left: -4.5px; transform: rotate(45deg); background: #e8cc8a; }
+.carga-frase { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.12rem; color: #e9dfcc; margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .carga-sello { animation: none; } }
+.logo { display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 7px; font-family: Cinzel, serif; font-weight: 600; font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; }
+.logo img { width: 34px; height: 34px; flex: none; }
+.logo small { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: .82rem; letter-spacing: .02em; text-transform: none; color: #8a6a32; }
+@media (max-width: 560px) { .logo { font-size: .68rem; } .logo img { width: 28px; height: 28px; } }

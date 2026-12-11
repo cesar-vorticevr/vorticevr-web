@@ -1112,7 +1112,7 @@ function abrirIr(pestana = "lugares", q = "") {
   activarAudio();
   const conLugar = MARCAS.filter((m) => puertaDe(m)), t = q.trim().toLowerCase();
   const lista = conLugar.filter((m) => !t || `${m.nombre} ${m.giro}`.toLowerCase().includes(t));
-  const caja = modal(`<div class="ir-lujo"><small>Isla Yaxché</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>
+  const caja = modal(`<div class="ir-lujo"><small>Wellness Business Summit</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>
       <nav class="ir-tabs"><button data-tab="lugares" class="${pestana === "lugares" ? "activo" : ""}">Lugares</button><button data-tab="marcas" class="${pestana === "marcas" ? "activo" : ""}">Marcas · ${conLugar.length}</button></nav>
       ${pestana === "lugares" ? botonesDestino() : `<input id="ir-buscar" type="search" placeholder="Busca una marca o lo que vende" aria-label="Buscar marca" value="${esc(q)}">
         <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}">${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>`}
@@ -1403,7 +1403,7 @@ requestAnimationFrame(cuadro);
 // ---------- pantalla de entrada: no se quita hasta que llegan los modelos (así no se ven las figuras de bloques) ----------
 {
   const barra = $("#carga-barra"), frase = $("#carga-frase");
-  const FRASES = ["Despertando al árbol de la vida…", "Llamando a los venados guardianes…", "Encendiendo las pantallas…", "Abriendo el muelle…", "Preparando la Isla Yaxché…"];
+  const FRASES = ["Despertando al árbol de la vida…", "Llamando a los venados guardianes…", "Encendiendo las pantallas…", "Abriendo el muelle…", "Preparando el Summit…"];
   let k = 0; const giro = setInterval(() => { frase.textContent = FRASES[++k % FRASES.length]; }, 2200);
   let pedidos = 0, listos = 0, avance = 0;
   THREE.DefaultLoadingManager.onStart = (u, l, t) => { pedidos = Math.max(pedidos, t); };

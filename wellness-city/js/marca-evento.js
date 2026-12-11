@@ -14,7 +14,7 @@ export const fuentesListas = Promise.all(FUENTES.map((f) => document.fonts.load(
 // Logo del Wellness Business Summit (propuesta 4 aprobada por César, 7 dic 2026): ceiba con flores de Metepec, PNG con transparencia
 const LOGO = new Image();
 const logoListo = new Promise((ok) => { LOGO.onload = ok; LOGO.onerror = ok; });
-LOGO.src = new URL("../modelos/locales/texturas/logo-wbs.png", import.meta.url).href;
+LOGO.src = new URL("../modelos/locales/texturas/wbs-sello.png", import.meta.url).href;   // 11 dic 2026: el sello WBS (César)
 const listo = Promise.all([fuentesListas, logoListo]);
 // el símbolo centrado en (x, cy) con lado s; sin el PNG, la ceiba dibujada
 export function simbolo(g, x, cy, s, respaldo = "#2f5a3a") {
@@ -89,7 +89,7 @@ export function logoWBS(g, x, y, w, { color = "#5a3420", sub = true } = {}) {
   ["WELLNESS", "BUSINESS", "SUMMIT"].forEach((t, i) => g.fillText(t, x, y + w * (0.72 + i * 0.17), w));
   if (sub) {
     g.fillRect(x - w * 0.22, y + w * 1.16, w * 0.44, Math.max(1, w * 0.006));
-    g.font = `italic 600 ${w * 0.085}px 'Cormorant Garamond', Georgia, serif`; g.fillText("Isla Yaxché · Vórtice VR", x, y + w * 1.25, w);
+    g.font = `italic 600 ${w * 0.085}px 'Cormorant Garamond', Georgia, serif`; g.fillText("Un evento de Vórtice VR", x, y + w * 1.25, w);
   }
 }
 

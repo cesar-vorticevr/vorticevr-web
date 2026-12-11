@@ -2369,8 +2369,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const m = new THREE.Mesh(portal(H), matMuro); m.position.set(0, Y, z); m.castShadow = m.receiveShadow = sombras; m.userData.est = true; scene.add(m);
       [-1, 1].forEach((sd) => solidoInv(scene, 0.5, 0.6, sd * 2.37, z));
       if (i === 0) {   // el portal de llegada lleva el nombre, de los dos lados
-        placa("Wellness Business Summit  ·  Isla Yaxché", scene, 0, Y + H - 0.25, z + 0.31, 3.9, { color: "#7a5a3c", tam: 70 });
-        placa("Isla Yaxché  ·  Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
+        placa("Wellness Business Summit", scene, 0, Y + H - 0.25, z + 0.31, 3.9, { color: "#7a5a3c", tam: 70 });
+        placa("Un evento de Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
       }
       // mantas de patrocinador (9:16) colgadas del dintel junto a cada pilar, por los dos lados; el centro queda libre
       [-1, 1].forEach((sd) => {
@@ -2620,7 +2620,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       }).catch(() => placa(lineas.map((l) => l[0]).join(" "), L, 0, 1.4, 0.4, ancho - 1, { color: "#8a6a2a", peso: 700, tam: 120 }));
       return L;
     };
-    monumento(-17.5, 106, 0.5, [["YAXCHÉ", 1.45, 0.56], ["ISLA", 0.8, 2.3]], 9.2);
+    // (11 dic 2026, César: sin «Isla Yaxché» en la marca) a la izquierda, el sello WBS de pie: disco de caliza con canto de oro y el sello por las dos caras
+    { const S = monumento(-17.5, 106, 0.5, [], 7.4), R = 3.2, Y0 = 0.55 + R;
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.5, 64), [new THREE.MeshStandardMaterial({ color: "#d7b56a", metalness: 0.85, roughness: 0.3 }), matMuro, matMuro]);
+      disco.rotation.x = Math.PI / 2; disco.position.set(0, Y0, 0.15); disco.castShadow = sombras; S.add(disco);
+      const tx = new THREE.TextureLoader().load(new URL("../modelos/locales/texturas/wbs-sello.png", import.meta.url).href); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+      const mt = new THREE.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: 0.05, metalness: 0.6, roughness: 0.35, emissive: "#b8862e", emissiveMap: tx, emissiveIntensity: 0.18, polygonOffset: true, polygonOffsetFactor: -2 });
+      [1, -1].forEach((k) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(R * 1.86, R * 1.86), mt); p.position.set(0, Y0, 0.15 + k * 0.26); if (k < 0) p.rotation.y = Math.PI; S.add(p); }); }
     monumento(17.5, 106, -0.5, [["WELLNESS", 1.05, 1.85], ["BUSINESS SUMMIT", 0.58, 0.62]], 10.2);
     // «Umbral del agua» (10 dic 2026, concepto aprobado por César: la llegada estorbaba y no había asombro): donde el muelle llega a
     // la arena, un solo arco alto y delgado de caliza con filete de oro que enmarca al árbol de la vida completo; arriba, el medallón
