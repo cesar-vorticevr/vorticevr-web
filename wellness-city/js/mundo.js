@@ -643,7 +643,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const matEv = new THREE.MeshBasicMaterial({ map: ev.tex, toneMapped: false, fog: false });
   function pantallaEvento(padre, w, x, y, z) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, (w * 9) / 16), matEv);
-    m.position.set(x, y, z); padre.add(m); m.userData = { tipo: "evento" }; clic.push(m); m.visible = false; return m;
+    m.position.set(x, y, z); padre.add(m); m.userData = { tipo: "evento", cv: ev.canvas }; clic.push(m); m.visible = false; return m;
   }
 
   // (la fachada de Meshy de los escenarios se quitó el 11 dic 2026: ahora es el proscenio en código; FACHADA solo da la altura de la pantalla)
@@ -2225,7 +2225,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
         .forEach(([dx, dz, tipo, e]) => { const [x, z] = en(dx, dz); lujo.push({ tipo, x, z, y: 0.35, e }); });
       lujo.push({ tipo: "pachira", x: s * 10.8, z: -8.6, e: 3.2 }, { tipo: "pachira", x: s * 11.6, z: -6.4, e: 2.6 });   // detrás de las alas del proscenio
     });
-    [-5.5, -4.5, 4.5, 5.5].forEach((x) => lujo.push({ tipo: "helecho", x, z: -5.7, y: 0.65, e: 1.5 }));   // en la tarima, al pie del pórtico, sin tapar la pantalla
+    // (11 dic 2026, César: los helechos de la tarima tapaban la publicidad de las alas: se quitaron)
     plantas(spotG, lujo);
     // lámina de agua al frente de la tarima, con capullos flotando (en lugar de palapas y lámparas)
     spotG.updateMatrixWorld(true);

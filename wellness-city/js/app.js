@@ -199,16 +199,18 @@ function camaraSentado(p) {
     if (Math.abs(camera.fov - 50) > 0.1) { camera.fov = 50; camera.updateProjectionMatrix(); }
     yo.g.visible = false; return;
   }
-  const atras = 3.6, alto = 2.1, h = (viendo.ancho * 9) / 16;
-  camera.position.set(p.x + ux * atras, p.y + alto, p.z + uz * atras);
+  // (11 dic 2026, César: la vista estaba muy de arriba) cerca y bajo, sobre tu hombro, viendo hacia arriba todo el escenario:
+  // la pantalla, el arco y la publicidad de las alas
+  const atras = 1.9, alto = 1.25, lado = 0.45, h = (viendo.ancho * 9) / 16;
+  camera.position.set(p.x + ux * atras - uz * lado, p.y + alto, p.z + uz * atras + ux * lado);
   const cy = camera.position.y, D = l + atras;
   // ángulos de lo que tiene que caber: el borde de arriba de la pantalla y, abajo, tu personaje (o el borde de abajo de la pantalla)
-  const arriba = Math.atan2(m.y + h / 2 + h * 0.08 - cy, D);
-  const abajo = Math.atan2(p.y - 0.1 - cy, atras * 0.92);
+  const arriba = Math.atan2(m.y + h / 2 + h * 0.42 - cy, D);   // con el arco de arriba
+  const abajo = Math.atan2(p.y + 0.35 - cy, atras * 0.92);      // tus hombros, no los pies
   const centro = (arriba + abajo) / 2;
-  const hf = 2 * Math.atan((viendo.ancho * 0.6) / D);
+  const hf = 2 * Math.atan((viendo.ancho * 1.05) / D);   // con las alas de los lados
   const porAncho = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect), porAlto = (arriba - abajo) * 1.06;
-  const fov = Math.min(95, Math.max(30, THREE.MathUtils.radToDeg(Math.max(porAncho, porAlto))));
+  const fov = Math.min(80, Math.max(30, THREE.MathUtils.radToDeg(Math.max(porAncho, porAlto))));
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.15; camera.updateProjectionMatrix(); }
   mirarA.set(camera.position.x - ux * Math.cos(centro) * 10, cy + Math.sin(centro) * 10, camera.position.z - uz * Math.cos(centro) * 10);
   camera.lookAt(mirarA);
@@ -345,7 +347,7 @@ function tocar(cx, cy) {
       return enLocal(L, L.ante(u.lado), () => verCartel(L, k));
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
-    if (u.tipo === "evento") return aviso("Eventos en vivo: se transmiten en el auditorio y en el escenario chico");
+    if (u.tipo === "evento") { metricas.clic("pantalla", "evento"); return verGrande({ cv: u.cv, L: { m: null }, evento: true }); }   // como en los locales: la pantalla centrada en grande
   }
   // el suelo tiene desniveles (gradas, playa): se busca el punto en dos pasos
   sueloPlano.constant = -yo.g.position.y;
