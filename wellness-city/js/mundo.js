@@ -748,10 +748,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     instanciar(new THREE.BoxGeometry(paso * 0.95, 0.3, 0.6), matMuro, espinas);
     // la luz: una lámina con orilla suave (canvas) que se suma al color de la losa
     const cv = document.createElement("canvas"); cv.width = 64; cv.height = 128; const x = cv.getContext("2d");
-    const gr = x.createRadialGradient(32, 64, 4, 32, 64, 64); gr.addColorStop(0, "#fff"); gr.addColorStop(0.62, "#eee"); gr.addColorStop(1, "#000");
-    x.fillStyle = gr; x.fillRect(0, 0, 64, 128);
+    // (11 dic 2026, César: el ámbar que llenaba la losa no checaba; "si no es dorado mejor quítalo") solo un filete de luz dorada
+    // alrededor de la orilla de la losa, como si se encendiera el oro
+    x.fillStyle = "#000"; x.fillRect(0, 0, 64, 128);
+    x.shadowColor = "#fff"; x.shadowBlur = 5; x.strokeStyle = "#fff"; x.lineWidth = 3; x.beginPath(); x.roundRect(5, 5, 54, 118, 10); x.stroke();
+    x.shadowBlur = 0; x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = 1; x.beginPath(); x.roundRect(10, 10, 44, 108, 7); x.stroke();
     // la intensidad va en el rojo del color de la instancia y se usa como transparencia: tiñe la losa de oro ámbar (también de día)
-    const matLuzP = new THREE.MeshBasicMaterial({ color: "#f5a43c", alphaMap: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const matLuzP = new THREE.MeshBasicMaterial({ color: "#ecc263", alphaMap: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
     matLuzP.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )\n diffuseColor.a *= vColor.r;\n#endif"); };
     const geoLuz = new THREE.PlaneGeometry(wL - 0.06, dL - 0.06).rotateX(-Math.PI / 2);
     const im = instanciar(geoLuz, matLuzP, luces, false);

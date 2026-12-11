@@ -41,44 +41,68 @@ export function textos(e, tz = tuZona()) {
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-// ---------- la pantalla de la agenda en el mundo: un solo canvas para todas, pasa de página cada 9 s ----------
-const POR_PAGINA = 4;
+// ---------- la pantalla de la agenda en el mundo (11 dic 2026, César: "no se alcanza a ver... resaltar las que serán en ese momento") ----------
+// Un solo canvas para todas. A la izquierda, en grande y con el color de la marca, lo que está en vivo o lo que sigue en el escenario;
+// a la derecha, los 3 siguientes con letra grande, y cada 9 s los 3 que siguen (hasta 9). Pocas cosas y grandes, para leerse de lejos.
+const POR_PAGINA = 3, MAX_LISTA = 9;
+const destacadoDe = (lista) => lista.find((e) => e.vivo) || lista.find((e) => e.transmite) || lista[0] || null;
+const restoDe = (lista) => { const d = destacadoDe(lista); return lista.filter((e) => e !== d).slice(0, MAX_LISTA); };
+export const paginasAgenda = (lista) => Math.max(1, Math.ceil(restoDe(lista).length / POR_PAGINA));
 export function pintarAgenda(g, W, H, lista, pagina) {
   const k = W / 1024, f = (px, fam = "Jost", peso = 500, estilo = "") => `${estilo} ${peso} ${Math.round(px * k)}px ${fam}`;
-  const fondo = g.createLinearGradient(0, 0, 0, H); fondo.addColorStop(0, "#fffaf1"); fondo.addColorStop(1, "#f3e6cf"); g.fillStyle = fondo; g.fillRect(0, 0, W, H);
-  // marco de oro fino y rombos en las esquinas
-  g.strokeStyle = "#c9a25a"; g.lineWidth = 3 * k; g.strokeRect(18 * k, 18 * k, W - 36 * k, H - 36 * k); g.lineWidth = 1 * k; g.strokeRect(26 * k, 26 * k, W - 52 * k, H - 52 * k);
-  [[26, 26], [W / k - 26, 26], [26, H / k - 26], [W / k - 26, H / k - 26]].forEach(([x, y]) => { g.save(); g.translate(x * k, y * k); g.rotate(Math.PI / 4); g.fillStyle = "#c9a25a"; g.fillRect(-6 * k, -6 * k, 12 * k, 12 * k); g.restore(); });
-  g.textAlign = "center"; g.textBaseline = "alphabetic";
-  g.fillStyle = "#a07a34"; g.font = f(19, "Cinzel", 600); g.fillText("W E L L N E S S   B U S I N E S S   S U M M I T", W / 2, 66 * k);
-  g.fillStyle = "#2f2721"; g.font = f(46, "Cinzel", 600); g.fillText("Agenda", W / 2, 118 * k);
+  const fondo = g.createLinearGradient(0, 0, 0, H); fondo.addColorStop(0, "#fffaf1"); fondo.addColorStop(1, "#f1e3c8"); g.fillStyle = fondo; g.fillRect(0, 0, W, H);
+  g.strokeStyle = "#c9a25a"; g.lineWidth = 3 * k; g.strokeRect(14 * k, 14 * k, W - 28 * k, H - 28 * k);
+  // encabezado compacto
+  g.textAlign = "left"; g.textBaseline = "alphabetic";
+  g.fillStyle = "#2f2721"; g.font = f(40, "Cinzel", 600); g.fillText("Agenda", 44 * k, 74 * k);
+  g.fillStyle = "#a07a34"; g.font = f(16, "Cinzel", 600); g.fillText("W E L L N E S S   B U S I N E S S   S U M M I T", 230 * k, 70 * k);
   const tz = tuZona(), otra = !mismaHora(tz);
-  g.fillStyle = "#7d6a58"; g.font = f(23, "Cormorant Garamond", 600, "italic");
-  g.fillText(otra ? `Hora de México · y en tu hora (${ciudad(tz)})` : "Hora de México", W / 2, 150 * k);
-  const pags = Math.max(1, Math.ceil(lista.length / POR_PAGINA)), p = pagina % pags, filas = lista.slice(p * POR_PAGINA, p * POR_PAGINA + POR_PAGINA);
-  const y0 = 168 * k, alto = 72 * k;
-  if (!filas.length) { g.fillStyle = "#7d6a58"; g.font = f(30, "Cormorant Garamond", 600, "italic"); g.fillText("Pronto anunciaremos los siguientes eventos", W / 2, H / 2 + 20 * k); }
+  g.textAlign = "right"; g.fillStyle = "#7d6a58"; g.font = f(21, "Cormorant Garamond", 600, "italic"); g.fillText(otra ? `Hora de México · tu hora: ${ciudad(tz)}` : "Hora de México", W - 44 * k, 70 * k);
+  const d = destacadoDe(lista), resto = restoDe(lista);
+  if (!d) { g.textAlign = "center"; g.fillStyle = "#7d6a58"; g.font = f(34, "Cormorant Garamond", 600, "italic"); g.fillText("Pronto anunciaremos los siguientes eventos", W / 2, H / 2); return; }
+  // --- destacado: tarjeta del color de la marca ---
+  const cx = 44 * k, cy = 100 * k, cw = 440 * k, ch = 408 * k, col = d.marca?.color || "#a8813e";
+  const gr = g.createLinearGradient(cx, cy, cx + cw, cy + ch); gr.addColorStop(0, col); gr.addColorStop(1, mezcla(col, "#1d150c", 0.35));
+  g.fillStyle = gr; redondo(g, cx, cy, cw, ch, 26 * k); g.fill();
+  g.strokeStyle = "rgba(255, 236, 190, .7)"; g.lineWidth = 2 * k; g.stroke();
+  g.fillStyle = "rgba(255, 240, 205, .18)"; g.beginPath(); g.arc(cx + cw - 30 * k, cy + 30 * k, 120 * k, 0, 7); g.fill();
+  g.textAlign = "left"; const px = cx + 30 * k;
+  if (d.vivo) { g.fillStyle = "rgba(255,255,255,.22)"; redondo(g, px, cy + 26 * k, 150 * k, 38 * k, 19 * k); g.fill(); g.fillStyle = "#ff5a4a"; g.beginPath(); g.arc(px + 22 * k, cy + 45 * k, 8 * k, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = f(20, "Cinzel", 700); g.fillText("EN VIVO", px + 40 * k, cy + 52 * k); }
+  else { g.fillStyle = "#fff3d6"; g.font = f(20, "Cinzel", 600); g.fillText(`LO QUE SIGUE · ${d.diaMx.toUpperCase()}`, px, cy + 52 * k); }
+  g.fillStyle = "#fff"; g.font = f(74, "Cinzel", 600); g.fillText(d.horaMx, px, cy + 140 * k);
+  if (d.tuHora && otra) { g.font = f(22, "Jost", 500); g.fillStyle = "#fff3d6"; g.fillText(`Tu hora: ${d.tuHora}`, px, cy + 172 * k); }
+  g.fillStyle = "#fff"; g.font = f(38, "Jost", 600); const lineas = envolver(g, d.titulo, cw - 60 * k, 2); lineas.forEach((t, i) => g.fillText(t, px, cy + 232 * k + i * 46 * k));
+  const yb = cy + 232 * k + lineas.length * 46 * k + 8 * k;
+  g.fillStyle = "#fff3d6"; g.font = f(26, "Cormorant Garamond", 600, "italic"); g.fillText(corta(g, d.marca ? `Presenta ${d.marca.nombre}` : "Wellness Business Summit", cw - 60 * k), px, yb);
+  g.fillStyle = "#fff"; g.font = f(22, "Jost", 500); g.fillText(corta(g, d.lugarTxt, cw - 60 * k), px, cy + ch - 28 * k);
+  // --- los siguientes ---
+  const pags = Math.max(1, Math.ceil(resto.length / POR_PAGINA)), p = pagina % pags, filas = resto.slice(p * POR_PAGINA, p * POR_PAGINA + POR_PAGINA);
+  const lx = 512 * k, lw = W - lx - 44 * k, rh = 110 * k;
+  g.fillStyle = "#8a6a32"; g.font = f(19, "Cinzel", 600); g.textAlign = "left"; g.fillText("D E S P U É S", lx, 120 * k);
   filas.forEach((e, i) => {
-    const y = y0 + i * (alto + 8 * k);
-    g.fillStyle = e.vivo ? "rgba(201, 162, 90, .22)" : "rgba(255, 255, 255, .72)"; redondo(g, 48 * k, y, W - 96 * k, alto, 14 * k); g.fill();
-    g.strokeStyle = "rgba(201, 162, 90, .55)"; g.lineWidth = 1.5 * k; g.stroke();
-    // día y hora
-    g.textAlign = "left"; g.fillStyle = "#a07a34"; g.font = f(17, "Cinzel", 600); g.fillText(e.vivo ? "EN VIVO" : e.diaMx.toUpperCase(), 70 * k, y + 30 * k);
-    g.fillStyle = "#2f2721"; g.font = f(30, "Cinzel", 600); g.fillText(e.horaMx, 70 * k, y + 59 * k);
-    if (e.vivo) { g.fillStyle = "#c0392b"; g.beginPath(); g.arc(160 * k, y + 24 * k, 6 * k, 0, 7); g.fill(); }
-    // título, quién presenta y dónde
-    const x = 300 * k, ancho = W - x - 70 * k;
-    g.fillStyle = "#2f2721"; g.font = f(27, "Jost", 600); g.fillText(corta(g, e.titulo, ancho), x, y + 30 * k);
-    g.font = f(20, "Jost", 500); g.fillStyle = e.marca?.color || "#7d6a58";
-    const quien = e.marca ? `Presenta ${e.marca.nombre}` : "Wellness Business Summit";
-    g.fillText(corta(g, `${quien} · ${e.lugarTxt}`, ancho), x, y + 58 * k);
-    if (e.tuHora && otra) { g.textAlign = "right"; g.fillStyle = "#7d6a58"; g.font = f(18, "Jost", 500); g.fillText(`Tu hora: ${e.tuHora}`, W - 70 * k, y + 32 * k); }
+    const y = 136 * k + i * (rh + 9 * k), c = e.marca?.color || "#a8813e";
+    g.fillStyle = e.vivo ? mezcla(c, "#ffffff", 0.82) : "rgba(255, 255, 255, .82)"; redondo(g, lx, y, lw, rh, 18 * k); g.fill();
+    g.strokeStyle = "rgba(201, 162, 90, .5)"; g.lineWidth = 1.5 * k; g.stroke();
+    g.fillStyle = c; redondo(g, lx, y, 10 * k, rh, 5 * k); g.fill();
+    g.fillStyle = "#a07a34"; g.font = f(18, "Cinzel", 600); g.fillText(e.vivo ? "EN VIVO" : e.diaMx.toUpperCase(), lx + 30 * k, y + 32 * k);
+    g.fillStyle = "#2f2721"; g.font = f(34, "Cinzel", 600); g.fillText(e.horaMx, lx + 30 * k, y + 72 * k);
+    if (e.tuHora && otra) { g.fillStyle = "#7d6a58"; g.font = f(16, "Jost", 500); g.fillText(`tu hora ${e.tuHora}`.slice(0, 22), lx + 30 * k, y + 96 * k); }
+    const tx = lx + 210 * k, tw = lw - 230 * k;
+    g.fillStyle = "#2f2721"; g.font = f(28, "Jost", 600); envolver(g, e.titulo, tw, 2).forEach((t, j) => g.fillText(t, tx, y + 40 * k + j * 30 * k));
+    g.fillStyle = mezcla(c, "#2f2721", 0.25); g.font = f(20, "Jost", 500); g.fillText(corta(g, e.marca ? e.marca.nombre : e.lugarTxt, tw), tx, y + 98 * k);
   });
-  // pie: páginas y la invitación a tocar
+  // pie
   g.textAlign = "center"; g.fillStyle = "#7d6a58"; g.font = f(21, "Cormorant Garamond", 600, "italic");
-  g.fillText("Toca la pantalla para ver toda la agenda", W / 2, H - 34 * k);
-  for (let i = 0; i < pags; i++) { g.fillStyle = i === p ? "#c9a25a" : "rgba(201, 162, 90, .35)"; g.beginPath(); g.arc(W / 2 + (i - (pags - 1) / 2) * 18 * k, H - 64 * k, 4.5 * k, 0, 7); g.fill(); }
+  g.fillText("Toca la pantalla para ver toda la agenda", lx + lw / 2, H - 34 * k);
+  if (pags > 1) for (let i = 0; i < pags; i++) { g.fillStyle = i === p ? "#c9a25a" : "rgba(201, 162, 90, .35)"; g.beginPath(); g.arc(lx + lw / 2 + (i - (pags - 1) / 2) * 20 * k, H - 64 * k, 5 * k, 0, 7); g.fill(); }
 }
+function envolver(g, t, ancho, max) {
+  const pal = t.split(" "), out = []; let l = "";
+  for (const w of pal) { const p = l ? `${l} ${w}` : w; if (g.measureText(p).width > ancho && l) { out.push(l); l = w; } else l = p; }
+  if (l) out.push(l);
+  if (out.length > max) { out.length = max; out[max - 1] = corta(g, out[max - 1] + "…", ancho); }
+  return out;
+}
+function mezcla(a, b, t) { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)); const A = h(a), B = h(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`; }
 function redondo(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function corta(g, t, ancho) { if (g.measureText(t).width <= ancho) return t; while (t.length > 3 && g.measureText(t + "…").width > ancho) t = t.slice(0, -1); return t + "…"; }
-export const paginasAgenda = (lista) => Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+function corta(g, t, ancho) { if (g.measureText(t).width <= ancho) return t; while (t.length > 3 && g.measureText(t + "…").width > ancho) t = t.slice(0, -1); return t.replace(/…$/, "") + "…"; }

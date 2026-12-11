@@ -822,22 +822,42 @@ function pantallasAgenda() {
   pagAgenda = (pagAgenda + 1) % paginasAgenda(listaAgenda); tPagAgenda = ahora + 9000;
   pintarAgenda(A.canvas.getContext("2d"), A.canvas.width, A.canvas.height, listaAgenda, pagAgenda); A.tex.needsUpdate = true;
 }
-function verAgenda(filtro = "todo") {
+// La ventana (11 dic 2026, César: "se hace un scroll infinito... no se ve interesante... resaltar las que serán en ese momento"):
+// arriba, en grande y con el color de la marca, lo que está en vivo o lo que sigue (con cuánto falta y botón para ir); abajo un día
+// a la vez (pestañas) en dos columnas: el escenario (auditorio y escenario chico) y los locales. Lo que ya pasó queda tenue.
+const destinoAuditorio = () => mundo.destinos.find((d) => /Auditorio/.test(d.nombre));
+function irAEvento(e) { const d = e.transmite ? destinoAuditorio() : e.marca && puertaDe(e.marca); if (d) transportar(d); }
+function verAgenda(diaSel = null) {
   metricas.clic("agenda");
-  const lista = agendaSummit(MARCAS, EVENTOS).filter((e) => filtro === "todo" || (filtro === "escenarios" ? e.transmite : !e.transmite));
-  const tz = tuZona(), otra = !mismaHora(tz), dias = [];
-  lista.forEach((e) => { const d = dias.at(-1); if (d && d.dia === e.diaLargo) d.ev.push(e); else dias.push({ dia: e.diaLargo, corto: e.diaMx, ev: [e] }); });
-  const fila = (e) => `<div class="ag-ev${e.vivo ? " vivo" : ""}"><div class="ag-hora"><b>${esc(e.horaMx)}</b>${e.vivo ? "<small class=\"ag-vivo\">En vivo</small>" : ""}${e.tuHora ? `<small>${esc(e.tuHora)} tu hora</small>` : ""}</div>
-      <div class="ag-txt"><b>${esc(e.titulo)}</b><span>${e.marca ? `Presenta <button class="enlace" data-marca="${e.marca.id}" style="--c:${e.marca.color}">${esc(e.marca.nombre)}</button> · ` : ""}${esc(e.lugarTxt)}</span></div></div>`;
-  const caja = modal(`<div class="agenda-v">
-      <small class="ag-sup">Wellness Business Summit</small><h2>Agenda</h2>
-      <p class="suave">Horario de México${otra ? `. Estás en <b>${esc(tz.split("/").pop().replace(/_/g, " "))}</b>: junto a cada hora va también la tuya.` : "."} Lo del auditorio se transmite igual en el escenario chico.</p>
-      <nav class="ag-filtros">${[["todo", "Todo"], ["escenarios", "Auditorio y escenario"], ["locales", "En los locales"]].map(([k, t]) => `<button data-f="${k}" class="${k === filtro ? "activo" : ""}">${t}</button>`).join("")}</nav>
-      ${dias.length ? dias.map((d) => `<h3>${esc(d.corto === "Hoy" || d.corto === "Mañana" ? `${d.corto} · ${d.dia}` : d.dia)}</h3><div class="ag-lista">${d.ev.map(fila).join("")}</div>`).join("") : `<p class="vacio">No hay eventos en los próximos días.</p>`}
+  const todos = agendaSummit(MARCAS, EVENTOS), tz = tuZona(), otra = !mismaHora(tz), ahora = Date.now();
+  const dias = []; todos.forEach((e) => { const d = dias.at(-1); if (d && d.dia === e.diaLargo) d.ev.push(e); else dias.push({ dia: e.diaLargo, corto: e.diaMx, ev: [e] }); });
+  const dSel = dias.find((d) => d.dia === diaSel) || dias[0];
+  // destacados: lo que está en vivo; si nada, lo siguiente del escenario y lo siguiente en un local
+  const vivos = todos.filter((e) => e.vivo), destacados = vivos.length ? vivos.slice(0, 2) : [todos.find((e) => e.transmite), todos.find((e) => !e.transmite)].filter(Boolean).sort((a, b) => a.t - b.t);
+  const tarjeta = (e) => `<article class="agd-card${e.vivo ? " vivo" : ""}" style="--c:${e.marca?.color || "#a8813e"}">
+      <div class="agd-cab">${e.vivo ? '<span class="agd-envivo"><i></i>En vivo</span>' : `<span class="agd-falta">${esc(e.diaMx)} · ${esc(falta(e.t - ahora))}</span>`}<span class="agd-lugar">${esc(e.lugarTxt)}</span></div>
+      <div class="agd-hora">${esc(e.horaMx)}<small>hora de México${e.tuHora ? ` · ${esc(e.tuHora)} tu hora` : ""}</small></div>
+      <h3>${esc(e.titulo)}</h3>
+      ${e.marca ? `<p class="agd-presenta">${medallon(e.marca)}<span>Presenta<b>${esc(e.marca.nombre)}</b></span></p>` : ""}
+      <div class="agd-acc"><button class="btn" data-ir-ev="${todos.indexOf(e)}">${e.vivo ? "Ir a verlo" : e.transmite ? "Ir al auditorio" : "Ir al local"}</button>${e.marca ? `<button class="btn sec" data-marca="${e.marca.id}">Página de la marca</button>` : ""}</div>
+    </article>`;
+  const item = (e) => `<li class="agd-item${e.vivo ? " vivo" : ""}${e.t + 3600000 < ahora ? " paso" : ""}" style="--c:${e.marca?.color || "#a8813e"}">
+      <span class="agd-t">${esc(e.horaMx)}${e.tuHora ? `<small>${esc(e.tuHora)}</small>` : ""}</span><i class="agd-punto"></i>
+      <button class="agd-txt" data-ir-ev="${todos.indexOf(e)}">${e.vivo ? '<em>En vivo</em>' : ""}<b>${esc(e.titulo)}</b><span>${e.marca ? esc(e.marca.nombre) : "Wellness Business Summit"}${e.transmite ? "" : " · en su local"}</span></button></li>`;
+  const col = (titulo, lista) => `<section class="agd-col"><h4>${titulo}</h4>${lista.length ? `<ol class="agd-linea">${lista.map(item).join("")}</ol>` : '<p class="vacio">Nada este día.</p>'}</section>`;
+  const caja = modal(`<div class="agd">
+      <header class="agd-top"><small>Wellness Business Summit</small><h2>Agenda</h2>
+        <p>Hora de México${otra ? ` · también en tu hora (${esc(tz.split("/").pop().replace(/_/g, " "))})` : ""} · lo del auditorio se ve igual en el escenario chico</p></header>
+      <div class="agd-dest">${destacados.map(tarjeta).join("")}</div>
+      <nav class="agd-dias">${dias.map((d) => `<button data-dia="${esc(d.dia)}" class="${d === dSel ? "activo" : ""}">${esc(d.corto)}<small>${d.ev.length} eventos</small></button>`).join("")}</nav>
+      ${dSel ? `<div class="agd-cols">${col("Auditorio y escenario chico", dSel.ev.filter((e) => e.transmite))}${col("En los locales", dSel.ev.filter((e) => !e.transmite))}</div>` : '<p class="vacio">No hay eventos en los próximos días.</p>'}
       <p class="nota">Demo: eventos de ejemplo. En la versión real los sube el organizador y cada marca desde su portal.</p></div>`, "completo agenda-modal");
-  $$("[data-f]", caja).forEach((b) => (b.onclick = () => verAgenda(b.dataset.f)));
+  $$("[data-dia]", caja).forEach((b) => (b.onclick = () => { verAgenda(b.dataset.dia); const n = $(".agd-dias"); n && n.scrollIntoView({ block: "start" }); }));
+  $$("[data-ir-ev]", caja).forEach((b) => (b.onclick = () => irAEvento(todos[+b.dataset.irEv])));
   $$("[data-marca]", caja).forEach((b) => (b.onclick = () => micrositio(MARCAS.find((m) => m.id === b.dataset.marca), "agenda")));
 }
+// "en 2 h 15 min", "en 25 min", "mañana"
+function falta(ms) { const min = Math.max(1, Math.round(ms / 60000)); if (min < 60) return `en ${min} min`; const h = Math.floor(min / 60), r = min % 60; return h < 24 ? `en ${h} h${r ? ` ${r} min` : ""}` : `en ${Math.round(h / 24)} ${Math.round(h / 24) === 1 ? "día" : "días"}`; }
 
 // Mis datos (11 dic 2026, César): tu personaje, tu tarjeta, el permiso y las marcas que ya la tienen; desde aquí se edita
 function misDatos() {

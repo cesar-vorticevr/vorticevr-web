@@ -535,3 +535,71 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .ir-marcas b { display: block; font-family: Cinzel, serif; font-weight: 600; font-size: .86rem; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ir-marcas small { display: block; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1rem; color: var(--suave); }
 @media (max-width: 600px) { .ir-marcas { grid-template-columns: 1fr; max-height: 52vh; } }
+
+/* agenda v2 (11 dic 2026): destacado arriba, un día a la vez, dos columnas en línea de tiempo */
+.agenda-modal #modal-caja { width: min(1060px, 100%); background: linear-gradient(180deg, #fffaf2, #f7ecda); }
+.agd-top { text-align: center; padding: 4px 40px 6px; }
+.agd-top small { font-family: Cinzel, serif; font-size: .72rem; letter-spacing: .32em; text-transform: uppercase; color: var(--oro); }
+.agd-top h2 { font-family: Cinzel, serif; font-weight: 600; font-size: 2.1rem; letter-spacing: .06em; margin: 2px 0 4px; padding: 0; }
+.agd-top p { margin: 0; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.08rem; color: var(--suave); }
+.agd-dest { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 18px 0 20px; }
+.agd-card { position: relative; overflow: hidden; padding: 18px 20px; border-radius: 22px; color: #fffaf0;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--c) 92%, #fff 8%), color-mix(in srgb, var(--c) 70%, #1d150c 30%)); box-shadow: 0 14px 34px color-mix(in srgb, var(--c) 30%, transparent), inset 0 0 0 1px rgba(255, 236, 190, .45); }
+.agd-card::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 240, 205, .35), transparent 70%); pointer-events: none; }
+.agd-card.vivo { box-shadow: 0 0 0 3px #e8c882, 0 16px 40px color-mix(in srgb, var(--c) 40%, transparent); }
+.agd-cab { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-family: Cinzel, serif; font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; opacity: .95; }
+.agd-envivo { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .2); font-weight: 700; }
+.agd-envivo i { width: 9px; height: 9px; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 0 0 rgba(255, 90, 74, .7); animation: agdPulso 1.6s infinite; }
+@keyframes agdPulso { 70% { box-shadow: 0 0 0 9px rgba(255, 90, 74, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 90, 74, 0); } }
+.agd-hora { margin-top: 10px; font-family: Cinzel, serif; font-weight: 600; font-size: 2.3rem; line-height: 1; }
+.agd-hora small { display: block; margin-top: 4px; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1rem; letter-spacing: 0; opacity: .9; }
+.agd-card h3 { margin: 12px 0 8px; font-family: Jost, sans-serif; font-weight: 600; font-size: 1.35rem; line-height: 1.25; color: #fff; }
+.agd-presenta { display: flex; align-items: center; gap: 10px; margin: 0; }
+.agd-presenta .medallon { width: 40px; height: 40px; border: 2px solid rgba(255, 236, 190, .8); }
+.agd-presenta span { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1rem; }
+.agd-presenta b { display: block; font-family: Cinzel, serif; font-style: normal; font-weight: 600; font-size: .95rem; letter-spacing: .04em; }
+.agd-acc { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.agd-acc .btn { flex: 1 1 140px; min-height: 44px; background: #fffaf0; color: color-mix(in srgb, var(--c) 75%, black); }
+.agd-acc .btn.sec { background: rgba(255, 255, 255, .16); color: #fffaf0; border: 1px solid rgba(255, 236, 190, .6); }
+.agd-dias { position: sticky; top: -18px; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px 14px; padding: 10px 18px; background: rgba(255, 250, 242, .96); backdrop-filter: blur(6px); border-block: 1px solid rgba(201, 162, 90, .35); }
+.agd-dias::-webkit-scrollbar { display: none; }
+.agd-dias button { flex: none; min-width: 108px; padding: 8px 14px; border-radius: 14px; font-family: Cinzel, serif; font-weight: 600; font-size: .84rem; letter-spacing: .04em; color: var(--tinta); background: #fff; border: 1px solid rgba(201, 162, 90, .45); }
+.agd-dias button small { display: block; font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; font-size: .9rem; letter-spacing: 0; color: var(--suave); }
+.agd-dias button.activo { color: #fff9ec; background: linear-gradient(170deg, #d3ad62, #a8813e); border-color: #b48c44; }
+.agd-dias button.activo small { color: #fff3d6; }
+.agd-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.agd-col h4 { margin: 0 0 10px; font-family: Cinzel, serif; font-weight: 600; font-size: .86rem; letter-spacing: .12em; text-transform: uppercase; color: #8a6a32; }
+.agd-linea { list-style: none; margin: 0; padding: 0; position: relative; }
+.agd-linea::before { content: ""; position: absolute; left: 96px; top: 8px; bottom: 8px; width: 2px; background: linear-gradient(rgba(201, 162, 90, .6), rgba(201, 162, 90, .15)); }
+.agd-item { display: grid; grid-template-columns: 86px 22px 1fr; align-items: start; gap: 0; margin-bottom: 8px; }
+.agd-t { padding-top: 10px; text-align: right; padding-right: 8px; font-family: Cinzel, serif; font-weight: 600; font-size: .92rem; }
+.agd-t small { display: block; font-family: Jost, sans-serif; font-weight: 500; font-size: .72rem; color: var(--suave); }
+.agd-punto { width: 12px; height: 12px; margin: 14px 0 0 4px; border-radius: 50%; background: #fffaf0; border: 2px solid var(--c); position: relative; z-index: 1; }
+.agd-txt { display: grid; gap: 2px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 14px; background: rgba(255, 255, 255, .8); border: 1px solid rgba(201, 162, 90, .3); border-left: 4px solid var(--c); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.agd-txt:hover { transform: translateX(2px); box-shadow: 0 6px 16px rgba(120, 90, 40, .12); }
+.agd-txt b { font-weight: 600; font-size: 1rem; }
+.agd-txt span { color: var(--suave); font-size: .88rem; }
+.agd-txt em { font-style: normal; font-family: Cinzel, serif; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: #c0392b; font-weight: 700; }
+.agd-item.vivo .agd-punto { background: var(--c); box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 25%, transparent); }
+.agd-item.vivo .agd-txt { background: color-mix(in srgb, var(--c) 12%, #fff); border-color: var(--c); }
+.agd-item.paso { opacity: .45; }
+@media (max-width: 700px) {
+  .agd-top { padding: 4px 44px 4px 0; text-align: left; }
+  .agd-top h2 { font-size: 1.6rem; }
+  .agd-dest { grid-template-columns: 1fr; margin: 12px 0 14px; }
+  .agd-hora { font-size: 1.9rem; }
+  .agd-cols { grid-template-columns: 1fr; }
+  .agd-linea::before { left: 78px; }
+  .agd-item { grid-template-columns: 68px 22px 1fr; }
+}
+@media (max-width: 700px) {
+  .agd-card { padding: 14px 16px; border-radius: 18px; }
+  .agd-cab { font-size: .64rem; }
+  .agd-hora { margin-top: 6px; font-size: 1.6rem; }
+  .agd-hora small { font-size: .9rem; }
+  .agd-card h3 { margin: 8px 0 6px; font-size: 1.12rem; }
+  .agd-presenta .medallon { width: 32px; height: 32px; }
+  .agd-acc { margin-top: 10px; flex-wrap: nowrap; }
+  .agd-acc .btn { flex: 1 1 0; min-height: 40px; font-size: .85rem; padding: 0 8px; }
+  .agd-dest { gap: 10px; }
+}
