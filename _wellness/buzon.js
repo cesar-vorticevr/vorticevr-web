@@ -101,7 +101,12 @@ export async function buzonApi(request, env, ctx, url, path, me, h) {
   }
 
   // quién soy y qué buzones contesto
-  if (sub === "/yo" && M === "GET") return json({ yo: { id: me.id, name: me.name || me.handle || "", handle: me.handle || null }, admin, buzones: [...(await misBuzones())] });
+  if (sub === "/yo" && M === "GET") {
+    const bz = [...(await misBuzones())];
+    // los buzones que contesto donde alguien ya escribió (en «Marcas» solo salen esas)
+    const { results } = bz.length ? await env.DB.prepare(`SELECT DISTINCT buzon FROM wc_hilos WHERE last_at > 0 AND buzon IN (${bz.map(() => "?").join(",")})`).bind(...bz).all() : { results: [] };
+    return json({ yo: { id: me.id, name: me.name || me.handle || "", handle: me.handle || null }, admin, buzones: bz, conHilos: results.map((x) => x.buzon) });
+  }
   // cuántas conversaciones tienen algo nuevo: las mías y las de cada buzón que contesto
   if (sub === "/nuevos" && M === "GET") {
     const yo = await env.DB.prepare("SELECT COUNT(*) AS n FROM wc_hilos WHERE user_id = ? AND last_at > 0 AND last_lado = 'b' AND last_at > v_read AND bloq_v = 0").bind(me.id).first();
