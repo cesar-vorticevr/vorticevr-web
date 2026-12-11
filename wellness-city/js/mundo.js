@@ -2359,7 +2359,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       geo.translate(0, 0, -0.275); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.6, uv.getY(i) / 1.6);
       return geo;
     };
-    const ZP = [], NP = 7, NP_VISIBLES = 4;
+    const ZP = [], NP = 7, NP_VISIBLES = 0;   // (11 dic 2026, César: los marcos estorbaban la llegada) sin portales; quedan bancas y faroles
     for (let i = 0; i < NP; i++) {
       const z = zFin - 4.2 - i * 5.6, H = 4.9 - i * 0.2; ZP.push(z);
       if (i >= NP_VISIBLES) continue;   // los portales junto a la playa tapaban la primera vista: solo quedan los de mar adentro

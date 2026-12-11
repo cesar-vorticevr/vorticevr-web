@@ -1059,36 +1059,79 @@ function transportar(d) {
 }
 const botonesDestino = () => `<div class="destinos">${mundo.destinos.map((d, i) => { const [t, sub] = d.nombre.split(" · "); return `<button data-ir="${i}"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</button>`; }).join("")}</div>`;
 function conDestinos(caja) { caja.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => transportar(mundo.destinos[+b.dataset.ir]))); return caja; }
-$("#ir").onclick = () => { activarAudio(); conDestinos(modal(`<div class="ir-lujo"><small>Isla Yaxché</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>${botonesDestino()}</div>`, "modal-ir")); };
+// Ir a (11 dic 2026, César: "en las marcas debe de salir marcas para navegar en todas ellas"): lugares y, en otra pestaña,
+// todas las marcas con buscador; al tocar una te lleva a la puerta de su local, mirándola
+function puertaDe(m) {
+  const L = mundo.locales.find((x) => x.m === m), G = !L && (mundo.grandes || []).find((x) => x.m === m), P = L?.puertaFuera || G?.puertaFuera;
+  if (!P) return null;
+  const c = L || G, yaw = Math.atan2(c.x - P.x, c.z - P.z) - Math.PI;
+  return { nombre: m.nombre, x: P.x, z: P.z, yaw };
+}
+function abrirIr(pestana = "lugares", q = "") {
+  activarAudio();
+  const conLugar = MARCAS.filter((m) => puertaDe(m)), t = q.trim().toLowerCase();
+  const lista = conLugar.filter((m) => !t || `${m.nombre} ${m.giro}`.toLowerCase().includes(t));
+  const caja = modal(`<div class="ir-lujo"><small>Isla Yaxché</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>
+      <nav class="ir-tabs"><button data-tab="lugares" class="${pestana === "lugares" ? "activo" : ""}">Lugares</button><button data-tab="marcas" class="${pestana === "marcas" ? "activo" : ""}">Marcas · ${conLugar.length}</button></nav>
+      ${pestana === "lugares" ? botonesDestino() : `<input id="ir-buscar" type="search" placeholder="Busca una marca o lo que vende" aria-label="Buscar marca" value="${esc(q)}">
+        <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}">${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>`}
+    </div>`, "modal-ir");
+  conDestinos(caja);
+  $$("[data-tab]", caja).forEach((b) => (b.onclick = () => abrirIr(b.dataset.tab)));
+  $$("[data-m]", caja).forEach((b) => (b.onclick = () => { const m = MARCAS.find((x) => x.id === b.dataset.m); metricas.clic("ir_marca", m.id); transportar(puertaDe(m)); }));
+  const bus = $("#ir-buscar", caja); if (bus) { bus.oninput = (e) => { const v = e.target.value, pos = e.target.selectionStart; abrirIr("marcas", v); const nb = $("#ir-buscar"); nb.focus(); nb.setSelectionRange(pos, pos); }; if (!tactil) bus.focus(); }
+}
+$("#ir").onclick = () => abrirIr();
 
 const PREGUNTAS = [
   ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
-    <li><b>🧭 Ir a</b>: te transporta al árbol, a los escenarios, a los grandes pabellones o al muelle.</li>
-    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>elevador</b> de vidrio de la esquina, o subes por la escalinata; en la azotea hay una saliente para lanzarte y las palomas te bajan.</li>
-    <li>El botón de <b>tu personaje</b>, abajo a la derecha: gestos (saludar, corazón, reverencia…) y cambiar de personaje.</li>
+    <li><b>Ir a</b>: te lleva al árbol, a los escenarios, a los grandes pabellones, al muelle o directo a la puerta de cualquier marca.</li>
+    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>elevador</b> de vidrio de la esquina, o subes por la escalinata; en la terraza hay una saliente para lanzarte y las palomas te bajan.</li>
+    <li>El botón de <b>tu personaje</b>, abajo a la derecha: gestos (saludar, corazón, reverencia…), cambiar de personaje, tus datos y salir de la isla.</li>
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
-    <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
+    <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
     <li>En el auditorio y el escenario chico, <b>Sentarse a ver</b>.</li>
     <li>Dentro de un local: <b>Página de la marca</b> (catálogo, videos, galería, eventos y contacto en una página, sin moverte). Lo que toques en el local (un producto, una foto o una pantalla) se abre ahí mismo.</li></ul>`],
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
-  ["¿Qué hay hoy?", () => `<p>Eventos de hoy (hora de México):</p><ul>${EVENTOS.map((e) => `<li><b>${textoHora(e.h)}</b> · ${e.titulo} · ${e.lugar}</li>`).join("")}</ul><p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>`],
+  ["¿Qué hay hoy?", () => htmlHoy()],
   ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio.</p>`],
   ["¿A dónde puedo ir?", () => `<p>Toca un lugar y te llevo:</p>${botonesDestino()}`],
 ];
 function hablarAurora(i = -1) {
   activarAudio(); bienvenida.hablar();
-  const resp = i < 0 ? `<p>¡Hola! Soy <b>Aurora</b>, anfitriona de Vórtice VR. Bienvenida, bienvenido al <b>Wellness Business Summit</b> en la Isla Yaxché. ¿En qué te ayudo?</p>` : PREGUNTAS[i][1]();
-  const caja = modal(`<div class="anf"><div class="anf-cab"><span class="anf-cara">👋</span><div><b>Aurora</b><small>Anfitriona · Vórtice VR</small></div></div>
+  const resp = i < 0 ? `<p>¡Hola! Soy <b>Aurora</b>, tu anfitriona. Te doy la bienvenida al <b>Wellness Business Summit</b>. ¿En qué te ayudo?</p>` : PREGUNTAS[i][1]();
+  const caja = modal(`<div class="anf"><div class="anf-cab"><span class="anf-cara">A</span><div><b>Aurora</b><small>Anfitriona del Wellness Business Summit</small></div></div>
     <div class="anf-globo">${resp}</div>
     <div class="anf-chips">${PREGUNTAS.map(([q], k) => `<button data-q="${k}" class="${k === i ? "activa" : ""}">${q}</button>`).join("")}</div></div>`);
   caja.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => hablarAurora(+b.dataset.q)));
-  conDestinos(caja);
+  conDestinos(caja); enlazarHoy(caja);
 }
-$("#preguntar").onclick = () => hablarAurora();
+// lo de hoy (hora de México): lo que está en vivo o lo que sigue, en grande, y la tabla del día; botón a toda la agenda
+function htmlHoy() {
+  const todos = agendaSummit(MARCAS, EVENTOS), sig = todos[0], hoy = todos.filter((e) => e.diaMx === "Hoy" && e !== sig);
+  const fila = (e) => `<div class="ag-ev${e.vivo ? " vivo" : ""}"><div class="ag-hora"><b>${esc(e.horaMx)}</b>${e.vivo ? "<small class=\"ag-vivo\">En vivo</small>" : ""}${e.tuHora ? `<small>${esc(e.tuHora)} tu hora</small>` : ""}</div><div class="ag-txt"><b>${esc(e.titulo)}</b><span>${e.marca ? `Presenta ${esc(e.marca.nombre)} · ` : ""}${esc(e.lugarTxt)}</span></div></div>`;
+  return `${sig ? `<p class="hoy-ya">${sig.vivo ? "Ahora mismo, en vivo" : `Lo que sigue · ${esc(sig.diaMx)}, ${esc(sig.horaMx)} hora de México`}</p><div class="ag-lista">${fila(sig)}</div>` : ""}
+    ${hoy.length ? `<p class="hoy-ya">Más tarde, hoy</p><div class="ag-lista">${hoy.map(fila).join("")}</div>` : sig?.diaMx === "Hoy" ? "" : `<p>Hoy ya no hay más eventos. Mañana seguimos.</p>`}
+    <p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>
+    <div class="acciones"><button class="btn" data-agenda>Ver toda la agenda</button></div>`;
+}
+function enlazarHoy(caja) { $$("[data-agenda]", caja).forEach((b) => (b.onclick = () => verAgenda())); }
+// las anfitrionas que pasean por la isla (11 dic 2026, César): cerca de una sale su botón y te cuentan qué hay hoy
+function hablarAnfitriona() {
+  activarAudio(); metricas.clic("anfitriona_hoy");
+  const caja = modal(`<div class="anf"><div class="anf-cab"><span class="anf-cara">A</span><div><b>Anfitriona</b><small>Wellness Business Summit</small></div></div>
+    <div class="anf-globo"><p>¡Hola! Te cuento qué hay hoy en el Summit.</p>${htmlHoy()}</div></div>`);
+  enlazarHoy(caja);
+}
+let quien = null;   // "aurora" en la llegada, "anfitriona" junto a una de las que pasean
+$("#preguntar").onclick = () => (quien === "anfitriona" ? hablarAnfitriona() : hablarAurora());
 function revisarAurora() {
-  const ver = !mirador && bienvenida.distancia(yo.g.position) < 13;
-  if ($("#preguntar").hidden === ver) $("#preguntar").hidden = !ver;
+  const p = yo.g.position;
+  const q = mirador ? null : bienvenida.distancia(p) < 13 ? "aurora" : anfitrionas.hostas.some((h) => Math.hypot(h.g.position.x - p.x, h.g.position.z - p.z) < 7) ? "anfitriona" : null;
+  if (q === quien) return;
+  quien = q; $("#preguntar").hidden = !q;
+  if (q) $("#preguntar").textContent = q === "aurora" ? "Preguntar a Aurora" : "¿Qué hay hoy?";
 }
 
 // ---------- la saliente del mirador: caminas a la punta, saltas y las palomas te bajan al pasto del paseo ----------

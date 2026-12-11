@@ -508,3 +508,30 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .ag-txt span { color: var(--suave); }
 .ag-txt .enlace { color: color-mix(in srgb, var(--c) 80%, black); font-weight: 600; }
 @media (max-width: 600px) { .ag-ev { grid-template-columns: 1fr; gap: 4px; } .ag-hora { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .ag-filtros button { flex: 1 1 auto; } }
+
+/* Aurora y las anfitrionas de lujo (11 dic 2026, César: "esto está muy feo visualmente"): vidrio crema, filete de oro, sin emojis */
+.anf-cab { padding-bottom: 12px; border-bottom: 1px solid rgba(201, 162, 90, .45); }
+.anf-cab b { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .06em; font-size: 1.3rem; color: var(--tinta); }
+.anf-cab small { display: block; font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; font-size: 1.05rem; color: #8a6a32; }
+.anf-cara { width: 52px; height: 52px; font-family: Cinzel, serif; font-weight: 600; font-size: 1.4rem; color: #8a6a32; background: radial-gradient(circle at 35% 30%, #fffaf0, #f1e2c6); border: 2px solid var(--oro); box-shadow: 0 0 0 4px rgba(201, 162, 90, .18); }
+.anf-globo { background: rgba(255, 255, 255, .72); border: 1px solid rgba(201, 162, 90, .4); border-radius: 18px; padding: 12px 16px; margin-top: 12px; }
+.anf-chips button { padding: 9px 14px; border-radius: 14px; background: rgba(255, 255, 255, .75); border: 1px solid rgba(201, 162, 90, .5); color: var(--tinta); font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; font-size: 1.05rem; }
+.anf-chips button:hover { border-color: var(--oro); background: #fff; }
+.anf-chips button.activa { color: #fff9ec; background: linear-gradient(170deg, #d3ad62, #a8813e); border-color: #b48c44; }
+.anf .hoy-ya { margin: 12px 0 6px; font-family: Cinzel, serif; font-weight: 600; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: #8a6a32; }
+.anf .ag-ev { grid-template-columns: 120px 1fr; padding: 10px 12px; }
+.anf .acciones { display: flex; margin-top: 10px; } .anf .acciones .btn { flex: 1; min-height: 46px; }
+@media (max-width: 600px) { .anf .ag-ev { grid-template-columns: 1fr; } }
+/* Ir a: pestañas Lugares / Marcas y la lista de marcas */
+.ir-tabs { display: flex; gap: 8px; margin-top: 14px; }
+.ir-tabs button { flex: 1; padding: 10px; min-height: 44px; border-radius: 14px; font-family: Cinzel, serif; font-weight: 600; font-size: .8rem; letter-spacing: .05em; color: var(--tinta); background: rgba(255, 255, 255, .6); border: 1px solid rgba(201, 162, 90, .45); }
+.ir-tabs button.activo { color: #fff9ec; background: linear-gradient(170deg, #d3ad62, #a8813e); border-color: #b48c44; }
+#ir-buscar { width: 100%; min-height: 48px; margin-top: 12px; padding: 0 14px; font-size: 1rem; border-radius: 12px; border: 1px solid rgba(201, 162, 90, .5); background: #fff; }
+.ir-marcas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 12px; max-height: min(55vh, 520px); overflow: auto; padding: 2px; }
+.ir-marcas button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; text-align: left; border-radius: 16px; background: rgba(255, 255, 255, .7); border: 1px solid rgba(201, 162, 90, .35); transition: transform .2s, border-color .2s; }
+.ir-marcas button:hover { transform: translateY(-1px); border-color: var(--oro); background: #fff; }
+.ir-marcas .medallon { width: 42px; height: 42px; }
+.ir-marcas span { min-width: 0; }
+.ir-marcas b { display: block; font-family: Cinzel, serif; font-weight: 600; font-size: .86rem; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ir-marcas small { display: block; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1rem; color: var(--suave); }
+@media (max-width: 600px) { .ir-marcas { grid-template-columns: 1fr; max-height: 52vh; } }
