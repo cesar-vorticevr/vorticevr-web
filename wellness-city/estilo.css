@@ -736,3 +736,40 @@ input, textarea, select { font-size: max(16px, 1em); }
 .cat-chips button small { font-family: Jost, sans-serif; font-weight: 500; color: #8a6a3a; margin-left: 4px; }
 .cat-chips button.activo { color: #fffaf0; background: linear-gradient(170deg, #d3ad62, #a8813e); border-color: #b48c44; }
 .cat-chips button.activo small { color: #fff3d6; }
+
+/* chats en vivo (js/chat.js): botón arriba del Buzón y panel flotante que no tapa el mundo */
+.chat-btn { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 210px); color: #8a6a32; border: 1px solid rgba(201, 162, 90, .5); }
+.chat-btn svg { width: 26px; height: 26px; margin: 0 auto; }
+.chat-btn.activo { background: linear-gradient(170deg, #f6e7c4, #e8cf96); }
+.en-local .chat-btn { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 342px); }
+@media (pointer: fine) { .en-local .chat-btn { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 290px); } }
+.en-mirador .chat-btn { display: none; }
+.inmersivo:not(.despierto) .chat-btn, .inmersivo:not(.despierto) .chat-panel { opacity: 0; visibility: hidden; pointer-events: none; }
+.chat-btn .bz-num { position: absolute; top: -4px; right: -4px; }
+.chat-panel { position: fixed; z-index: 14; right: 90px; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 74px); width: min(360px, calc(100vw - 110px)); height: min(460px, 60vh);
+  display: flex; flex-direction: column; border-radius: 22px; padding: 12px 12px 8px; background: rgba(255, 250, 240, .9); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(201, 162, 90, .55); box-shadow: 0 16px 40px rgba(40, 28, 10, .28), inset 0 0 0 1px rgba(255, 255, 255, .5); animation: sube2 .2s ease-out; }
+.chat-panel[hidden] { display: none; }
+.chat-cab { display: flex; align-items: center; gap: 8px; }
+.chat-tabs { display: flex; gap: 6px; flex: 1; }
+.chat-tabs button { flex: 1; min-height: 40px; border-radius: 14px; font-family: Cinzel, serif; font-weight: 600; font-size: .78rem; letter-spacing: .05em; color: var(--tinta); background: #fff; border: 1px solid rgba(201, 162, 90, .45); }
+.chat-tabs button.activo { color: #fff9ec; background: linear-gradient(170deg, #d3ad62, #a8813e); border-color: #b48c44; }
+.chat-tabs i { font-style: normal; display: inline-grid; place-content: center; min-width: 18px; height: 18px; margin-left: 4px; border-radius: 9px; background: #c0392b; color: #fff; font: 700 .66rem/1 Jost, sans-serif; }
+.chat-x { width: 40px; height: 40px; border-radius: 50%; background: rgba(0, 0, 0, .06); color: var(--tinta); font-size: 1rem; }
+.chat-sub { margin: 8px 4px 6px; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: .98rem; color: #7a5c28; }
+.chat-msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; overscroll-behavior: contain; }
+.chat-m { position: relative; align-self: flex-start; max-width: 88%; padding: 7px 11px 6px; border-radius: 14px 14px 14px 4px; background: #fff; border: 1px solid rgba(201, 162, 90, .3); font-size: .92rem; line-height: 1.35; color: var(--tinta); }
+.chat-m.mio { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: linear-gradient(170deg, #fbf0d6, #f3e1b6); }
+.chat-m b { display: block; font-family: Cinzel, serif; font-size: .72rem; letter-spacing: .04em; color: #8a6a32; margin-bottom: 1px; }
+.chat-m span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-m em { color: #8b7d6b; }
+.chat-m time { display: inline-block; margin-left: 8px; font-size: .68rem; color: #9a8a72; }
+.chat-rep { margin-left: 8px; font-size: .68rem; color: #9a8a72; text-decoration: underline; background: none; padding: 0; }
+.chat-vacio { margin: auto; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.05rem; color: #8a7a62; }
+.chat-form { display: flex; gap: 6px; margin-top: 8px; }
+.chat-in { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 14px; border: 1px solid rgba(201, 162, 90, .55); background: #fff; font: 16px Jost, sans-serif; color: var(--tinta); }
+.chat-env { min-height: 44px; padding: 0 14px; border-radius: 14px; font-family: Cinzel, serif; font-weight: 600; font-size: .78rem; color: #fff9ec; background: linear-gradient(170deg, #d3ad62, #a8813e); }
+.chat-nota { margin: 5px 4px 0; font-size: .7rem; color: #8b7d6b; }
+@media (max-width: 560px) {
+  .chat-panel { left: 8px; right: 8px; width: auto; bottom: auto; top: calc(env(safe-area-inset-top) + 64px); height: min(52vh, 420px); }
+}

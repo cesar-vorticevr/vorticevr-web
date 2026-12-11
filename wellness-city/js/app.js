@@ -18,6 +18,7 @@ import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
 import { crearLuz } from "./luz.js";
 import { crearMetricas } from "./metricas.js";
 import { crearBuzon } from "./buzon.js";
+import { crearChat } from "./chat.js";
 const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -527,7 +528,7 @@ const salasPt = Object.entries(mundo.evento.pantallas || {}).map(([id, mesh], k)
 const salaBarra = document.createElement("div"); salaBarra.id = "sala-barra"; salaBarra.className = "sala-barra"; salaBarra.hidden = true;
 salaBarra.innerHTML = '<button data-s="video"></button><button data-s="personas"></button>'; document.body.appendChild(salaBarra);
 function pintarSala() {
-  const enSala = zona?.id === "auditorio" || zona?.id === "escenario"; salaBarra.hidden = !enSala;
+  const enSala = zona?.id === "auditorio" || zona?.id === "escenario"; salaBarra.hidden = !enSala; chatIsla?.sala(enSala);
   const [bv, bp] = salaBarra.querySelectorAll("button");
   bv.textContent = sala.video ? "Activar video" : "Silenciar video"; bv.classList.toggle("off", sala.video);
   bp.textContent = sala.personas ? "Escuchar personas" : "Silenciar personas"; bp.classList.toggle("off", sala.personas);
@@ -1125,6 +1126,9 @@ $("#ir").onclick = () => abrirIr();
 // buzón: escribir a las marcas y a los organizadores (js/buzon.js)
 const buzon = crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarjeta,
   alNuevo: (n) => notificar({ titulo: n > 1 ? `Tienes ${n} mensajes nuevos` : "Tienes un mensaje nuevo", texto: "En tu buzón del Wellness Business Summit", boton: "Ver", fn: () => buzon.abrir() }) });
+// chats en vivo: el de toda la isla y el de los auditorios (js/chat.js)
+var chatIsla = crearChat({ esc, aviso, metricas, entrar: (cb) => buzon.entrar(cb), uid: () => metricas.uid });
+chatIsla.sala(zona?.id === "auditorio" || zona?.id === "escenario");
 
 const PREGUNTAS = [
   ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
@@ -1416,7 +1420,7 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, chat: chatIsla, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
 
 // Sin zoom en el celular (11 dic 2026, César: "a veces cuando avanzo en el celular me hace zoom"): Safari ignora
 // user-scalable=no, así que se frena el pellizco (dos dedos, p. ej. joystick + girar cámara) y el doble toque.
