@@ -110,6 +110,7 @@ export function crearCiclo({ scene, mundo, hemi, sol, ligero, reloj }) {
       hemi.color.copy(e.hemiC); hemi.groundColor.copy(e.hemiS); hemi.intensity = e.hemiI;
       sol.color.copy(e.sol); sol.intensity = e.solI;
       mundo.nubes.material.color.copy(e.nubes);
+      if (mundo.nubes.uCielo) { const u = mundo.nubes.uCielo; u.uSol.value.copy(dirSol); u.uSolC.value.copy(e.sol); u.uNoche.value = e.noche; }
       const n = e.noche;
       // agua: más oscura de noche, con un brillo turquesa (bioluminiscente) que sube con el milagro
       mundo.mar.material.color.copy(e.mar);

@@ -1517,9 +1517,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     [-1, 1].forEach((s) => {
       const pt = pantalla(g, 4.8, s * (PB.x + 0.2), 2.9, -3.6, { L: G, variante: 2, nombre: "Pantalla del costado", nota: G.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = (s * Math.PI) / 2; G.pantallas.push(pt);
       caja(0.04, 2.85, 5.0, C.oscuro, s * (PB.x + 0.17), 2.9, -3.6, o);
-      const aro = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.07, 10, 56), matOro); aro.position.set(s * (PB.x + 0.2), 2.6, 2.2); aro.rotation.y = (s * Math.PI) / 2; g.add(aro);
-      const fondo = new THREE.Mesh(new THREE.CircleGeometry(1.04, 48), mat("#efe4cf")); fondo.position.set(s * (PB.x + 0.17), 2.6, 2.2); fondo.rotation.y = (s * Math.PI) / 2; g.add(fondo);
-      logoCirculo(g, im, 1.0, s * (PB.x + 0.19), 2.6, 2.2, (s * Math.PI) / 2);
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.07, 10, 56), matOro); aro.position.set(s * (PB.x + 0.2), 2.6, 0.6);   // (z 2.2 quedaba medio tapado por la torre del descanso, z 2.0–5.0) aro.rotation.y = (s * Math.PI) / 2; g.add(aro);
+      const fondo = new THREE.Mesh(new THREE.CircleGeometry(1.04, 48), mat("#efe4cf")); fondo.position.set(s * (PB.x + 0.17), 2.6, 0.6); fondo.rotation.y = (s * Math.PI) / 2; g.add(fondo);
+      logoCirculo(g, im, 1.0, s * (PB.x + 0.19), 2.6, 0.6, (s * Math.PI) / 2);
     });
     // ===== interiores de autor (11 dic 2026, concepto aprobado por César: "es el más caro y el más simple") =====
     // Planta baja «Galería del agua»: espejo de agua redondo con un árbol de luz de alambre de oro que sube al techo, techo de teca con
@@ -1935,8 +1935,51 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   formaMar.holes.push(hueco);
   const mar = new THREE.Mesh(new THREE.ShapeGeometry(formaMar), aguaViva(new THREE.MeshStandardMaterial({ color: "#6cc0cf", transparent: true, opacity: 0.74, depthWrite: false }), 0.45, 1.2));
   mar.rotation.x = -Math.PI / 2; mar.position.y = MAR; mar.renderOrder = 1; scene.add(mar);
-  // cielo de atardecer (rosa abajo, lila arriba) que sigue a la cámara, y un mar de nubes en el horizonte, como en Sky
-  const cielo = new THREE.Mesh(new THREE.SphereGeometry(350, 32, 16), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  // cielo (11 dic 2026, César: las nubes de bloques se veían chafas): el degradado del momento del día más nubes dibujadas en el
+  // sombreador (ruido fractal proyectado en un techo de nubes, más espesas hacia el horizonte, que avanzan despacio con el viento),
+  // iluminadas del lado del sol, y el disco del sol con su resplandor, que cruza el cielo con la hora real (ciclo.js pone uSol).
+  // La luna, las estrellas y su halo los pone ciclo.js dentro de esta esfera. Sin geometría extra: un dibujo.
+  const uCielo = { uT: { value: 0 }, uSol: { value: new THREE.Vector3(0.5, 0.4, 0.3).normalize() }, uSolC: { value: new THREE.Color("#fff3df") }, uNubes: { value: new THREE.Color("#ffffff") }, uNoche: { value: 0 } };
+  const cielo = new THREE.Mesh(new THREE.SphereGeometry(350, 48, 24), new THREE.ShaderMaterial({
+    uniforms: uCielo, vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 vDir; varying vec3 vCol;
+      void main() { vDir = position; vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uT, uNoche; uniform vec3 uSol, uSolC, uNubes; varying vec3 vDir; varying vec3 vCol;
+      float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float ruido(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < ${ligero ? 4 : 6}; i++) { s += a * ruido(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+      void main() {
+        vec3 d = normalize(vDir), col = vCol;
+        float s = max(dot(d, normalize(uSol)), 0.0), dia = 1.0 - uNoche;
+        // sol: disco nítido, corona y un resplandor amplio que calienta el cielo alrededor
+        col += uSolC * (smoothstep(0.9993, 0.9997, s) * 2.2 + pow(s, 260.0) * 0.6 + pow(s, 9.0) * 0.18) * dia;
+        if (d.y > -0.02) {
+          float y = max(d.y, 0.0);
+          vec2 p = d.xz / (y + 0.1) * 0.34 + vec2(uT * 0.004, uT * 0.0014);
+          float n = fbm(p), n2 = fbm(p * 2.7 + vec2(uT * 0.003, 0.0));
+          float v = n * 0.8 + n2 * 0.28;
+          float hor = 1.0 - smoothstep(0.0, 0.14, y);                       // mar de nubes en el horizonte
+          float cob = smoothstep(0.56 - hor * 0.12, 0.66 - hor * 0.08, v);
+          float altura = smoothstep(-0.02, 0.04, d.y) * (1.0 - smoothstep(0.5, 0.95, y) * 0.7);
+          // luz: si la nube se adelgaza hacia el sol, ese lado está iluminado; si no, es la panza (más oscura y azulada)
+          vec2 ds = normalize(uSol.xz + vec2(1e-4)) * 0.16;
+          float v2 = fbm(p + ds) * 0.8 + n2 * 0.28;
+          float lit = clamp(0.55 + (v - v2) * 5.0, 0.0, 1.0);
+          float grueso = smoothstep(0.62, 0.9, v);
+          vec3 panza = uNubes * 0.74 + vec3(0.02, 0.035, 0.07);
+          vec3 nube = mix(panza, uNubes * 1.1, lit * (1.0 - grueso * 0.35));
+          float hacia = pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), normalize(vec3(uSol.x, 0.0, uSol.z) + 1e-4)), 0.0), 3.0);
+          nube += uSolC * (hacia * 0.12 + pow(s, 30.0) * 0.8 * (1.0 - smoothstep(0.56, 0.72, v))) * dia;   // orilla dorada cerca del sol
+          nube = mix(nube, vCol * 0.85 + uNubes * 0.2, uNoche * 0.35);
+          col = mix(col, nube, cob * altura * 0.94);
+        }
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  cielo.onBeforeRender = () => { uCielo.uT.value = performance.now() / 1000; };
   cielo.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(cielo.geometry.attributes.position.count * 3), 3));
   const cColor = new THREE.Color();
   // degradado del cielo: horizonte → medio (a 1/4 de altura) → arriba; ciclo.js lo cambia con la hora
@@ -1951,18 +1994,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   }
   pintarCielo(new THREE.Color("#f2e4dc"), new THREE.Color("#ecc7d6"), new THREE.Color("#a9addf"));
   cielo.renderOrder = -1; cielo.frustumCulled = false; scene.add(cielo);
-  let nubes;
-  {
-    const n = ligero ? 70 : 150; nubes = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: "#ffffff", fog: false }), n);
-    const tonos = ["#fff6f8", "#fbe6ee", "#f7dde6", "#fff1ea"], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Vector3(), c = new THREE.Color();
-    const az = ((s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296))(11);
-    for (let k = 0; k < n; k++) {
-      const a = az() * Math.PI * 2, r = 215 + az() * 110, w = 14 + az() * 26;
-      v.set(Math.cos(a) * r, -6 + az() * 10, Math.sin(a) * r); e.set(w, w * (0.28 + az() * 0.2), w * (0.6 + az() * 0.4));
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a); m4.compose(v, q, e); nubes.setMatrixAt(k, m4); nubes.setColorAt(k, c.set(tonos[k % tonos.length]));
-    }
-    nubes.frustumCulled = false; scene.add(nubes);
-  }
+  // (las nubes de bloques del horizonte se quitaron: van en el sombreador del cielo; ciclo.js les da el color)
+  const nubes = { material: { color: uCielo.uNubes.value }, uCielo };
   solidos.push({ tipo: "limite", dentro: dentroIsla });
   // camino que sigue el suelo (de la puerta sur a la playa y el muelle)
   function franja(x0, z0, x1, z1, ancho, color) {

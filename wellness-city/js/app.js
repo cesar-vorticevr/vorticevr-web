@@ -630,7 +630,8 @@ function elegirPersonaje(primera) {
     <div class="personajes">${PERSONAJES.map((p) => `<button data-id="${p.id}" class="${p.id === yo.personaje?.id ? "activo" : ""}"><img src="modelos/personajes/fotos/${p.id}.jpg" alt=""><b>${p.nombre}</b></button>`).join("")}</div>`);
   caja.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => {
     localStorage.setItem(K.personaje, JSON.stringify(b.dataset.id));
-    cerrarModal(); yo.vestir(b.dataset.id).then(() => { yo.expresar("Saludar"); fotoBoton(); }); $("#expresar img").src = `modelos/personajes/fotos/${b.dataset.id}.jpg`;
+    cerrarModal(); yo.vestir(b.dataset.id).then(() => { yo.expresar("Saludar"); fotoBoton(); });
+    if (primera && !tarjeta() && !localStorage.getItem("wcb-tarjeta-luego")) setTimeout(() => $("#modal").hidden && registroTarjeta(null, true), 1400);   // registro: tu tarjeta, una sola vez $("#expresar img").src = `modelos/personajes/fotos/${b.dataset.id}.jpg`;
   }));
 }
 
@@ -703,54 +704,71 @@ function catalogo(m) {
   pintar(); $("#c-buscar", caja).oninput = (e) => pintar(e.target.value);
 }
 
-// ---------- contacto con tu tarjeta (11 dic 2026, concepto aprobado por César) ----------
-// Llenas tu tarjeta una sola vez (nombre y correo o WhatsApp). Si además marcas el permiso, cada vez que abras el contacto de una
-// marca ella recibe tu tarjeta (eso dice el aviso). Sin permiso, Contacto te muestra sus datos y te ofrece enviar la tuya en un toque.
+// ---------- contacto con tu tarjeta (11 dic 2026, César: "eso debo de ponerlo solo una vez cuando haga mi registro... y si lo tengo
+// desactivado aquí lo puedo activar") ----------
+// Tu tarjeta (nombre y correo o WhatsApp) y el permiso se llenan UNA vez, en el registro (después de elegir personaje). Con el permiso,
+// cada marca cuyo contacto abras recibe tu tarjeta sola; en Contacto solo ves los datos de la marca, sus botones para escribirle y un
+// interruptor para activar o quitar el permiso. Sin tarjeta, Contacto ofrece llenarla (la misma ventana del registro).
 const tarjeta = () => leer("wcb-tarjeta", null);
 function mandarTarjeta(m, p = null) {
   const t = tarjeta(); if (!t) return false;
   const lista = leer(K.contactos, []);
-  if (!lista.some((c) => c.marca === m.id)) { lista.push({ marca: m.id, producto: p?.id || null, nombre: t.nombre, correo: t.correo, whatsapp: t.whatsapp, fecha: new Date().toISOString() }); localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id); }
+  if (!lista.some((c) => c.marca === m.id)) { lista.push({ marca: m.id, producto: p?.id || null, nombre: t.nombre, correo: t.correo, whatsapp: t.whatsapp, permiso: t.fecha, fecha: new Date().toISOString() }); localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id); }
   return true;
 }
 const yaTiene = (m) => leer(K.contactos, []).some((c) => c.marca === m.id);
+// los datos de la marca y sus botones para escribirle directo (en el demo los contactos son de ejemplo: avisan en vez de abrir)
 function htmlContacto(m) {
   const c = m.contacto;
   return `<div class="tarjeta-marca">
       <div><small>Correo</small><b>${esc(c.correo)}</b></div><div><small>WhatsApp</small><b>${esc(c.whatsapp)}</b></div>
       <div><small>Sitio</small><b>${esc(c.web)}</b></div><div><small>Instagram</small><b>${esc(c.instagram)}</b></div></div>
+    <div class="k-acciones"><button class="btn" data-canal="whatsapp" data-txt="su WhatsApp">Escribir por WhatsApp</button><button class="btn sec" data-canal="correo" data-txt="un correo">Enviar correo</button><button class="btn sec" data-canal="instagram" data-txt="su Instagram">Instagram</button><button class="btn sec" data-canal="web" data-txt="su sitio">Sitio web</button></div>
     <div id="k-zona"></div>`;
 }
-// lo de abajo de los datos de la marca: tu tarjeta (enviada, por enviar o por llenar)
-function pintarTarjeta(caja, m, p = null) {
-  const z = $("#k-zona", caja), t = tarjeta();
-  if (t && t.permiso) mandarTarjeta(m, p);
-  if (t && yaTiene(m)) {
-    z.innerHTML = `<div class="k-enviada"><b>${esc(m.nombre)} ya tiene tu tarjeta</b><span>${esc(t.nombre)} · ${esc(t.correo || t.whatsapp)}</span>
-      <p class="nota">${t.permiso ? "Compartes tu tarjeta con las marcas cuyo contacto abras." : "La enviaste tú."} <button class="enlace" id="k-cambiar">Cambiar mi tarjeta</button>${t.permiso ? ` · <button class="enlace" id="k-quitar">Ya no compartir en automático</button>` : ""}</p></div>`;
-    $("#k-cambiar", z).onclick = () => formTarjeta(z, m, p, t);
-    const q = $("#k-quitar", z); if (q) q.onclick = () => { localStorage.setItem("wcb-tarjeta", JSON.stringify({ ...t, permiso: false })); pintarTarjeta(caja, m, p); };
-  } else if (t) {
-    z.innerHTML = `<div class="k-enviada"><b>¿Le envías tu tarjeta a ${esc(m.nombre)}?</b><span>${esc(t.nombre)} · ${esc(t.correo || t.whatsapp)}</span>
-      <div class="acciones"><button class="btn" id="k-enviar">Enviar mi tarjeta</button><button class="btn sec" id="k-cambiar">Cambiar mi tarjeta</button></div></div>`;
-    $("#k-enviar", z).onclick = () => { mandarTarjeta(m, p); aviso(`Tu tarjeta le llegó a ${m.nombre}`); pintarTarjeta(caja, m, p); };
-    $("#k-cambiar", z).onclick = () => formTarjeta(z, m, p, t);
-  } else formTarjeta(z, m, p, null);
+function enlazarCanales(caja, m) {
+  $$("[data-canal]", caja).forEach((b) => (b.onclick = () => { metricas.clic(`contacto_${b.dataset.canal}`, m.id); aviso(`Demo: en la versión real se abre ${b.dataset.txt} (${m.nombre})`); }));
 }
-function formTarjeta(z, m, p, t) {
-  z.innerHTML = `<form id="k-form" novalidate>
-      <h3>Tu tarjeta</h3>
-      <p class="suave">La llenas una sola vez y la puedes cambiar cuando quieras.</p>
-      <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López" value="${esc(t?.nombre || "")}"></label>
-      <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com" value="${esc(t?.correo || "")}"></label>
-      <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678" value="${esc(t?.whatsapp || "")}"></label>
-      <label class="check"><input type="checkbox" name="ok"> Acepto enviar mi tarjeta a ${esc(m.nombre)} para que me contacte, según el aviso de privacidad.</label>
-      <label class="check"><input type="checkbox" name="auto"${t?.permiso ? " checked" : ""}> También acepto que las marcas cuyo contacto abra en la Isla Yaxché reciban mi tarjeta. Lo puedo quitar cuando quiera.</label>
-      <p class="error" id="k-error" role="alert"></p>
-      <button class="btn" type="submit">Guardar y enviar</button>
-      <p class="nota">Demo: tu tarjeta se guarda solo en este navegador y los contactos de las marcas son de ejemplo.</p>
-    </form>`;
-  const f = $("#k-form", z), err = $("#k-error", z);
+// lo de abajo de los datos de la marca: si ya tiene tu tarjeta y el interruptor del permiso
+function pintarTarjeta(caja, m, p = null, volver = () => contacto(m, p)) {
+  const z = $("#k-zona", caja), t = tarjeta();
+  enlazarCanales(caja, m);
+  if (!t) {
+    z.innerHTML = `<div class="k-enviada"><b>Deja que ${esc(m.nombre)} te contacte</b><span>Llena tu tarjeta una sola vez y las marcas que visites te podrán escribir.</span><div class="acciones"><button class="btn" id="k-llenar">Llenar mi tarjeta</button></div></div>`;
+    $("#k-llenar", z).onclick = () => registroTarjeta(volver);
+    return;
+  }
+  if (t.permiso) mandarTarjeta(m, p);
+  const tiene = yaTiene(m);
+  z.innerHTML = `<div class="k-enviada">
+      <b>${tiene ? `${esc(m.nombre)} ya tiene tu tarjeta` : `${esc(m.nombre)} todavía no tiene tu tarjeta`}</b>
+      <span>${esc(t.nombre)} · ${esc(t.correo || t.whatsapp)}${tiene ? " · te puede contactar" : ""}</span>
+      <label class="interruptor"><input type="checkbox" id="k-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyo contacto abra</label>
+      <p class="nota"><button class="enlace" id="k-cambiar">Cambiar mi tarjeta</button></p></div>`;
+  $("#k-permiso", z).onchange = (e) => {
+    localStorage.setItem("wcb-tarjeta", JSON.stringify({ ...t, permiso: e.target.checked, fecha: new Date().toISOString() }));
+    if (e.target.checked) { mandarTarjeta(m, p); aviso(`Tu tarjeta le llegó a ${m.nombre}`); } else aviso("Ya no se comparte tu tarjeta en automático");
+    pintarTarjeta(caja, m, p, volver);
+  };
+  $("#k-cambiar", z).onclick = () => registroTarjeta(volver);
+}
+// registro de tu tarjeta: una sola vez (después de elegir personaje), o desde Contacto si no la llenaste
+function registroTarjeta(alTerminar = null, primera = false) {
+  const t = tarjeta();
+  const caja = modal(`<div class="contacto registro">
+      <h2>${t ? "Tu tarjeta" : "Tu tarjeta de visitante"}</h2>
+      <p class="suave">La llenas una sola vez. Así las marcas que te interesen te pueden contactar después de tu visita.</p>
+      <form id="k-form" novalidate>
+        <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López" value="${esc(t?.nombre || "")}"></label>
+        <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com" value="${esc(t?.correo || "")}"></label>
+        <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678" value="${esc(t?.whatsapp || "")}"></label>
+        <label class="check"><input type="checkbox" name="auto"${!t || t.permiso ? " checked" : ""}> Acepto que las marcas cuyo contacto abra en la Isla Yaxché reciban mi tarjeta, según el aviso de privacidad. Lo puedo quitar cuando quiera desde Contacto.</label>
+        <p class="error" id="k-error" role="alert"></p>
+        <div class="acciones"><button class="btn" type="submit">Guardar mi tarjeta</button>${primera ? `<button class="btn sec" type="button" id="k-luego">Ahora no</button>` : ""}</div>
+        <p class="nota">Demo: tu tarjeta se guarda solo en este navegador y los contactos de las marcas son de ejemplo.</p>
+      </form></div>`);
+  const f = $("#k-form", caja), err = $("#k-error", caja);
+  const luego = $("#k-luego", caja); if (luego) luego.onclick = () => { localStorage.setItem("wcb-tarjeta-luego", "1"); cerrarModal(); };
   f.oninput = () => (err.textContent = "");
   f.onsubmit = (e) => {
     e.preventDefault();
@@ -760,12 +778,9 @@ function formTarjeta(z, m, p, t) {
     if (!correo && !whatsapp) return (err.textContent = "Deja al menos tu correo o tu WhatsApp.");
     if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return (err.textContent = "Revisa tu correo.");
     if (whatsapp && whatsapp.replace(/\D/g, "").length < 10) return (err.textContent = "Revisa tu WhatsApp (10 dígitos o más).");
-    if (!d.ok) return (err.textContent = "Para enviarla, acepta enviar tu tarjeta a esta marca.");
     localStorage.setItem("wcb-tarjeta", JSON.stringify({ nombre, correo, whatsapp, permiso: !!d.auto, fecha: new Date().toISOString() }));
-    // si cambiaste tu tarjeta, la marca recibe la nueva
-    localStorage.setItem(K.contactos, JSON.stringify(leer(K.contactos, []).filter((c) => c.marca !== m.id)));
-    mandarTarjeta(m, p); aviso(`Tu tarjeta le llegó a ${m.nombre}`);
-    pintarTarjeta(z.closest("#modal-caja") || z.parentElement, m, p);
+    aviso("Tu tarjeta quedó guardada");
+    if (alTerminar) alTerminar(); else cerrarModal();
   };
 }
 function contacto(m, p = null) {
@@ -812,7 +827,7 @@ function micrositio(m, sec = "inicio") {
   else if (sec === "videos") cuerpo = pts.length ? `<div class="mi-videos">${pts.map((pt, k) => `<figure><canvas data-pt="${k}" width="640" height="360"></canvas><figcaption>${esc(pt.nombre || `Video ${k + 1}`)}</figcaption></figure>`).join("")}</div>` : `<p class="vacio">Esta marca todavía no sube videos.</p>`;
   else if (sec === "galeria") cuerpo = `<div class="mi-galeria">${m.galeria.map((it, k) => `<button data-g="${k}"><img src="${cartel(it)}" alt="${esc(it.titulo)}" loading="lazy"><span>${esc(it.titulo)}</span></button>`).join("")}</div>`;
   else if (sec === "agenda") cuerpo = ag.length ? `<div class="mi-agenda">${ag.map((ev) => evHtml(ev, true)).join("")}</div><p class="nota">Demo: fechas de ejemplo. En la versión real la marca sube su agenda.</p>` : `<p class="vacio">Esta marca todavía no tiene eventos.</p>`;
-  else if (sec === "contacto") cuerpo = `<p class="suave">Contacta directo a la marca.</p>${htmlContacto(m)}`;
+  else if (sec === "contacto") cuerpo = `<div class="contacto"><p class="suave">Contacta directo a la marca.</p>${htmlContacto(m)}</div>`;
   const caja = modal(`<div class="micro" style="--c:${m.color}">
       <header class="mi-cab">${medallon(m, "grande")}<div><h2>${esc(m.nombre)}</h2><p>${esc(m.giro)}</p></div><button class="btn sec mi-volver" id="mi-volver">Volver al 3D</button></header>
       <nav class="mi-nav">${SECCIONES.map(([id, t]) => `<button data-ir="${id}" class="${id === sec ? "activo" : ""}">${t}</button>`).join("")}</nav>
@@ -831,7 +846,7 @@ function micrositio(m, sec = "inicio") {
   $$("[data-g]", caja).forEach((b) => (b.onclick = () => { const k = +b.dataset.g, it = m.galeria[k];
     $(".mi-cuerpo", caja).innerHTML = `<div class="mi-foto"><img src="${cartel(it, 1200, 800)}" alt="${esc(it.titulo)}"><p>${esc(it.titulo)} · ${k + 1} de ${m.galeria.length}</p><button class="btn sec grande-btn" data-ir="galeria">Volver a la galería</button></div>`;
     $$("[data-ir]", caja).forEach((x) => (x.onclick = () => micrositio(m, x.dataset.ir))); }));
-  if (sec === "contacto") pintarTarjeta(caja, m);
+  if (sec === "contacto") pintarTarjeta(caja, m, null, () => micrositio(m, "contacto"));
 }
 // ficha del producto dentro del micrositio (no te saca a otra ventana)
 function microProducto(m, p, desde) {
@@ -1113,7 +1128,7 @@ function cuadro(ahora) {
   revisarSaliente();
   revisarSalienteGran();
   elevar(dt);
-  pasos(dt);
+  // pasos(dt);   // (11 dic 2026, César: el sonido de los pasos no checaba con el caminar: se quitó)
   pintarPisos();
   avesDelPanorama(dt);
   if (mirador && !recorrido.activo) enRecorrido(false);
