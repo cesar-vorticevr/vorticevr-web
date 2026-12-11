@@ -446,7 +446,7 @@ const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, ligero = false } = {}) {
   const pendientes = [], solidos = [], muros = [], clic = [], locales = [], pantallas = [], sprites = [];
-  const cuerpos = [];   // { p: posición (se mueve), r, activo? }: gente y animales; solo tú chocas con ellos (gente.js)
+  const cuerpos = [], trepables = [];   // trepables: pachiras de la selva que trepan los mapaches   // { p: posición (se mueve), r, activo? }: gente y animales; solo tú chocas con ellos (gente.js)
   let portadaMedallon = null;   // el medallón de la portada se mece tantito con el viento (animar)
   const cacheMat = new Map();
   const mat = (color, extra) => {
@@ -2482,7 +2482,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const e = tipo === "ceiba" ? 0.8 + rnd() * 0.5 : 0.75 + rnd() * 0.5, y = altura(x, z);
       m4.compose(v.set(x, y - 0.05, z), q.setFromEuler(eu.set(tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0, rnd() * 6.28, tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0)), s.set(e, e, e));
       if (tipo === "palma") palmas.poner(x, y, z, { e, variante: rnd() < 0.6 ? 0 : 1 });
-      else if (tipo === "ceiba") selva.push({ tipo: "pachira", x, y, z, e: 4.2 + rnd() * 1.8, ry: rnd() * 6.28 });
+      else if (tipo === "ceiba") { const ee = 4.2 + rnd() * 1.8; selva.push({ tipo: "pachira", x, y, z, e: ee, ry: rnd() * 6.28 }); trepables.push({ x, y, z, e: ee }); }   // los mapaches las trepan
       else mata(x, z, 1);
       if (tipo !== "uva") solidos.push({ tipo: "disco", cx: x, cz: z, r: tipo === "ceiba" ? 1.1 * e : 0.35 });
     }
@@ -2843,5 +2843,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { asientoCerca, grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { trepables, asientoCerca, grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }

@@ -7,6 +7,7 @@ import { MIRADOR, enSaliente, avanceSaliente, dirSaliente } from "./mirador.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
 import { crearVenados } from "./animales.js";
 import { crearFauna } from "./fauna.js";
+import { crearMapaches } from "./mapaches.js";
 import { crearPalomas } from "./palomas.js";
 import { crearRecorrido } from "./recorrido.js";
 import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
@@ -63,6 +64,7 @@ const reloj = crearReloj(params);
 const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, +(params.get("venados") ?? (tactil ? 4 : 6)))), ligero, sombras });
 const nParam = (n, def) => Math.max(0, Math.min(24, +(params.get(n) ?? def)));
 const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texCartel, reloj, eventos: EVENTOS, milagro: () => milagro });
+const mapaches = crearMapaches(scene, mundo, { grupos: nParam("mapaches", tactil ? 2 : 4), ligero, sombras, altura: mundo.altura, prueba });
 const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 10 : 18), tortugas: nParam("tortugas", tactil ? 2 : 4) });
 const palomas = crearPalomas(scene, mundo, { ligero, sombras, grupos: nParam("palomas", tactil ? 3 : 5) });   // grupos de palomas blancas en el centro
 // con los venados y los flamencos también chocas (los demás animales vuelan o nadan)
@@ -1130,6 +1132,7 @@ function cuadro(ahora) {
   revisarAurora();
   venados.update(dt, yo.g.position, milagro.levita);
   fauna.update(dt, yo.g.position, milagro.levita);
+  mapaches.update(dt, yo.g.position, yo.corre);
   palomas.update(dt, yo.g.position, milagro.levita);
   // cerca de una casa de 3 pisos, de vez en cuando llegan de repente unas palomas a su azotea (de noche, sin colibríes, más seguido)
   { const p = yo.g.position, G = mundo.grandes.find((G) => Math.hypot(p.x - G.x, p.z - G.z) < 45);
@@ -1172,7 +1175,7 @@ requestAnimationFrame(cuadro);
   THREE.DefaultLoadingManager.onStart = (u, l, t) => { pedidos = Math.max(pedidos, t); };
   THREE.DefaultLoadingManager.onProgress = (u, l, t) => { listos = l; pedidos = Math.max(pedidos, t); };
   const pinta = setInterval(() => { const meta = pedidos ? Math.min(0.95, listos / pedidos) : 0.1; avance += (meta - avance) * 0.2; barra.style.transform = `scaleX(${avance.toFixed(3)})`; }, 100);
-  const todo = Promise.all([vestido, mundo.arbol.listo, mundo.piezasListas, venados.listo, fauna.listo, palomas.listo, ...PERSONAJES.map((p) => personajes.cargar(p.id)), personajes.cargar("anfitriona")].map((p) => Promise.resolve(p).catch(() => null)));
+  const todo = Promise.all([vestido, mundo.arbol.listo, mundo.piezasListas, venados.listo, fauna.listo, mapaches.listo, palomas.listo, ...PERSONAJES.map((p) => personajes.cargar(p.id)), personajes.cargar("anfitriona")].map((p) => Promise.resolve(p).catch(() => null)));
   Promise.race([todo, new Promise((r) => setTimeout(r, 30000))]).then(() => {
     barra.style.transform = "scaleX(1)";
     setTimeout(() => {
@@ -1183,4 +1186,4 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
