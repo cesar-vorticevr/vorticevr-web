@@ -367,10 +367,14 @@ function enLocal(L, lugar, fn) {
 // Suena la que tocaste (mientras sigas cerca) o, si no, la más cercana que tengas enfrente.
 let audio = null, audioActivo = null, elegida = null;
 const sonidosPt = new Map();
+let busResto = null;
 function activarAudio() {
   if (audio) { if (audio.state === "suspended") audio.resume(); return; }
   try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; }
+  if (audio) { busResto = audio.createGain(); busResto.connect(audio.destination); }
 }
+// todo lo que no es una pantalla (milagro, campanitas): con el video en grande se calla
+const salidaResto = () => busResto || audio.destination;
 const NOTAS = [196, 220, 247, 262, 294, 330, 175, 165, 185, 208];
 function sonidoDe(pt) {
   if (!audio) return null;
@@ -405,15 +409,17 @@ function sonidos(dt) {
   const p = yo.g.position;
   if (elegida && puedeSonar(elegida, p) === Infinity) elegida = null;
   let mejor = elegida, puntos = Infinity;
-  if (!mejor) for (const pt of [...mundo.pantallas, ...salasPt]) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
+  if (vgPt) mejor = vgMudo ? null : vgSonido();   // video en grande (11 dic 2026, César): solo ese, o nada
+  else if (!mejor) for (const pt of [...mundo.pantallas, ...salasPt]) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
   // un poco de "pegajosidad" para que no brinque entre dos pantallas parecidas
-  if (audioActivo && mejor !== audioActivo && !elegida) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
+  if (audioActivo && mejor !== audioActivo && !elegida && !vgPt) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
   if (mejor !== audioActivo) {
     if (audioActivo) audioActivo.sonando = false;
     audioActivo = mejor; if (mejor) mejor.sonando = true;
     barraLocal();
   }
   if (!audio) return;
+  if (busResto) busResto.gain.setTargetAtTime(vgPt ? 0 : 1, audio.currentTime, 0.15);
   for (const [pt, s] of sonidosPt) {
     if (pt !== audioActivo) {
       s.g.gain.setTargetAtTime(0, audio.currentTime, 0.2);
@@ -424,7 +430,7 @@ function sonidos(dt) {
   if (audioActivo) {
     const s = sonidoDe(audioActivo); s.apagado = 0;
     audioActivo.mesh.getWorldPosition(posPt);
-    const d = Math.hypot(posPt.x - p.x, posPt.z - p.z), vol = audioActivo.exterior ? 0.035 * Math.max(0, 1 - d / 22) : 0.06;
+    const d = Math.hypot(posPt.x - p.x, posPt.z - p.z), vol = vgPt ? 0.06 : audioActivo.exterior ? 0.035 * Math.max(0, 1 - d / 22) : 0.06;
     s.g.gain.setTargetAtTime(vol, audio.currentTime, 0.25);
   }
 }
@@ -436,13 +442,18 @@ function tocarPantalla(pt) {
 // Video en grande (10 dic 2026, César): al tocar una pantalla se abre con una animación desde donde está, suena, y al
 // terminar el video (la barra de avance llega al final) o con la X se cierra y todo queda como antes.
 const vg = document.createElement("div"); vg.id = "video-grande"; vg.hidden = true;
-vg.innerHTML = '<div class="vg-marco"><canvas width="512" height="288"></canvas><button class="vg-cerrar" aria-label="Cerrar video">×</button></div>';
+vg.innerHTML = '<div class="vg-marco"><canvas width="512" height="288"></canvas><button class="vg-cerrar" aria-label="Cerrar video">×</button><button class="vg-mudo" aria-label="Silenciar video"></button></div>';
 document.body.appendChild(vg);
 const vgCanvas = vg.querySelector("canvas"), vgG = vgCanvas.getContext("2d");
-let vgPt = null, vgFase = 0, vgAnim = 0;
+let vgPt = null, vgFase = 0, vgAnim = 0, vgMudo = false;
+const vgBtnMudo = vg.querySelector(".vg-mudo");
+function pintarMudo() { vgBtnMudo.innerHTML = vgMudo ? ICONO_MUDO : ICONO_SONIDO; vgBtnMudo.setAttribute("aria-label", vgMudo ? "Activar sonido" : "Silenciar video"); vgBtnMudo.classList.toggle("off", vgMudo); }
+vgBtnMudo.onclick = (e) => { e.stopPropagation(); vgMudo = !vgMudo; pintarMudo(); metricas.clic(vgMudo ? "video_grande_mudo" : "video_grande_sonido", vgPt?.L.m?.id); };
+// el sonido del video en grande: el de su pantalla; el del evento, el de la sala donde estás
+function vgSonido() { if (!vgPt?.evento) return vgPt; return salasPt.find((pt) => pt.L.evento === zona?.id) || salasPt[0] || null; }
 function verGrande(pt) {
   if (vgPt) vgPt.grande = false;
-  vgPt = pt; pt.grande = true; vgFase = pt.fase ?? 0; metricas.clic("video_grande", pt.L.m?.id);
+  vgPt = pt; pt.grande = true; vgFase = pt.fase ?? 0; vgMudo = false; pintarMudo(); metricas.clic("video_grande", pt.L.m?.id);
   vg.hidden = false; vg.classList.remove("cierra"); void vg.offsetWidth; vg.classList.add("abre");
   cancelAnimationFrame(vgAnim); vgAnim = requestAnimationFrame(cuadroGrande);
 }
@@ -508,14 +519,14 @@ function pintarSala() {
   bp.textContent = sala.personas ? "Escuchar personas" : "Silenciar personas"; bp.classList.toggle("off", sala.personas);
 }
 salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sala[b.dataset.s] = !sala[b.dataset.s]; localStorage.setItem("wcb-sala", JSON.stringify(sala)); metricas.clic(`silenciar_${b.dataset.s}`); activarAudio(); pintarSala(); };
-window.silencioPersonas = () => sala.personas;
+window.silencioPersonas = () => sala.personas || !!vgPt;   // con un video en grande no se oye a nadie
 $("#lb-catalogo").onclick = () => zona?.L && catalogo(zona.L.m);
 $("#lb-contacto").onclick = () => zona?.L && contacto(zona.L.m);
 $("#lb-2d").onclick = () => zona?.L && micrositio(zona.L.m);
 
 function sonarMilagro() {
   if (!audio) return;
-  const ahora = audio.currentTime, g = audio.createGain(); g.connect(audio.destination);
+  const ahora = audio.currentTime, g = audio.createGain(); g.connect(salidaResto());
   g.gain.setValueAtTime(0, ahora); g.gain.linearRampToValueAtTime(0.09, ahora + 5); g.gain.setValueAtTime(0.09, ahora + 50); g.gain.linearRampToValueAtTime(0, ahora + 60);
   [261.6, 329.6, 392, 493.9, 784, 1046.5].forEach((f, k) => {
     const o = audio.createOscillator(), go = audio.createGain(), lfo = audio.createOscillator(), gl = audio.createGain();
@@ -552,7 +563,7 @@ function sonarPaso(corre) {
   const fl = audio.createBiquadFilter(); fl.type = S.tipo; fl.frequency.value = S.f * (ladoPaso ? 1.08 : 0.94) * var1; fl.Q.value = S.q;
   const g = audio.createGain(), vol = S.vol * (corre ? 1.35 : 1) * (0.8 + Math.random() * 0.35), dur = S.dur * (corre ? 0.8 : 1);
   g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(fl).connect(g).connect(audio.destination); src.start(t0, Math.random() * 0.1); src.stop(t0 + dur + 0.02);
+  src.connect(fl).connect(g).connect(salidaResto()); src.start(t0, Math.random() * 0.1); src.stop(t0 + dur + 0.02);
   ladoPaso ^= 1;
 }
 function pasos(dt) {
@@ -566,7 +577,7 @@ function magiaRecorrido() {
   const ahora = audio.currentTime;
   [784, 988, 1175, 1568, 1976, 2349].forEach((fr, k) => {
     const o = audio.createOscillator(), g = audio.createGain(), t0 = ahora + k * 0.09;
-    o.type = "sine"; o.frequency.value = fr; o.connect(g); g.connect(audio.destination);
+    o.type = "sine"; o.frequency.value = fr; o.connect(g); g.connect(salidaResto());
     g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.05, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
     o.start(t0); o.stop(t0 + 1.7);
   });

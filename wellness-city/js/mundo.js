@@ -227,7 +227,7 @@ function bloqueaLocal(x, z, y = 0) {
 // imperial del frente (dos tramos a los lados, al balcón) y por la escalera del costado derecho (del balcón a la azotea), o por el
 // elevador de vidrio y oro de la esquina del frente izquierda (pozos: el mismo punto en los 3 pisos).
 export const GRAN = {
-  r: 111.5, nombres: ["Planta baja", "Piso 2", "Azotea"], pisos: [0, 5.5, 11.0], losa: 5.5,
+  r: 111.5, nombres: ["Planta baja", "Piso 2", "Terraza"], pisos: [0, 5.5, 11.0], losa: 5.5,
   pozos: [[-8.0, 3.2], [-8.0, 3.2], [-8.0, 3.2]], entrada: [-8.0, 3.2],
   sal: { z: -1.0, ancho: 2.4, x0: -7.2, x1: -7.3, fin: -12.6, y0: 11.0, y1: 11.0 },
   dentro: { x: 9.1, z0: -9.2, z1: 5.1 },

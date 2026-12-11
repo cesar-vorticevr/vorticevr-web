@@ -426,3 +426,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .interruptor input:checked + i::after { transform: translateX(18px); }
 .interruptor input:focus-visible + i { outline: 2px solid var(--oro); outline-offset: 2px; }
 .registro .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* video en grande: silencio en la esquina de abajo, discreto (11 dic 2026, César) */
+#video-grande .vg-mudo { position: absolute; left: 14px; bottom: 14px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 14, 8, .45); border: 1px solid rgba(201, 162, 90, .7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: .75; transition: opacity .2s, background .2s; }
+#video-grande .vg-mudo:hover, #video-grande .vg-mudo.off { opacity: 1; }
+#video-grande .vg-mudo svg { width: 22px; height: 22px; fill: none; stroke: #fff4dc; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#video-grande .vg-mudo svg path:first-child { fill: rgba(255, 236, 200, .35); }
