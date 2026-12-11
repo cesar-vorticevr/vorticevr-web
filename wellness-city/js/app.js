@@ -109,6 +109,7 @@ function enRecorrido(si) {
 // ---------- sentarse a ver una pantalla (auditorio y escenario chico) ----------
 // Caminas a la grada o cojín más cercano, te sientas y la cámara se pone detrás de ti con la pantalla centrada. Moverte te levanta.
 let viendo = null;
+const COJIN = 0.16;   // lo que sube la cadera al sentarte en un cojín
 const btnSentarse = $("#sentarse");
 btnSentarse.onclick = () => {
   activarAudio();
@@ -120,7 +121,7 @@ btnSentarse.onclick = () => {
     yo.camino = [{ x: c.x, z: c.z }]; yo.correrCamino = false;
     yo.alLlegar = () => {
       yo.g.rotation.y = Math.atan2(c.mira.x - c.x, c.mira.z - c.z);
-      if (yo.expresar("SentadoPiso")) { viendo.llegando = false; cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.42; yo.g.userData.alturaCara = 0.95; }
+      if (yo.expresar("SentadoPiso")) { viendo.llegando = false; yo.cojin = COJIN; cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.42; yo.g.userData.alturaCara = 0.95; }
       else viendo = null;
     };
     return;
@@ -129,7 +130,7 @@ btnSentarse.onclick = () => {
   viendo = { ...s, llegando: true }; aro.visible = false;
   yo.irA({ x: s.x, z: s.z }, () => {
     yo.g.rotation.y = Math.atan2(s.mira.x - yo.g.position.x, s.mira.z - yo.g.position.z);
-    if (yo.expresar("SentadoPiso")) viendo.llegando = false; else viendo = null;
+    if (yo.expresar("SentadoPiso")) { viendo.llegando = false; yo.cojin = COJIN; } else viendo = null;
   });
 };
 const sentado = () => !!viendo && !viendo.llegando && yo.expresion === "SentadoPiso";
@@ -148,7 +149,7 @@ btnSentar.onclick = () => {
   // te acomoda directo en el lugar (caminando, el choque de la banca no te dejaba llegar y nunca te sentabas)
   asientoMio = s; aro.visible = false; yo.camino = []; yo.alLlegar = null;
   yo.g.position.x = s.x; yo.g.position.z = s.z; yo.g.position.y = s.y;
-  yo.g.rotation.y = Math.atan2(s.mira.x - s.x, s.mira.z - s.z); yo.expresar(s.piso ? "SentadoPiso" : "SentadoBanca");
+  yo.g.rotation.y = Math.atan2(s.mira.x - s.x, s.mira.z - s.z); if (yo.expresar(s.piso ? "SentadoPiso" : "SentadoBanca") && s.piso) yo.cojin = COJIN;
 };
 function revisarSentar() {
   const p = yo.g.position, sent = yo.expresion === "SentadoBanca" || (asientoMio && yo.expresion === "SentadoPiso");

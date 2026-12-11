@@ -274,7 +274,8 @@ export function crearJugador(scene, mundo, { sombras, inicio, personajes, person
       girarHacia(g, dx, dz, Math.min(1, dt * 12));
       if (!j.andando && j.camino.length) { j.atorado = (j.atorado || 0) + dt; if (j.atorado > 0.6) { j.atorado = 0; j.parar(); } } else j.atorado = 0;
     }
-    p.y += (mundo.altura(p.x, p.z, p.y) - p.y) * Math.min(1, dt * 14);   // gradas, playa, muelle y el mirador
+    if (j.expresion !== "SentadoPiso") j.cojin = 0;   // sentado en un cojín vas encima de él (si no, lo traspasabas con todo y piernas)
+    p.y += (mundo.altura(p.x, p.z, p.y) + (j.cojin || 0) - p.y) * Math.min(1, dt * 14);   // gradas, playa, muelle y el mirador
     const v = dt > 0 ? Math.hypot(p.x - x0, p.z - z0) / dt : 0;
     j.vel += (v - j.vel) * Math.min(1, dt * 10);
     if (j.anim) {

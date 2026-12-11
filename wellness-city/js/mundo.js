@@ -2514,7 +2514,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function asientoPara(x, z) {
     if (Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1 + 10) {
       const d = Math.hypot(x - AUD.x, z - AUD.z), i = Math.max(0, Math.min(8, Math.round((d - AUD.r0) / AUD.huella - 0.5)));
-      const t = Math.max(0.12 * Math.PI, Math.min(0.88 * Math.PI, Math.atan2(Math.max(0, z - AUD.z), x - AUD.x))), r = AUD.r0 + AUD.huella * (i + 0.5);
+      let t = Math.max(0.12 * Math.PI, Math.min(0.88 * Math.PI, Math.atan2(Math.max(0, z - AUD.z), x - AUD.x))), r = AUD.r0 + AUD.huella * (i + 0.5);
+      { const n = Math.floor((0.92 * Math.PI * r) / (ligero ? 1.6 : 1.3)), dt = (0.92 * Math.PI) / n; t = 0.04 * Math.PI + Math.round((t - 0.04 * Math.PI) / dt) * dt;   // justo en un cojín
+        if (Math.abs(Math.cos(t) * r) < 3.5) t += (Math.cos(t) > 0 ? -1 : 1) * dt * Math.ceil((3.5 - Math.abs(Math.cos(t) * r)) / (dt * r) + 0.01); }
       return { x: AUD.x + Math.cos(t) * r, z: AUD.z + Math.sin(t) * r, mira: new THREE.Vector3(0, PY, PZ), normal: new THREE.Vector3(0, 0, 1), ancho: PW };
     }
     if (Math.hypot(x - spotCentro.x, z - spotCentro.z) < 16) {
