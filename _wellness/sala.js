@@ -1,4 +1,4 @@
-// Chats en vivo de la Isla Yaxché (/wellness-city/; 11 dic 2026, César: "debe de haber un chat general de todos los de ese
+// Chats en vivo del Wellness Business Summit (/wellness-city/; 11 dic 2026, César: "debe de haber un chat general de todos los de ese
 // mundo en ese momento... y un chat general para los auditorios, es el mismo para los dos").
 // - Dos salas: "isla" (todos los que están en la isla) y "auditorio" (auditorio y escenario chico, la misma plática).
 // - Leer no pide cuenta: es lo que se está platicando ahora (últimas 6 h). Escribir sí: la cuenta de Vórtice VR.

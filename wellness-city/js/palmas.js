@@ -1,4 +1,4 @@
-// Isla Yaxché: palmas cocoteras de código, ligeras pero con volumen (no planos).
+// Wellness Business Summit: palmas cocoteras de código, ligeras pero con volumen (no planos).
 // Tronco curvo y afilado con anillos; corona de pencas arqueadas, dobladas en V, con foliolos calados (textura con transparencia);
 // cocos. Tres variantes (alto e inclinación); cada una son dos InstancedMesh (tronco y corona): 6 dibujos para todas las palmas.
 // Las pencas se mecen con el viento en el sombreador (cada palma con su fase).

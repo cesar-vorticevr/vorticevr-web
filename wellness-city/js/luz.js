@@ -1,4 +1,4 @@
-// Isla Yaxché: luz de más calidad.
+// Wellness Business Summit: luz de más calidad.
 // - Reflejos del cielo (scene.environment): un cielo chico con el degradado del momento del día (y un brillo donde está el sol)
 //   se pasa por PMREM cada vez que cambia el color. La piedra, el agua y los modelos lo reflejan y toman luz de ambiente
 //   de verdad (antes solo la luz de hemisferio, que aplana todo). Va en compu y en celular (cuesta casi nada).

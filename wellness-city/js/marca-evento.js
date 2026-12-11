@@ -1,7 +1,6 @@
-// Isla Yaxché: marca del Wellness Business Summit y de la isla, dibujada en canvas.
+// Wellness Business Summit: marca del Wellness Business Summit y de la isla, dibujada en canvas.
 //   simbolo()      el logo del evento (PNG); ceiba() es su respaldo dibujado
 //   logoWBS()      ceiba + «Wellness Business Summit»
-//   texEstela()    cara de la estela de Yaxché (arco, medallón con la ceiba, letras talladas)
 //   texPapel()     atlas de papel picado (flores, ceiba y «WELLNESS BUSINESS SUMMIT» calados)
 //   texBanderola() banderola de manta 1:2 para los faroles
 //   texFlores()    flores de Metepec sobre crema, para las letras monumentales
@@ -89,64 +88,13 @@ export function logoWBS(g, x, y, w, { color = "#5a3420", sub = true } = {}) {
   ["WELLNESS", "BUSINESS", "SUMMIT"].forEach((t, i) => g.fillText(t, x, y + w * (0.72 + i * 0.17), w));
   if (sub) {
     g.fillRect(x - w * 0.22, y + w * 1.16, w * 0.44, Math.max(1, w * 0.006));
-    g.font = `italic 600 ${w * 0.085}px 'Cormorant Garamond', Georgia, serif`; g.fillText("Un evento de Vórtice VR", x, y + w * 1.25, w);
+    g.font = `italic 600 ${w * 0.085}px 'Cormorant Garamond', Georgia, serif`; g.fillText("Powered by Vórtice VR", x, y + w * 1.25, w);
   }
 }
 
 // Contorno de la estela: rectángulo con remate de medio punto. w × h en px; el arco es de radio w/2.
 export function arcoPath(g, x, y, w, h) {
   const r = w / 2; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + r); g.arc(x + r, y + r, r, Math.PI, 0); g.lineTo(x + w, y + h); g.closePath();
-}
-
-// Cara de la estela (proporción 1:1.85, igual que su forma en 3D)
-export function texEstela(ligero) {
-  const W = ligero ? 512 : 900, H = Math.round(W * 1.85);
-  return texCanvas(W, H, (g) => {
-    const k = W / 900, r = rnd(3);
-    g.save(); arcoPath(g, 0, 0, W, H); g.clip();
-    const fondo = g.createLinearGradient(0, 0, 0, H); fondo.addColorStop(0, "#f3e8d4"); fondo.addColorStop(1, "#e4d3b6"); g.fillStyle = fondo; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2600 * k; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "120,90,60" : "255,255,245"},${0.05 + r() * 0.07})`; g.fillRect(r() * W, r() * H, 1 + r() * 3 * k, 1 + r() * 3 * k); }   // poro de la piedra
-    // marco de barro pintado con una línea de oro por dentro
-    const m = 34 * k;
-    g.lineWidth = 26 * k; g.strokeStyle = METEPEC.barro; arcoPath(g, m, m, W - 2 * m, H - 2 * m); g.stroke();
-    g.lineWidth = 3 * k; g.strokeStyle = "#c9a24a"; arcoPath(g, m + 24 * k, m + 24 * k, W - 2 * m - 48 * k, H - 2 * m - 48 * k); g.stroke();
-    // flores sobre el marco
-    const cols = [METEPEC.rosa, METEPEC.amarillo, METEPEC.turquesa, METEPEC.naranja];
-    for (let i = 0; i < 9; i++) { const a = Math.PI + (i / 8) * Math.PI, cx = W / 2 + Math.cos(a) * (W / 2 - m), cy = W / 2 + Math.sin(a) * (W / 2 - m); flor(g, cx, cy, 15 * k, cols[i % 4], "#fff3d6"); }
-    for (let y = W / 2 + 80 * k; y < H - m; y += 120 * k) [m, W - m].forEach((x, j) => flor(g, x, y, 13 * k, cols[(Math.round(y) + j) % 4], "#fff3d6"));
-    // medallón con la ceiba de Metepec
-    const cy = 250 * k, rm = 170 * k;
-    g.fillStyle = "#1f5d63"; g.beginPath(); g.arc(W / 2, cy, rm, 0, Math.PI * 2); g.fill();
-    const cielo = g.createRadialGradient(W / 2, cy - rm * 0.4, 10, W / 2, cy, rm); cielo.addColorStop(0, "#f7d9a8"); cielo.addColorStop(0.6, "#e9a88a"); cielo.addColorStop(1, "#b5718f");
-    g.fillStyle = cielo; g.beginPath(); g.arc(W / 2, cy, rm - 10 * k, 0, Math.PI * 2); g.fill();
-    g.save(); g.beginPath(); g.arc(W / 2, cy, rm - 10 * k, 0, Math.PI * 2); g.clip();
-    g.fillStyle = "#3f6f4a"; g.fillRect(0, cy + rm * 0.55, W, rm);
-    g.fillStyle = "#f6ecd9"; g.beginPath(); g.arc(W / 2, cy, rm, 0, Math.PI * 2); g.fill();
-    simbolo(g, W / 2, cy, rm * 1.7);
-    g.restore();
-    g.lineWidth = 8 * k; g.strokeStyle = "#c9a24a"; g.beginPath(); g.arc(W / 2, cy, rm, 0, Math.PI * 2); g.stroke();
-    // letras
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = `700 ${150 * k}px Cinzel, Georgia, serif`; tallado(g, "YAXCHÉ", W / 2, 560 * k, "#5a3420", 10 * k);
-    g.font = `italic 600 ${78 * k}px 'Cormorant Garamond', Georgia, serif`; tallado(g, "El primer árbol", W / 2, 680 * k, METEPEC.barro);
-    // ornamento: línea, flor, línea
-    g.fillStyle = "#c9a24a"; g.fillRect(W / 2 - 230 * k, 760 * k, 190 * k, 3 * k); g.fillRect(W / 2 + 40 * k, 760 * k, 190 * k, 3 * k);
-    flor(g, W / 2, 761 * k, 22 * k, METEPEC.rosa); hoja(g, W / 2 - 24 * k, 761 * k, 26 * k, Math.PI, METEPEC.verde); hoja(g, W / 2 + 24 * k, 761 * k, 26 * k, 0, METEPEC.verde);
-    g.font = `600 ${50 * k}px 'Cormorant Garamond', Georgia, serif`;
-    tallado(g, "Yáax che', la ceiba sagrada", W / 2, 850 * k, "#4b3a2c");
-    tallado(g, "de los mayas: sus raíces bajan", W / 2, 910 * k, "#4b3a2c");
-    tallado(g, "al Xibalbá y sus ramas suben", W / 2, 970 * k, "#4b3a2c");
-    tallado(g, "a los trece cielos.", W / 2, 1030 * k, "#4b3a2c");
-    g.font = `italic 600 ${50 * k}px 'Cormorant Garamond', Georgia, serif`;
-    tallado(g, "Aquí florece como el árbol", W / 2, 1120 * k, METEPEC.barro);
-    tallado(g, "de la vida de Metepec.", W / 2, 1180 * k, METEPEC.barro);
-    // pie: la isla y el evento
-    g.fillStyle = "#c9a24a"; g.fillRect(W / 2 - 160 * k, 1280 * k, 320 * k, 3 * k);
-    g.font = `600 ${44 * k}px Cinzel, Georgia, serif`; tallado(g, "ISLA YAXCHÉ", W / 2, 1350 * k, "#5a3420", 8 * k);
-    g.font = `italic 600 ${40 * k}px 'Cormorant Garamond', Georgia, serif`; tallado(g, "Wellness Business Summit · Vórtice VR", W / 2, 1420 * k, "#6b4a32");
-    simbolo(g, W / 2, 1530 * k, 110 * k);
-    g.restore();
-  });
 }
 
 // Banderola de manta para los faroles (1:2)

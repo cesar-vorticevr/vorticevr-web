@@ -1,4 +1,4 @@
-// Isla Yaxché: mariposas monarca de luz que salen de noche.
+// Wellness Business Summit: mariposas monarca de luz que salen de noche.
 // A ti te acompañan dos, chicas, que vuelan a la altura de tus hombros y sueltan unas pocas esporas doradas que caen muy despacio;
 // una luz cálida, del lado de la cámara, te alumbra a ti y al camino. Cada visitante trae la suya y un resplandor suave a sus pies.
 // En el milagro (a cualquier hora) llegan muchas mariposas de lejos, una tras otra, te rodean y te elevan; arriba te envuelve

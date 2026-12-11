@@ -1,4 +1,4 @@
-// Isla Yaxché: colibríes que van de flor en flor por las jardineras del borde (r 90).
+// Wellness Business Summit: colibríes que van de flor en flor por las jardineras del borde (r 90).
 // Vuelan rápido entre flores, se quedan suspendidos libando y, si pasas cerca, a veces llegan a verte a la cara.
 // De día; al anochecer se van (de noche están las mariposas). Modelo de Meshy (colibrí garganta rubí, hoja de 4 vistas en
 // docs/meshy/animales/colibri/) con esqueleto y aleteo de tools/colibri-rig.py; el clip Aletear se acelera (~17 aleteos por segundo).

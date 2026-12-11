@@ -1,4 +1,4 @@
-// Isla Yaxché: personas (tu personaje y visitantes de prueba). Mientras cargan los personajes de Meshy (personajes.js)
+// Wellness Business Summit: personas (tu personaje y visitantes de prueba). Mientras cargan los personajes de Meshy (personajes.js)
 // se ve una figura sencilla (cápsula + cabeza); luego cada quien camina, corre, platica y baila con animaciones.
 import * as THREE from "three";
 import { PERSONAJES, BAILES } from "./personajes.js";

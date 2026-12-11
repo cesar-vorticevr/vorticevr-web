@@ -1,4 +1,4 @@
-// Isla Yaxché (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
+// Wellness Business Summit (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
 import { crearMundo, dibujarProducto, dibujarCartel, texTexto, texCartel, MUELLE, enSalienteGran } from "./mundo.js";
@@ -640,7 +640,7 @@ panelGestos.innerHTML = `
   <small class="g-titulo">Gestos</small>
   <div class="g-fila">${GESTOS.filter(([c]) => ["Saludar", "Corazon", "Reverencia", "Festejar", "Encogerse"].includes(c)).map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}<button data-clip="bailar">Bailar</button></div>
   <div class="g-cuenta"><button class="g-personaje" data-personaje>Cambiar personaje</button><button class="g-personaje" data-datos>Mis datos</button></div>
-  <button class="g-salir" data-salir>Salir de la isla</button>
+  <button class="g-salir" data-salir>Salir del Summit</button>
   <p class="nota">Muévete para terminar el gesto o el baile<span class="solo-compu"> · Shift para correr</span></p>`;
 $("#expresar").onclick = () => { panelGestos.hidden = !panelGestos.hidden; activarAudio(); };
 panelGestos.addEventListener("click", (e) => {
@@ -654,7 +654,7 @@ panelGestos.addEventListener("click", (e) => {
 canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
 fotoBoton();
 function elegirPersonaje(primera) {
-  const caja = modal(`<h2>${primera ? "¿Con quién recorres la Isla Yaxché?" : "Cambiar personaje"}</h2>
+  const caja = modal(`<h2>${primera ? "¿Con quién recorres el Summit?" : "Cambiar personaje"}</h2>
     <p class="suave">Elige tu personaje. Lo puedes cambiar cuando quieras en el botón de tu personaje, abajo a la derecha.</p>
     <div class="personajes">${PERSONAJES.map((p) => `<button data-id="${p.id}" class="${p.id === yo.personaje?.id ? "activo" : ""}"><img src="modelos/personajes/fotos/${p.id}.jpg" alt=""><b>${p.nombre}</b></button>`).join("")}</div>`);
   caja.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => {
@@ -806,7 +806,7 @@ function registroTarjeta(alTerminar = null, primera = false) {
         <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López" value="${esc(t?.nombre || "")}"></label>
         <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com" value="${esc(t?.correo || "")}"></label>
         <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678" value="${esc(t?.whatsapp || "")}"></label>
-        <label class="check"><input type="checkbox" name="auto"${!t || t.permiso ? " checked" : ""}> Acepto que las marcas cuyos locales visite en la Isla Yaxché reciban mi tarjeta, según el aviso de privacidad. Lo puedo quitar cuando quiera en Mis datos o en Contacto.</label>
+        <label class="check"><input type="checkbox" name="auto"${!t || t.permiso ? " checked" : ""}> Acepto que las marcas cuyos locales visite en el Wellness Business Summit reciban mi tarjeta, según el aviso de privacidad. Lo puedo quitar cuando quiera en Mis datos o en Contacto.</label>
         <p class="error" id="k-error" role="alert"></p>
         <div class="acciones"><button class="btn" type="submit">Guardar mi tarjeta</button>${primera ? `<button class="btn sec" type="button" id="k-luego">Ahora no</button>` : ""}</div>
         <p class="nota">Demo: tu tarjeta se guarda solo en este navegador y los contactos de las marcas son de ejemplo.</p>
@@ -902,7 +902,7 @@ function misDatos() {
 }
 // salir de la isla, con confirmación: regresa a Vórtice VR
 function salirIsla() {
-  const caja = modal(`<div class="confirmar"><h2>¿Salir de la Isla Yaxché?</h2>
+  const caja = modal(`<div class="confirmar"><h2>¿Salir del Wellness Business Summit?</h2>
       <p class="suave">Regresas a Vórtice VR. Tu personaje y tu tarjeta quedan guardados en este dispositivo.</p>
       <div class="acciones"><button class="btn" id="s-si">Sí, salir</button><button class="btn sec" id="s-no">Quedarme</button></div></div>`);
   $("#s-no", caja).onclick = cerrarModal;
@@ -938,7 +938,7 @@ function vivos(caja) {
 function micrositio(m, sec = "inicio", sel = null) {
   soltarVideos(); metricas.clic(`micrositio_${sec}`, m.id);
   const ag = (m.agenda || []).map((ev) => ({ ...ev, ...fechaEvento(ev) }));
-  const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><div><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Isla Yaxché</span></div>${btnAgendar(`${instanteMx(ev.dia, ev.h)}|${ev.titulo}`)}</div>`;
+  const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><div><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Wellness Business Summit</span></div>${btnAgendar(`${instanteMx(ev.dia, ev.h)}|${ev.titulo}`)}</div>`;
   const prodHtml = (lista) => lista.map((p) => `<button class="cat-item" data-p="${p.id}"><img src="${imagen(m, p, 240)}" alt="" loading="lazy"><b>${esc(p.nombre)}</b><small>${esc(p.precio)}</small></button>`).join("");
   const cartel = (it, w = 600, h = 400) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, w, h); dibujarCartel(g, it, m, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.85); };
   const pts = pantallasDe(m); if (sel?.pt && !pts.includes(sel.pt)) pts.unshift(sel.pt);
@@ -1131,12 +1131,12 @@ var chatIsla = crearChat({ esc, aviso, metricas, entrar: (cb) => buzon.entrar(cb
 chatIsla.sala(zona?.id === "auditorio" || zona?.id === "escenario");
 
 const PREGUNTAS = [
-  ["¿Qué es este lugar?", () => `<p>Estás en la <b>Isla Yaxché</b>, dentro de <b>Vórtice VR</b>. Aquí se hace el <b>Wellness Business Summit</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
+  ["¿Qué es este lugar?", () => `<p>Estás en el <b>Wellness Business Summit</b>, powered by <b>Vórtice VR</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
     <li><b>Ir a</b>: te lleva al árbol, a los escenarios, a los grandes pabellones, al muelle o directo a la puerta de cualquier marca.</li>
     <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>elevador</b> de vidrio de la esquina, o subes por la escalinata; en la terraza hay una saliente para lanzarte y las palomas te bajan.</li>
-    <li>El botón de <b>tu personaje</b>, abajo a la derecha: gestos (saludar, corazón, reverencia…), cambiar de personaje, tus datos y salir de la isla.</li>
-    <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
+    <li>El botón de <b>tu personaje</b>, abajo a la derecha: gestos (saludar, corazón, reverencia…), cambiar de personaje, tus datos y salir del Summit.</li>
+    <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; el Summit cambia de día a noche con la hora real.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
     <li>En el auditorio y el escenario chico, <b>Sentarse a ver</b>.</li>
     <li>Dentro de un local: <b>Página de la marca</b> (catálogo, videos, galería, eventos y contacto en una página, sin moverte). Lo que toques en el local (un producto, una foto o una pantalla) se abre ahí mismo.</li></ul>`],

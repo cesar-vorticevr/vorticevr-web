@@ -143,7 +143,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .mirador { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); box-shadow: var(--sombra); background: #6f9a5c; }
 .mirador[hidden] { display: none; }
 .sentarse { background: #c8693e; }
-/* Historia de Yaxché: brilla tantito, como guiño para que la toquen */
+/* Historia (quitada): brilla tantito, como guiño para que la toquen */
 .btn-historia { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px); overflow: hidden; color: #fff8ea; border: 1px solid rgba(255,226,160,.75);
   background: linear-gradient(135deg, #9a6440, #7a4a2c 55%, #a8703f); animation: hist-pulso 2.6s ease-in-out infinite; }
 .btn-historia::after { content: ""; position: absolute; inset: -40% auto -40% -60%; width: 40%; transform: skewX(-20deg); pointer-events: none;
@@ -774,7 +774,7 @@ input, textarea, select { font-size: max(16px, 1em); }
   .chat-panel { left: 8px; right: 8px; width: auto; bottom: auto; top: calc(env(safe-area-inset-top) + 64px); height: min(52vh, 420px); }
 }
 
-/* Identidad del Wellness Business Summit (11 dic 2026, César eligió el sello WBS con hojas de ceiba; sin «Isla Yaxché» en el logo).
+/* Identidad del Wellness Business Summit (11 dic 2026, César eligió el sello WBS con hojas de ceiba; sin el nombre de la isla en el logo).
    La letra Cinzel va guardada en el proyecto (fuentes/Cinzel.ttf, licencia OFL) para que el logo quede siempre igual. */
 @font-face { font-family: "Cinzel"; src: url("fuentes/Cinzel.ttf") format("truetype"); font-weight: 400 900; font-display: swap; }
 .cargando { background: radial-gradient(ellipse 70% 60% at 50% 42%, #2f4a3a 0%, #1f2e26 62%, #17231d 100%); color: #f4ecdf; gap: 4px; }

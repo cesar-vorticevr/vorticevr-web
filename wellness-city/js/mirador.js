@@ -1,4 +1,4 @@
-// Isla Yaxché: mirador del árbol de la vida (propuesta C de docs/meshy/mundo-wc/luxury/arbol-mirador-conceptos.png, elegida por
+// Wellness Business Summit: mirador del árbol de la vida (propuesta C de docs/meshy/mundo-wc/luxury/arbol-mirador-conceptos.png, elegida por
 // César el 9 dic 2026): una rampa de tzalam en espiral que da 2 vueltas alrededor del tronco y sube a una terraza a 13 m, entre
 // las ramas. Estilo luxury, cultural y bohemio: costado de chukum con filete de oro, barandal de madera, columnas de chukum,
 // faroles de barro calado, listones de colores colgando de las ramas, atrapasueños, macramé bajo la terraza, toldos de lino

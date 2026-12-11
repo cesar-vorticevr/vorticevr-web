@@ -593,8 +593,8 @@ async function api(request, env, ctx, url) {
   const me = await auth(request, env);
   const who = me && me.email;
   { const r = await mensajesApi(request, env, ctx, url, path, me, { json, limit, isAdmin, avatarUrl }); if (r) return r; }   // messages between accounts (_mensajes/api.js)
-  { const r = await buzonApi(request, env, ctx, url, path, me, { json, limit, isAdmin }); if (r) return r; }   // buzón de la Isla Yaxché (_wellness/buzon.js)
-  { const r = await salaApi(request, env, ctx, url, path, me, { json, limit, isAdmin }); if (r) return r; }   // chats en vivo de la Isla Yaxché (_wellness/sala.js)
+  { const r = await buzonApi(request, env, ctx, url, path, me, { json, limit, isAdmin }); if (r) return r; }   // buzón del Wellness Business Summit (_wellness/buzon.js)
+  { const r = await salaApi(request, env, ctx, url, path, me, { json, limit, isAdmin }); if (r) return r; }   // chats en vivo del Wellness Business Summit (_wellness/sala.js)
   if (path === "/api/logout" && M === "POST") {
     const t = bearer(request); if (t) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(await sha256hex(t)).run();
     return json({ ok: true });

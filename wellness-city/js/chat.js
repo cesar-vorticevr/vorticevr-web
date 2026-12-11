@@ -1,4 +1,4 @@
-// Chats en vivo de la Isla Yaxché (11 dic 2026, César: "un chat general de todos los de ese mundo en ese momento... y un chat
+// Chats en vivo de el Wellness Business Summit (11 dic 2026, César: "un chat general de todos los de ese mundo en ese momento... y un chat
 // general para los auditorios, es el mismo para los dos"). Servidor en vorticevr-web/_wellness/sala.js.
 // - Pestañas «Isla» (todos) y «Auditorios» (auditorio y escenario chico: la misma plática, estés en la sala que estés).
 //   Al entrar a una de las salas se abre sola la de Auditorios (si el chat está abierto).
@@ -16,8 +16,8 @@ async function api(path, json) {
   return j;
 }
 export const ICONO_CHAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5.5 19v-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 9.5h8M8 12.3h5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-const NOMBRES = { isla: "Isla", auditorio: "Auditorios" };
-const SUB = { isla: "Todos los que están en la isla", auditorio: "Auditorio y escenario chico: la misma plática" };
+const NOMBRES = { isla: "Summit", auditorio: "Auditorios" };
+const SUB = { isla: "Todos los que están en el Summit", auditorio: "Auditorio y escenario chico: la misma plática" };
 
 export function crearChat({ esc, aviso, entrar, metricas, uid }) {
   const boton = document.getElementById("chat-btn"), num = document.createElement("i");
@@ -50,7 +50,7 @@ export function crearChat({ esc, aviso, entrar, metricas, uid }) {
     caja.querySelectorAll("[data-rep]").forEach((b) => (b.onclick = () => reportar(+b.dataset.rep)));
     caja.querySelectorAll("[data-ocultar]").forEach((b) => (b.onclick = async () => { try { await api(`wellness/sala/admin/msg/${b.dataset.ocultar}`, { hidden: true }); const g = S.msgs.find((x) => x.id === +b.dataset.ocultar); if (g) g.oculto = true; pintar(); } catch (x) { aviso(x.message); } }));
     S.vistos = Math.max(S.vistos, S.msgs.at(-1)?.id || 0);
-    const inp = $(".chat-in"); inp.placeholder = info.mudo ? "Los organizadores pausaron tu participación" : sesion() ? `Escribe al chat de ${NOMBRES[sala] === "Isla" ? "la isla" : "los auditorios"}` : "Entra con tu cuenta para escribir"; inp.disabled = info.mudo;
+    const inp = $(".chat-in"); inp.placeholder = info.mudo ? "Los organizadores pausaron tu participación" : sesion() ? `Escribe al chat de ${sala === "isla" ? "todo el Summit" : "los auditorios"}` : "Entra con tu cuenta para escribir"; inp.disabled = info.mudo;
   }
   async function leer(s, ping) {
     const S = salas[s], u = ping && uid ? `&u=${encodeURIComponent(uid())}&ping=1` : "";

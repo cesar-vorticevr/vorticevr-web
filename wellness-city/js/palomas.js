@@ -1,4 +1,4 @@
-// Isla Yaxché: palomas blancas en grupos por el centro (la isla del árbol y el paseo), como las del árbol de la vida de Metepec.
+// Wellness Business Summit: palomas blancas en grupos por el centro (la isla del árbol y el paseo), como las del árbol de la vida de Metepec.
 // En el piso caminan con su cabeceo, picotean y voltean; si pasas caminando cerca (o corriendo, desde más lejos) el grupo sale
 // volando, da la vuelta y se posa en otro lugar libre del centro. En el milagro de las 4:20 todas vuelan en círculo alrededor del árbol.
 // Son dos modelos de la misma paloma de Meshy (tools/paloma-rig.py): "paloma" (en el piso, alas cerradas) y "paloma-vuelo"

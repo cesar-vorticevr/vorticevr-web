@@ -1,4 +1,4 @@
-// Isla Yaxché: venados cola blanca que rondan por el paseo de las ramas y el bosque del oeste de la isla.
+// Wellness Business Summit: venados cola blanca que rondan por el paseo de las ramas y el bosque del oeste de la isla.
 // Modelo de Meshy con esqueleto y animaciones hechas en Blender (tools/venado-rig.py): Quieto, Caminar, Trotar, Pastar, Echarse, Echado.
 // En celular se usa modelos/cel/venado.glb (7k triángulos, texturas de 512 px). Si no carga, simplemente no hay venados.
 import * as THREE from "three";

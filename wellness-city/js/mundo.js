@@ -1,4 +1,4 @@
-// Isla Yaxché (bloqueo): arquitectura con formas sencillas. Primero que funcione; el arte va después.
+// Wellness Business Summit (bloqueo): arquitectura con formas sencillas. Primero que funcione; el arte va después.
 // Plano: una isla en el mar. Al centro, el árbol de la vida (inspirado en los de barro de Metepec) dentro de un círculo. El norte es -z.
 //   centro   isla (r < 20) con el árbol gigante (modelo de Meshy)
 //   agua     estanque en anillo (r 20…30) con 6 puentes: 3 ramas al norte y 3 raíces al sur
@@ -310,7 +310,7 @@ function enPuente(x, z) {
 }
 // techo de palapa de los locales: alto sobre la losa, radio del remate y su centro en z (en el Pro, el tambor de la cúpula)
 const PALAPA = { normal: { alto: 3.4, rTop: 0.3, cz: 0 }, pro: { alto: 2.5, rTop: 3.1, cz: -0.5 } };
-// pendones altos del Wellness Business Summit en la playa y el camino (nunca entre el muelle y las letras «ISLA YAXCHÉ»)
+// pendones altos del Wellness Business Summit en la playa y el camino (nunca entre el muelle y las letras «WBS»)
 const PENDONES = [];   // 10 dic 2026: se quitaron los pendones de la llegada (estorbaban la vista al árbol)
 // espejos de agua a los lados del camino a la playa, con capullos flotando (lotos: x, z, y del agua)
 export const ESPEJO_ENTRADA = { x: 4.3, ancho: 1.5, z0: 93, z1: 110, y: 0.12, lotos: [] };
@@ -482,6 +482,18 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
     sp.scale.set(ancho * k, ancho * k * (t.image.height / t.image.width), 1); sp.position.set(x, y, z); sp.userData.y0 = y;
     scene.add(sp); sprites.push(sp); return sp;
+  }
+  // el sello del Wellness Business Summit (11 dic 2026, César eligió el WBS con hojas de ceiba): oro con un poco de brillo propio
+  const texSello = new THREE.TextureLoader().load(new URL("../modelos/locales/texturas/wbs-sello.png", import.meta.url).href);
+  texSello.colorSpace = THREE.SRGBColorSpace; texSello.anisotropy = 8;
+  const matSello = new THREE.MeshStandardMaterial({ map: texSello, transparent: true, alphaTest: 0.05, metalness: 0.55, roughness: 0.35, emissive: "#b8862e", emissiveMap: texSello, emissiveIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  function sello(padre, x, y, z, d) { const m = new THREE.Mesh(new THREE.PlaneGeometry(d, d), matSello); m.position.set(x, y, z); padre.add(m); return m; }
+  // el sello con el nombre debajo (en los muros de atrás de pantallas y monolitos)
+  function firma(padre, y, z, d, ancho) {
+    const G = new THREE.Group(); G.position.set(0, y, z); G.rotation.y = Math.PI; padre.add(G);
+    sello(G, 0, d * 0.22, 0, d);
+    placa("WELLNESS BUSINESS SUMMIT", G, 0, -d * 0.44, 0, ancho, { color: "#9a7426", peso: 600, tam: 80 });
+    return G;
   }
   function placa(txt, padre, x, y, z, ancho, opc = {}) {
     const t = texTexto(txt, opc), m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, ancho * (t.image.height / t.image.width)), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, transparent: !opc.fondo }));   // sin fondo: solo las letras
@@ -2370,7 +2382,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       [-1, 1].forEach((sd) => solidoInv(scene, 0.5, 0.6, sd * 2.37, z));
       if (i === 0) {   // el portal de llegada lleva el nombre, de los dos lados
         placa("Wellness Business Summit", scene, 0, Y + H - 0.25, z + 0.31, 3.9, { color: "#7a5a3c", tam: 70 });
-        placa("Un evento de Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
+        placa("Powered by Vórtice VR", scene, 0, Y + H - 0.25, z - 0.31, 3.9, { color: "#7a5a3c", tam: 70 }).rotation.y = Math.PI;
       }
       // mantas de patrocinador (9:16) colgadas del dintel junto a cada pilar, por los dos lados; el centro queda libre
       [-1, 1].forEach((sd) => {
@@ -2478,7 +2490,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       [1, -1].forEach((v) => caja(0.07, H + 0.35, 0.08, matOro, v * (W / 2 + 0.14), Y0 + H / 2, 0.3, { padre: P, solido: false, muro: false }));
       caja(W + 1.05, 0.06, 1.15, matOro, 0, Y0 + 0.02, 0, { padre: P, solido: false, muro: false });
       placa("PATROCINADOR OFICIAL", P, 0, Y0 * 0.5, 0.56, 3.6, { color: "#9a7426", peso: 600, tam: 80 });
-      placa("WELLNESS BUSINESS SUMMIT", P, 0, Y0 + H / 2, -0.29, 5, { color: "#9a7426", peso: 600, tam: 80 }).rotation.y = Math.PI;
+      firma(P, Y0 + H / 2 + 0.15, -0.29, 2.5, 3.6);
       const patro = { i: 90 + k, silencio: false, patrocinio: true, get m() { return lista[(Math.floor(Date.now() / 12000) + k) % lista.length]; } };
       pantalla(P, W, 0, Y0 + H / 2, 0.29, { L: patro, variante: k % 2 ? 1 : 3, nombre: "Pantalla de patrocinadores", nota: 90 + k, exterior: true });
     });
@@ -2494,8 +2506,26 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     caja(W + 0.95, 0.05, 0.95, matOro, 0, Y0 + 0.02, 0, { padre: P, solido: false, muro: false });
     caja(W + 0.7, H + 0.7, 0.4, matMuro, 0, Y0 + H / 2 + 0.3, 0, { padre: P, solido: false, tam: 1.6 });   // espalda
     marcoAgenda(P, W, Y0 + H / 2 + 0.3, 0.05, true);
-    placa("WELLNESS BUSINESS SUMMIT", P, 0, Y0 + H / 2 + 0.3, -0.21, 3.6, { color: "#9a7426", peso: 600, tam: 80 }).rotation.y = Math.PI;
+    firma(P, Y0 + H / 2 + 0.42, -0.21, 1.75, 2.7);
   });
+
+  // esculturas del sello en los jardines de afuera (11 dic 2026, César: "casi no hay identidad de marca"): 8 discos de pie, entre
+  // los grandes pabellones y los ejes, justo afuera del seto (r 95, puntos medidos libres de choques), de cara al árbol.
+  // Zócalo redondo de caliza con filete de oro y tira de luz; disco de caliza con canto de oro y el sello por las dos caras.
+  { const RS = 2.3, Y = 0.55 + RS + 0.1;
+    const geoZoc = new THREE.CylinderGeometry(RS * 0.72, RS * 0.8, 0.5, 40), geoFil = new THREE.CylinderGeometry(RS * 0.75, RS * 0.75, 0.05, 40), geoDisco = new THREE.CylinderGeometry(RS, RS, 0.42, 64);
+    const matCanto = new THREE.MeshStandardMaterial({ color: "#d7b56a", metalness: 0.85, roughness: 0.3 });
+    const matCara = new THREE.MeshStandardMaterial({ color: "#23392d", roughness: 0.55, metalness: 0.1 });   // verde selva, como la pantalla de carga
+    [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5].forEach((g) => {
+      const a = g * RAD, x = Math.cos(a) * 95, z = Math.sin(a) * 95, S = new THREE.Group();
+      S.position.set(x, altura(x, z), z); S.rotation.y = Math.atan2(-x, -z); scene.add(S);
+      const zoc = new THREE.Mesh(geoZoc, matMuro); zoc.position.y = 0.25; zoc.castShadow = zoc.receiveShadow = sombras; S.add(zoc);
+      const fil = new THREE.Mesh(geoFil, matOro); fil.position.y = 0.52; S.add(fil);
+      const d = new THREE.Mesh(geoDisco, [matCanto, matCara, matCara]); d.rotation.x = Math.PI / 2; d.position.y = Y; d.castShadow = sombras; S.add(d);
+      [1, -1].forEach((k) => { const p = sello(S, 0, Y, k * 0.22, RS * 1.86); if (k < 0) p.rotation.y = Math.PI; });
+      solidos.push({ tipo: "caja", cx: x, cz: z, ax: [Math.cos(S.rotation.y), -Math.sin(S.rotation.y)], az: [Math.sin(S.rotation.y), Math.cos(S.rotation.y)], hx: RS * 0.85, hz: RS * 0.85 });
+    });
+  }
 
   // ---------- jardines de afuera: temazcal, laberinto, cenote y mirador (JARDINES) ----------
   // Cada uno es un grupo con su +z hacia el mar y su -z hacia la isla (por ahí se entra, entre dos pendones de patrocinador).
@@ -2527,7 +2557,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if (tipo !== "uva") solidos.push({ tipo: "disco", cx: x, cz: z, r: tipo === "ceiba" ? 1.1 * e : 0.35 });
     }
     plantasJardin.forEach((p) => mata(p.x, p.z, 0.8));
-    // palmas en la arena, inclinadas hacia el mar; nunca entre el muelle y las letras «ISLA YAXCHÉ»
+    // palmas en la arena, inclinadas hacia el mar; nunca entre el muelle y las letras «WBS»
     const enPlaya = [];
     for (let k = 0; k < 900 && enPlaya.length < (ligero ? 34 : 54); k++) {
       const a = rnd() * Math.PI * 2, r0 = COSTA(a) - PLAYA(a), r = r0 + 1.5 + rnd() * Math.max(0.5, PLAYA(a) - 4.5), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -2593,12 +2623,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     return { haloMat, halos, pos, charco, uLuz, recentrar };
   })();
 
-  // ---------- marca del evento en la llegada: letras monumentales «ISLA YAXCHÉ» y arco de bienvenida de tzalam ----------
+  // ---------- marca del evento en la llegada: letras monumentales «WBS» y arco de bienvenida de tzalam ----------
   // (se llama antes de armarTrepadoras para que la buganvilia suba por el arco)
   function marcaEvento() {
     // letras monumentales de autor (10 dic 2026, César: las de flores de Metepec no iban con el tema): romanas de caliza crema
     // con la cara de oro pulido, sobre un zócalo redondeado de caliza con filete de oro y una tira de luz cálida al pie.
-    // A un lado del muelle «ISLA YAXCHÉ» y al otro «WELLNESS BUSINESS SUMMIT», mirando a quien llega.
+    // A un lado del muelle «WBS» y al otro «WELLNESS BUSINESS SUMMIT», mirando a quien llega.
     const matLetraOro = new THREE.MeshStandardMaterial({ color: "#e2bd62", metalness: 0.9, roughness: 0.24, emissive: "#b8862e", emissiveIntensity: 0.12 });
     const matLetraPiedra = new THREE.MeshStandardMaterial({ map: matMuro.map, color: "#f7efe1", roughness: 0.85 });
     const matTira = new THREE.MeshBasicMaterial({ color: "#ffd9a0" });
@@ -2620,9 +2650,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       }).catch(() => placa(lineas.map((l) => l[0]).join(" "), L, 0, 1.4, 0.4, ancho - 1, { color: "#8a6a2a", peso: 700, tam: 120 }));
       return L;
     };
-    // (11 dic 2026, César: sin «Isla Yaxché» en la marca) a la izquierda, el sello WBS de pie: disco de caliza con canto de oro y el sello por las dos caras
+    // (11 dic 2026, César: sin «Wellness Business Summit» en la marca) a la izquierda, el sello WBS de pie: disco de caliza con canto de oro y el sello por las dos caras
     { const S = monumento(-17.5, 106, 0.5, [], 7.4), R = 3.2, Y0 = 0.55 + R;
-      const disco = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.5, 64), [new THREE.MeshStandardMaterial({ color: "#d7b56a", metalness: 0.85, roughness: 0.3 }), matMuro, matMuro]);
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.5, 64), [new THREE.MeshStandardMaterial({ color: "#d7b56a", metalness: 0.85, roughness: 0.3 }), new THREE.MeshStandardMaterial({ color: "#23392d", roughness: 0.55, metalness: 0.1 }), new THREE.MeshStandardMaterial({ color: "#23392d", roughness: 0.55, metalness: 0.1 })]);
       disco.rotation.x = Math.PI / 2; disco.position.set(0, Y0, 0.15); disco.castShadow = sombras; S.add(disco);
       const tx = new THREE.TextureLoader().load(new URL("../modelos/locales/texturas/wbs-sello.png", import.meta.url).href); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
       const mt = new THREE.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: 0.05, metalness: 0.6, roughness: 0.35, emissive: "#b8862e", emissiveMap: tx, emissiveIntensity: 0.18, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -2713,7 +2743,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (enMuelle(x, z)) return { id: "muelle", nombre: "Muelle" };
     if (z > 90 && z < 110 && Math.abs(x) > 16 && Math.abs(x) < 64) return { id: "patrocinios", nombre: "Patrocinadores" };
     if (z > 0 && r > COSTA(a) - PLAYA(a) - 3) return { id: "playa", nombre: r > COSTA(a) ? "En el agua" : "Playa" };
-    return { id: "jardin", nombre: "Jardines de la isla" };
+    return { id: "jardin", nombre: "Jardines" };
   }
   // ¿Dónde sentarse? En las gradas del auditorio mirando la pantalla, o en los cojines del escenario chico
   function asiento(x, z) {

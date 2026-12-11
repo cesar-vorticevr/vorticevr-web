@@ -1,4 +1,4 @@
-// Isla Yaxché: recorrido aéreo con las palomas (botón «🕊️ Dar recorrido aéreo» en la isla del árbol).
+// Wellness Business Summit: recorrido aéreo con las palomas (botón «🕊️ Dar recorrido aéreo» en la isla del árbol).
 // Llegan palomas blancas de todos lados y te rodean; te elevan sentado con las piernas cruzadas, como en el milagro, y te llevan
 // volando: rodean el árbol de la vida, salen sobre los locales, dan la vuelta a toda la isla (auditorio, escenario chico, los cuatro
 // jardines, el muelle y la portada), cruzan por encima del árbol y te regresan al punto de donde saliste. Puedes voltear a todos

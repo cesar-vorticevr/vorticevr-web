@@ -1,4 +1,4 @@
-// Isla Yaxché: follaje de barro pintado estilo árbol de la vida de Metepec (como el árbol del centro), todo de bulto.
+// Wellness Business Summit: follaje de barro pintado estilo árbol de la vida de Metepec (como el árbol del centro), todo de bulto.
 // Hojas gruesas de cerámica esmaltada (verde con el nervio pintado claro), flores de Metepec (pétalos, anillo y centro de
 // otro color) y espigas de lavanda de bolitas. Los colores van en los vértices; cada mata, copa o trepadora se une en una
 // sola geometría y se instancia. Se mecen tantito en el sombreador.

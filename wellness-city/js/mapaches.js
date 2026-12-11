@@ -1,4 +1,4 @@
-// Isla Yaxché: mapaches (11 dic 2026, César). Andan en grupos de 2 o 3: en la selva de afuera (y trepan las pachiras), en la
+// Wellness Business Summit: mapaches (11 dic 2026, César). Andan en grupos de 2 o 3: en la selva de afuera (y trepan las pachiras), en la
 // terraza del mirador (y trepan el tronco de la ceiba) y en la terraza de un gran pabellón. Corren siempre en 4 patas, a ratos se
 // paran en 2 a mirar, juegan entre ellos (se persiguen o se dan manotazos), olfatean. No se dejan agarrar: si llegas cerca salen
 // corriendo, y al rato regresan curiosos, se paran a verte de lejos y, si te acercas otra vez, se van otra vez.

@@ -1,4 +1,4 @@
-// Buzón del Wellness Business Summit (Isla Yaxché, /wellness-city/; 11 dic 2026, César: "un buzón donde toda la gente y marca
+// Buzón del Wellness Business Summit (/wellness-city/; 11 dic 2026, César: "un buzón donde toda la gente y marca
 // pueda platicarnos por ahí y nosotros contestar por ahí también... no se pueden eliminar mensajes y se puede reportar o bloquear").
 // Plan en WEED/docs/plan-social.md. Mismo espíritu que los mensajes entre cuentas (_mensajes/api.js):
 // - Una conversación es entre UNA cuenta (el visitante) y UN buzón: el de una marca de la isla o el de los organizadores ("summit").
