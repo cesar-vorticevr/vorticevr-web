@@ -646,22 +646,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     m.position.set(x, y, z); padre.add(m); m.userData = { tipo: "evento" }; clic.push(m); m.visible = false; return m;
   }
 
-  // fachada de Meshy: el modelo se escala para que su pantalla negra mida pw y quede justo detrás de la pantalla de evento
-  // (centro y = py, plano z = zp). Choque con una caja del ancho del modelo.
+  // (la fachada de Meshy de los escenarios se quitó el 11 dic 2026: ahora es el proscenio en código; FACHADA solo da la altura de la pantalla)
   const cargasFachada = [];
-  function fachadaEscenario(padre, pw, x, py, zp) {
-    const s = pw / FACHADA.pant.w, g = new THREE.Group();
-    g.position.set(x, py - FACHADA.pant.y * s, zp - (FACHADA.pant.z + 0.012) * s); g.scale.setScalar(s); padre.add(g);
-    solidoInv(padre, FACHADA.ancho * s * 0.96, 2 * FACHADA.fondo * s * 0.9, x, g.position.z);
-    cargasFachada.push(cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}${FACHADA.archivo}.glb`, import.meta.url).href).then((gltf) => {
-      gltf.scene.traverse((o) => { if (o.isMesh) {
-        o.castShadow = sombras; o.receiveShadow = sombras;
-        if (o.material.metalnessMap) { o.material.metalnessMap = null; } o.material.metalness = 0;
-      } });
-      g.add(gltf.scene);
-    }).catch(() => {}));
-    return { s, frente: g.position.z + FACHADA.fondo * s, atras: g.position.z - FACHADA.fondo * s, ancho: FACHADA.ancho * s };
-  }
 
   // plantas tropicales de Poly Haven (CC0, hojas modeladas; docs/meshy/polyhaven/): helecho, calathea y pachira.
   // Cada archivo trae varias versiones (mallas que terminan en _a, _b…): cada versión se centra y se reparte entre las
@@ -1696,7 +1682,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       for (let q = 0; q < n; q++) { const t = (q + 0.5) / n - 0.5; plantar(cx + (largo ? t * (w - 0.4) : 0), cz + (largo ? 0 : t * (d - 0.4)), yt, tipos[q % tipos.length], 0.95 + (q % 3) * 0.12); }
       G.bloques.push({ x0: cx - w / 2 - 0.25, x1: cx + w / 2 + 0.25, z0: cz - d / 2 - 0.25, z1: cz + d / 2 + 0.25, y0: yb, y1: yb + 3 });
     };
-    [1].forEach((s) => jardineraG(s * 6.55, -1.9, 0.75, 2.6, y2, ["calathea", "helecho"]));        // a los lados, al frente
+    // (11 dic 2026, César: la jardinera del costado derecho de la azotea tapaba el paso junto al barandal a la escalera: se quitó)
     jardineraG(-4.6, P2.z0 + 0.75, 3.6, 0.7, y2, ["helecho", "calathea"]); jardineraG(4.6, P2.z0 + 0.75, 3.6, 0.7, y2, ["calathea", "helecho"]);   // atrás
     [-1, 1].forEach((s) => jardineraG(s * 1.75, P2.z1 + 0.55, 2.1, 0.55, y1, ["helecho"]));               // en el balcón, bajo la pantalla (entre las dos puertas)
     // la pantalla de la azotea en un muro de caliza con el logo de cresta
@@ -2031,14 +2017,90 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     [[rxa - B / 2, rza - B / 2], [rxb + B / 2, rzb + B / 2]].forEach(([rx, rz]) => { const pts = []; for (let i = 0; i <= N; i++) pts.push(P(rx, rz, a0 - a2 / 2 + ((a1 - a0 + a2) * i) / N).add(new THREE.Vector3(0, H + 0.035, 0))); padre.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.035, 6, false), matOro)); });
     for (let k = 0; k < nLotos; k++) { const a = a0 + ((a1 - a0) * (k + 0.5)) / nLotos, p = padre.localToWorld(P((rxa + rxb) / 2, (rza + rzb) / 2, a).add(new THREE.Vector3(0, yA, 0))); capullos.poner("flotante", p.x, p.y, p.z, 0.9, a * 3); }
   }
+  // ---------- proscenio de autor (11 dic 2026, César: "cambia el diseño de los auditorios a lo que tenemos ahora... más espacios para
+  // publicidad, elegante"; en código, ya no la fachada de Meshy). El mismo diseño en los dos escenarios, a escala de su pantalla:
+  //  · marco de caliza alrededor de la pantalla con filetes de oro (la pantalla queda remetida) y el nombre del evento en la banda de arriba
+  //  · arco de caliza encima con rayos de sol de oro y el medallón del Wellness Business Summit
+  //  · dos alas que se abren hacia el público: columnas de caliza con anillos de oro y, entre ellas, verticales 9:16 de patrocinadores
+  //    en marco de oro con luz al pie; cornisa y, encima de cada ala, un ático con una pantalla 16:9 de patrocinadores que rota
+  // Coordenadas de padre: la pantalla en (0, py, zs) mirando a +z. Devuelve frente, atrás y ancho total.
+  function patroLista() { return [...marcas.filter((m) => m.gran), ...marcas.filter((m) => m.pro && !m.gran)]; }
+  function proscenio(padre, { W, py, zs, yb, ySuelo = 0, nV, vw, ataque = 0.3, k0 = 0 }) {
+    const H = (W * 9) / 16, b = Math.max(0.45, 0.065 * W), d = Math.max(0.6, 0.045 * W), ft = Math.max(0.025, W / 640), mI = interior.mats;
+    const est = (geo, mt, x, y, z, g = padre, sombra = true) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; g.add(o); return o; };
+    const uvM = (geo, tam = 1.6) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
+    const rRect = (forma, x0, y0, x1, y1, r) => { forma.moveTo(x0 + r, y0); forma.lineTo(x1 - r, y0); forma.quadraticCurveTo(x1, y0, x1, y0 + r); forma.lineTo(x1, y1 - r); forma.quadraticCurveTo(x1, y1, x1 - r, y1); forma.lineTo(x0 + r, y1); forma.quadraticCurveTo(x0, y1, x0, y1 - r); forma.lineTo(x0, y0 + r); forma.quadraticCurveTo(x0, y0, x0 + r, y0); return forma; };
+    const tubo = (pts, z, r = ft) => est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, p.y, z)), true), Math.max(64, pts.length * 2), r, 6, true), matOro, 0, 0, 0, padre, false);
+    const yT = py + H / 2 + b, zF = zs + 0.12;
+    // marco con el hueco de la pantalla
+    const marco = rRect(new THREE.Shape(), -W / 2 - b, yb, W / 2 + b, yT, b * 0.7);
+    marco.holes.push(rRect(new THREE.Path(), -W / 2 - 0.06, py - H / 2 - 0.06, W / 2 + 0.06, py + H / 2 + 0.06, W * 0.012));
+    est(uvM(new THREE.ExtrudeGeometry(marco, { depth: d, bevelEnabled: true, bevelThickness: d * 0.06, bevelSize: d * 0.06, bevelSegments: 3, curveSegments: 10 })), matMuro, 0, 0, zF - d);
+    tubo(rRect(new THREE.Path(), -W / 2 - b * 0.28, py - H / 2 - b * 0.28, W / 2 + b * 0.28, py + H / 2 + b * 0.28, W * 0.02).getPoints(12), zF + d * 0.07);
+    tubo(rRect(new THREE.Path(), -W / 2 - b * 0.82, Math.max(yb + b * 0.3, ySuelo + b * 0.3), W / 2 + b * 0.82, yT - b * 0.18, b * 0.55).getPoints(12), zF + d * 0.07, ft * 0.8);
+    est(new THREE.BoxGeometry(W, Math.max(0.03, W / 500), 0.06), mI.tira, 0, py - H / 2 - 0.09, zF + 0.02, padre, false);   // luz bajo la pantalla
+    placa("WELLNESS BUSINESS SUMMIT", padre, 0, yT - b * 0.55, zF + d * 0.08, Math.min(W * 0.4, b * 9), { color: "#9a7426", peso: 600, tam: 80 });
+    // arco de caliza con rayos de sol de oro y el medallón
+    const rx = W / 2 + b * 0.2, ry = W * 0.2, e = b * 0.75, arco = new THREE.Shape();
+    arco.absellipse(0, 0, rx, ry, 0, Math.PI, false); arco.lineTo(-rx + e, 0); arco.absellipse(0, 0, rx - e, ry - e, Math.PI, 0, true); arco.lineTo(rx, 0);
+    est(uvM(new THREE.ExtrudeGeometry(arco, { depth: d * 0.8, bevelEnabled: true, bevelThickness: d * 0.05, bevelSize: d * 0.05, bevelSegments: 2, curveSegments: 40 })), matMuro, 0, yT - 0.02, zF - d * 0.9);
+    const elipse = (a, c) => new THREE.EllipseCurve(0, yT, a, c, 0, Math.PI).getPoints(60);
+    [[rx - e * 0.25, ry - e * 0.25], [rx - e * 0.8, ry - e * 0.8]].forEach(([a, c]) => est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(elipse(a, c).map((p) => new THREE.Vector3(p.x, p.y, zF - d * 0.05))), 80, ft, 6), matOro, 0, 0, 0, padre, false));
+    const rm = W * 0.06, cy = yT + rm + b * 0.25, nR = 13, lisa = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < nR; i++) {
+      const a = (Math.PI * (i + 0.5)) / nR, ex = Math.cos(a), ey = Math.sin(a), r0 = rm + b * 0.25;
+      const rIn = ((rx - e) * (ry - e)) / Math.hypot((ry - e) * ex, (rx - e) * ey), r1 = rIn * 0.94 - (yT - cy) * 0 - (cy - yT) * ey;   // hasta el borde de adentro del arco
+      const largo = (i % 2 ? 0.82 : 1) * (r1 - r0); if (largo < 0.1) continue;
+      const o = est(lisa, matOro, ex * (r0 + largo / 2), cy + ey * (r0 + largo / 2), zF - d * 0.45, padre, false);
+      o.scale.set(largo, W * (i % 2 ? 0.004 : 0.007), d * 0.15); o.rotation.z = a;
+    }
+    { const disco = est(new THREE.CylinderGeometry(rm, rm, 0.12, 48), new THREE.MeshStandardMaterial({ map: texMedallon(ligero), roughness: 0.7, emissive: "#ffffff", emissiveIntensity: 0.15, emissiveMap: texMedallon(ligero) }), 0, cy, zF + 0.05, padre, false); disco.rotation.x = Math.PI / 2; disco.rotation.y = Math.PI / 2;
+      est(new THREE.TorusGeometry(rm, rm * 0.09, 10, 48), matOro, 0, cy, zF + 0.1, padre, false); }
+    solidoInv(padre, W + 2 * b, d, 0, zF - d / 2);
+    // alas con columnas, verticales de patrocinadores y ático con pantalla que rota
+    const lista = patroLista(), m = Math.max(0.35, vw * 0.18), pitch = vw + 2 * m, vh = (vw * 16) / 9, hp = Math.max(0.45, vh * 0.15), yMuro = ySuelo + hp + vh + m;
+    const rc = Math.max(0.2, m * 0.55), hc = yMuro - ySuelo, largoAla = nV * pitch + m, grosor = Math.max(0.3, vw * 0.08);
+    const geoCol = uvM(new THREE.LatheGeometry([[1.3, 0], [1.3, 0.035], [1.0, 0.06], [0.86, 0.1], [0.8, 0.88], [0.96, 0.92], [1.3, 0.955], [1.3, 1]].map(([r, y]) => new THREE.Vector2(r * rc, y * hc)), 24));
+    const anillo = new THREE.TorusGeometry(rc * 0.98, rc * 0.07, 8, 28);
+    let anchoTotal = W + 2 * b;
+    [-1, 1].forEach((s) => {
+      const A = new THREE.Group(); A.position.set(s * (W / 2 + b + 0.05), 0, zF - d * 0.5); A.rotation.y = -s * ataque; padre.add(A);
+      const u = (t) => s * t;   // a lo largo del ala, hacia afuera
+      est(uvM(new THREE.BoxGeometry(largoAla, hc, grosor)), matMuro, u(largoAla / 2), ySuelo + hc / 2, -grosor / 2 - 0.05, A);   // muro
+      est(uvM(new THREE.BoxGeometry(largoAla + 0.3, Math.max(0.16, vw * 0.06), grosor + rc * 2.4)), matMuro, u(largoAla / 2), yMuro + Math.max(0.08, vw * 0.03), rc * 0.4, A);   // cornisa
+      est(new THREE.BoxGeometry(largoAla + 0.2, ft * 2, ft * 2), matOro, u(largoAla / 2), yMuro - ft * 2, rc * 1.55, A, false);
+      est(uvM(new THREE.BoxGeometry(largoAla, hp * 0.6, rc * 2.2)), matMuro, u(largoAla / 2), ySuelo + hp * 0.3, rc * 0.4, A);   // zócalo
+      solidoInv(A, largoAla, grosor + rc * 2.4, u(largoAla / 2), rc * 0.1);
+      for (let j = 0; j <= nV; j++) {
+        const t = m / 2 + j * pitch;
+        est(geoCol, matMuro, u(t), ySuelo, rc * 0.9, A);
+        [0.06, 0.92].forEach((f) => { const o = est(anillo, matOro, u(t), ySuelo + hc * f, rc * 0.9, A, false); o.rotation.x = Math.PI / 2; });
+      }
+      for (let j = 0; j < nV; j++) {
+        const t = m / 2 + (j + 0.5) * pitch, yc = ySuelo + hp + vh / 2, im = marcas.indexOf(lista[(k0 + j + (s > 0 ? nV : 0)) % lista.length]);
+        anuncio(atVert, im, vw, vh, matTotem, A, u(t), yc, 0.02);
+        [[vw + ft * 6, 0, vh / 2 + ft * 2], [vw + ft * 6, 0, -vh / 2 - ft * 2]].forEach(([w, , dy]) => est(new THREE.BoxGeometry(w, ft * 3, ft * 3), matOro, u(t), yc + dy, 0.03, A, false));
+        [-1, 1].forEach((v) => est(new THREE.BoxGeometry(ft * 3, vh + ft * 6, ft * 3), matOro, u(t) + v * (vw / 2 + ft * 2), yc, 0.03, A, false));
+        est(new THREE.BoxGeometry(vw * 0.9, Math.max(0.02, vw * 0.012), 0.05), mI.tira, u(t), ySuelo + hp - 0.06, 0.06, A, false);
+      }
+      // ático: pantalla de patrocinadores que rota cada 12 s, en marco de caliza con filete de oro
+      const aw = Math.min(largoAla * 0.62, W * 0.4), ah = (aw * 9) / 16, ya = yMuro + Math.max(0.16, vw * 0.06) + ah / 2 + aw * 0.08;
+      est(uvM(new THREE.BoxGeometry(aw + aw * 0.12, ah + aw * 0.12, grosor)), matMuro, u(largoAla / 2), ya, -grosor / 2, A);
+      const fil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rRect(new THREE.Path(), -aw / 2 - aw * 0.03, -ah / 2 - aw * 0.03, aw / 2 + aw * 0.03, ah / 2 + aw * 0.03, aw * 0.02).getPoints(8).map((p) => new THREE.Vector3(p.x + u(largoAla / 2), p.y + ya, 0.03)), true), 64, ft, 6, true), matOro); A.add(fil);
+      const k = (proscenio.n = (proscenio.n || 0) + 1) - 1, patro = { i: 100 + k, silencio: false, patrocinio: true, get m() { return lista[(Math.floor(Date.now() / 12000) + k * 3) % lista.length]; } };
+      pantalla(A, aw, u(largoAla / 2), ya, 0.02, { L: patro, variante: k % 2 ? 1 : 3, nombre: "Pantalla de patrocinadores", nota: 100 + k, exterior: true });
+      anchoTotal = Math.max(anchoTotal, 2 * (W / 2 + b + largoAla * Math.cos(ataque)));
+    });
+    return { frente: zF + d * 0.1, atras: zF - d, ancho: anchoTotal, yMuro, b };
+  }
   function auditorioDeAutor() {
     const mI = interior.mats, pw = 32, ph = (pw * 9) / 16, py = AUD.piso + altoPantFachada(pw), pz = AUD.fondo + 0.5;
     const est = (geo, mt, x, y, z, { sombra = true, padre = scene } = {}) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; padre.add(o); return o; };
     const escalaUV = (geo, tam) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tam, uv.getY(i) / tam); return geo; };
     // fachada de Meshy: pórtico ondulado de caliza con celosías orgánicas; pisa el fondo del foso
-    const fach = fachadaEscenario(scene, pw, 0, py, pz + 0.15), FZ = fach.atras, FD = fach.frente - fach.atras;
+    const fach = proscenio(scene, { W: pw, py, zs: pz + 0.15, yb: AUD.piso, ySuelo: 0, nV: 3, vw: 4.4, ataque: 0.32, k0: 0 }), FZ = fach.atras;
     // tarima de tzalam en media luna con dos escalones; tiras de luz bajo cada orilla
-    const SZ = FZ + FD + 0.1, srx = AUD.foso, srz = AUD.z - SZ;
+    const SZ = fach.frente + 1.2, srx = AUD.foso, srz = AUD.z - SZ;
     const media = (rx, rz) => { const f = new THREE.Shape(); f.moveTo(-rx, -SZ); f.lineTo(rx, -SZ); f.absellipse(0, -SZ, rx, rz, 0, Math.PI, true); return f; };
     const losa = (forma, alto, y, mt) => { const g = escalaUV(new THREE.ExtrudeGeometry(forma, { depth: alto, bevelEnabled: false, curveSegments: 40 }), 1.6); g.rotateX(-Math.PI / 2); return est(g, mt, 0, y, 0); };
     const tiraLuz = (rx, rz, y) => { const c = new THREE.EllipseCurve(0, 0, rx, rz, Math.PI, 2 * Math.PI, false), p3 = c.getPoints(60).map((p) => new THREE.Vector3(p.x, y, SZ - p.y)); est(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p3), 90, 0.05, 5), mI.tira, 0, 0, 0, { sombra: false }); };
@@ -2074,6 +2136,19 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     cojin(cojinGeo(0.76, 0.2, 0.46, { respaldo: true }), respaldos);
     // lámina de agua al frente de la tarima, con capullos flotando (10 dic 2026: en lugar de velarias y lámparas)
     laminaAgua(scene, (rx, rz, a) => new THREE.Vector3(Math.cos(a) * rx, AUD.piso + 0.03, SZ + Math.sin(a) * rz), [srx + 0.5, srz + 0.5], [srx + 2.3, srz + 2.3], 0.18 * Math.PI, 0.82 * Math.PI, 7);
+    // estelas de patrocinadores en el borde de arriba (a lo largo de las gradas): caliza con filete de oro y una vertical 9:16 por cada cara
+    { const lista = patroLista(), vw = 1.35, vh = (vw * 16) / 9, r = AUD.r1 + 2.1; let n = 0;
+      for (let k = 0; k < 12; k++) {
+        const t = 0.06 * Math.PI + (k / 11) * 0.88 * Math.PI, x = AUD.x + Math.cos(t) * r, z = AUD.z + Math.sin(t) * r;
+        if (Math.abs(x) < 9) continue;
+        const P = new THREE.Group(); P.position.set(x, 0, z); P.rotation.y = Math.atan2(AUD.x - x, AUD.z - z); scene.add(P);
+        caja(vw + 0.5, vh + 1.25, 0.42, matMuro, 0, (vh + 1.25) / 2, 0, { padre: P, solido: false, tam: 1.6 });
+        caja(vw + 0.7, 0.14, 0.56, matMuro, 0, vh + 1.32, 0, { padre: P, solido: false, muro: false, tam: 1.6 });
+        caja(vw + 0.62, 0.05, 0.6, matOro, 0, vh + 1.22, 0, { padre: P, solido: false, muro: false });
+        [1, -1].forEach((c) => { const im = marcas.indexOf(lista[(n * 2 + (c > 0 ? 0 : 1) + 6) % lista.length]); anuncio(atVert, im, vw, vh, matTotem, P, 0, 0.85 + vh / 2, c * 0.215, c > 0 ? 0 : Math.PI);
+          [-1, 1].forEach((v) => caja(0.05, vh + 0.1, 0.03, matOro, v * (vw / 2 + 0.05), 0.85 + vh / 2, c * 0.22, { padre: P, solido: false, muro: false })); });
+        solidoInv(P, vw + 0.5, 0.42, 0, 0); n++;
+      } }
     // palmas alrededor (se ponen con las de la selva)
     for (let k = 0; k < 22; k++) {
       const t = -0.12 * Math.PI + (k / 21) * 1.24 * Math.PI, r = 48 + (k % 3) * 3.5, x = AUD.x + Math.cos(t) * r, z = AUD.z + Math.sin(t) * r;
@@ -2106,7 +2181,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
 
     // fachada de Meshy: el pórtico de caliza (el mismo del auditorio, más chico)
     const pantSpot = pantallaEvento(spotG, E.pw, 0, E.py, -7.25); evento.pantallas.escenario = pantSpot;
-    fachadaEscenario(spotG, E.pw, 0, E.py, -7.25);
+    proscenio(spotG, { W: E.pw, py: E.py, zs: -7.25, yb: 0, ySuelo: 0, nV: 2, vw: 1.45, ataque: 0.38, k0: 12 });
 
     // tarima de tzalam en media luna, sobre un zócalo remetido con una tira de luz (parece que flota)
     const media = (rx, rz, z0) => { const f = new THREE.Shape(); f.moveTo(-rx, -z0); f.lineTo(rx, -z0); f.absellipse(0, -z0, rx, rz, 0, Math.PI, true); return f; };
@@ -2148,7 +2223,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const c = Math.cos(s * 0.65), sn = Math.sin(s * 0.65), en = (dx, dz) => [s * 8.1 + dx * c + dz * sn, -2.9 - dx * sn + dz * c];
       [[-1.0, -0.25, "calathea", 1.5], [0, -0.3, "calathea", 1.7], [1.0, -0.2, "calathea", 1.5], [-0.5, 0.35, "helecho", 1.6], [0.55, 0.35, "helecho", 1.5], [-1.25, 0.4, "helecho", 1.3], [1.25, 0.4, "helecho", 1.4]]
         .forEach(([dx, dz, tipo, e]) => { const [x, z] = en(dx, dz); lujo.push({ tipo, x, z, y: 0.35, e }); });
-      lujo.push({ tipo: "pachira", x: s * 8.4, z: -7.2, e: 3.2 }, { tipo: "pachira", x: s * 9.6, z: -6.0, e: 2.6 });
+      lujo.push({ tipo: "pachira", x: s * 10.8, z: -8.6, e: 3.2 }, { tipo: "pachira", x: s * 11.6, z: -6.4, e: 2.6 });   // detrás de las alas del proscenio
     });
     [-5.5, -4.5, 4.5, 5.5].forEach((x) => lujo.push({ tipo: "helecho", x, z: -5.7, y: 0.65, e: 1.5 }));   // en la tarima, al pie del pórtico, sin tapar la pantalla
     plantas(spotG, lujo);
@@ -2159,7 +2234,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const spotCentro = spotG.localToWorld(new THREE.Vector3(0, 0, -5));
     const spotCojines = cojines.map((c) => spotG.localToWorld(new THREE.Vector3(c.x, 0, c.z)));
     const spotMira = spotG.localToWorld(new THREE.Vector3(0, E.py, -7.25)), spotNormal = spotG.localToWorld(new THREE.Vector3(0, E.py, -6.25)).sub(spotMira).normalize();
-    const ls = spotG.localToWorld(new THREE.Vector3(0, (FACHADA.alto * E.pw) / FACHADA.pant.w + 1.3, -7.6)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
+    const ls = spotG.localToWorld(new THREE.Vector3(0, E.py + (E.pw * 9) / 32 + E.pw * 0.27 + 1.6, -7.6)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
     return { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal };
   }
 
