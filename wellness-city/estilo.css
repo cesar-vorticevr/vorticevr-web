@@ -729,3 +729,10 @@ input, textarea, select { font-size: max(16px, 1em); }
 /* el panel del elevador va a la izquierda de la columna de botones (Buzón, Ir a, Gestos) para no taparlos */
 .pisos { right: 90px; }
 @media (max-width: 560px) { .pisos { right: 84px; } }
+
+/* categorías del catálogo */
+.cat-chips { display: flex; gap: 8px; margin: 12px 0 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.cat-chips button { flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border-radius: 22px; font-family: Cinzel, serif; font-weight: 600; font-size: .8rem; letter-spacing: .04em; color: var(--tinta); background: rgba(255,255,255,.85); border: 1px solid rgba(201,162,90,.5); }
+.cat-chips button small { font-family: Jost, sans-serif; font-weight: 500; color: #8a6a3a; margin-left: 4px; }
+.cat-chips button.activo { color: #fffaf0; background: linear-gradient(170deg, #d3ad62, #a8813e); border-color: #b48c44; }
+.cat-chips button.activo small { color: #fff3d6; }

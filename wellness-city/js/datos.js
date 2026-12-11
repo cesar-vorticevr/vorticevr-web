@@ -125,7 +125,7 @@ export const MARCAS = BASE.map((b, k) => {
   for (let i = 0; i < b.n; i++) {
     const [icono, nombre] = b.items[i % b.items.length], v = b.var[Math.floor(i / b.items.length) % b.var.length];
     productos.push({
-      id: `${b.id}-${i + 1}`, icono, nombre: `${nombre} · ${v}`,
+      id: `${b.id}-${i + 1}`, icono, nombre: `${nombre} · ${v}`, cat: nombre,   // categoría: en la versión real la pone la marca
       precio: `$${Math.round((80 + r() * 900) / 10) * 10} MXN`,
       desc: `${nombre} (${v}) de ${b.nombre}. Producto de ejemplo para el bloqueo de la Isla Yaxché; aquí va la descripción que suba la marca.`,
     });

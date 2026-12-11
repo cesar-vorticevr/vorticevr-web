@@ -395,6 +395,8 @@ function sonidoDe(pt) {
 const posPt = new THREE.Vector3(), mira = new THREE.Vector3();
 // Cada lugar suena solo para quien está en él (10 dic 2026, César): adentro, sus pantallas de adentro; en su portal (el frente
 // del local, la escalera del gran pabellón), las de su fachada; las de patrocinadores, en su zona. En los caminos no suena nada.
+// la página de la marca está abierta (11 dic 2026, César: ahí solo se oye lo que ves en la página)
+const paginaAbierta = () => !$("#modal").hidden && !!$("#modal-caja .micro");
 function puedeSonar(pt, p) {
   if (pt.L.silencio || !pt.mesh.parent) return Infinity;
   if (pt.L.evento) { if (zona?.id !== pt.L.evento) return Infinity; pt.mesh.getWorldPosition(posPt); return Math.hypot(posPt.x - p.x, posPt.z - p.z) * 0.2; }   // la sala completa: gana el evento
@@ -414,9 +416,10 @@ function sonidos(dt) {
   const p = yo.g.position;
   if (elegida && puedeSonar(elegida, p) === Infinity) elegida = null;
   let mejor = elegida, puntos = Infinity;
-  const foco = vgPt || miPt;
+  const pagina = paginaAbierta(), foco = vgPt || miPt || pagina;
   if (vgPt) mejor = vgMudo ? null : vgSonido();
-  else if (miPt) mejor = miMudo ? null : miPt;   // video seleccionado en la página de la marca: solo ese   // video en grande (11 dic 2026, César): solo ese, o nada
+  else if (miPt) mejor = miMudo ? null : miPt;
+  else if (pagina) mejor = null;   // video seleccionado en la página de la marca: solo ese   // video en grande (11 dic 2026, César): solo ese, o nada
   else if (!mejor) for (const pt of [...mundo.pantallas, ...salasPt]) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
   // un poco de "pegajosidad" para que no brinque entre dos pantallas parecidas
   if (audioActivo && mejor !== audioActivo && !elegida && !foco) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
@@ -530,7 +533,7 @@ function pintarSala() {
   bp.textContent = sala.personas ? "Escuchar personas" : "Silenciar personas"; bp.classList.toggle("off", sala.personas);
 }
 salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sala[b.dataset.s] = !sala[b.dataset.s]; localStorage.setItem("wcb-sala", JSON.stringify(sala)); metricas.clic(`silenciar_${b.dataset.s}`); activarAudio(); pintarSala(); };
-window.silencioPersonas = () => sala.personas || !!vgPt || !!miPt;   // con un video en grande no se oye a nadie
+window.silencioPersonas = () => sala.personas || !!vgPt || !!miPt || paginaAbierta();   // con un video en grande no se oye a nadie
 $("#lb-2d").onclick = () => zona?.L && micrositio(zona.L.m);
 
 function sonarMilagro() {
@@ -713,20 +716,33 @@ function verCartel(L, k) {
 }
 
 // Catálogo completo de la marca, con buscador
+// categorías del catálogo (las pone la marca): chips arriba, se combinan con el buscador
+function categorias(m) { const c = []; m.productos.forEach((p) => p.cat && !c.includes(p.cat) && c.push(p.cat)); return c; }
+function chipsCat(m) {
+  const cs = categorias(m); if (cs.length < 2) return "";
+  return `<nav class="cat-chips" aria-label="Categorías"><button data-cat="" class="activo">Todo <small>${m.productos.length}</small></button>${cs.map((c) => `<button data-cat="${esc(c)}">${esc(c)} <small>${m.productos.filter((p) => p.cat === c).length}</small></button>`).join("")}</nav>`;
+}
+// filtra por categoría y texto; pinta(lista) dibuja la rejilla
+function filtroCatalogo(caja, m, buscar, pinta) {
+  let cat = "";
+  const aplicar = () => { const t = (buscar?.value || "").trim().toLowerCase(); pinta(m.productos.filter((p) => (!cat || p.cat === cat) && (!t || p.nombre.toLowerCase().includes(t))), buscar?.value || ""); };
+  $$(".cat-chips button", caja).forEach((b) => (b.onclick = () => { cat = b.dataset.cat; $$(".cat-chips button", caja).forEach((x) => x.classList.toggle("activo", x === b)); metricas.clic("catalogo_categoria", m.id); aplicar(); }));
+  if (buscar) buscar.oninput = aplicar;
+  aplicar();
+}
 function catalogo(m) {
   metricas.clic("catalogo", m.id);
   const caja = modal(`
     <div class="cat" style="--c:${m.color}">
       <div class="cat-cab"><h2>${esc(m.nombre)}</h2><p>${esc(m.giro)} · ${m.productos.length} productos</p>
-        <input id="c-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo"></div>
+        <input id="c-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo">${chipsCat(m)}</div>
       <div class="cat-grid" id="c-grid"></div>
     </div>`, "completo");
-  const pintar = (q = "") => {
-    const t = q.trim().toLowerCase(), lista = m.productos.filter((p) => !t || p.nombre.toLowerCase().includes(t));
+  const pintar = (lista, q = "") => {
     $("#c-grid", caja).innerHTML = lista.length ? lista.map((p) => `<button class="cat-item" data-p="${p.id}"><img src="${imagen(m, p, 240)}" alt="" loading="lazy"><b>${esc(p.nombre)}</b><small>${esc(p.precio)}</small></button>`).join("") : `<p class="vacio">No hay productos con “${esc(q)}”.</p>`;
     $$("[data-p]", caja).forEach((b) => (b.onclick = () => verProducto(m, m.productos.find((p) => p.id === b.dataset.p))));
   };
-  pintar(); $("#c-buscar", caja).oninput = (e) => pintar(e.target.value);
+  filtroCatalogo(caja, m, $("#c-buscar", caja), pintar);
 }
 
 // ---------- contacto con tu tarjeta (11 dic 2026, César: "eso debo de ponerlo solo una vez cuando haga mi registro... y si lo tengo
@@ -931,7 +947,7 @@ function micrositio(m, sec = "inicio", sel = null) {
       <div class="mi-hero">${pts.length ? vid(0) : ""}<div><p class="mi-lema">${esc(m.lema)}</p>${ag[0] ? `<h3>Próximo evento</h3>${evHtml(ag[0], true)}` : ""}</div></div>
       <h3>Destacados</h3><div class="cat-grid">${prodHtml(m.productos.slice(0, 6))}</div>
       <button class="btn grande-btn" data-ir="catalogo">Ver todo el catálogo · ${m.productos.length}</button>`;
-  else if (sec === "catalogo") cuerpo = `<input id="mi-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo"><div class="cat-grid" id="mi-grid">${prodHtml(m.productos)}</div>`;
+  else if (sec === "catalogo") cuerpo = `<input id="mi-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo">${chipsCat(m)}<div class="cat-grid" id="mi-grid">${prodHtml(m.productos)}</div>`;
   else if (sec === "videos") cuerpo = pts.length ? `<div class="mi-videos">${pts.map((pt, k) => `<figure>${vid(k)}<figcaption>${esc(pt.nombre || `Video ${k + 1}`)}</figcaption></figure>`).join("")}</div>` : `<p class="vacio">Esta marca todavía no sube videos.</p>`;
   else if (sec === "galeria") cuerpo = `<div class="mi-galeria">${m.galeria.map((it, k) => `<button data-g="${k}"><img src="${cartel(it)}" alt="${esc(it.titulo)}" loading="lazy"><span>${esc(it.titulo)}</span></button>`).join("")}</div>`;
   else if (sec === "agenda") cuerpo = ag.length ? `<div class="mi-agenda">${ag.map((ev) => evHtml(ev, true)).join("")}</div><p class="nota">Demo: fechas de ejemplo. En la versión real la marca sube su agenda.</p>` : `<p class="vacio">Esta marca todavía no tiene eventos.</p>`;
@@ -952,7 +968,7 @@ function micrositio(m, sec = "inicio", sel = null) {
   const enlazar = (raiz) => $$("[data-p]", raiz).forEach((b) => (b.onclick = () => micrositio(m, "catalogo", { tipo: "producto", p: m.productos.find((p) => p.id === b.dataset.p) })));
   enlazar(caja);
   const bus = $("#mi-buscar", caja);
-  if (bus) bus.oninput = (e) => { const t = e.target.value.trim().toLowerCase(), lista = m.productos.filter((p) => !t || p.nombre.toLowerCase().includes(t)); $("#mi-grid", caja).innerHTML = lista.length ? prodHtml(lista) : `<p class="vacio">No encontramos «${esc(e.target.value)}».</p>`; enlazar(caja); };
+  if (bus) filtroCatalogo(caja, m, bus, (lista, q) => { $("#mi-grid", caja).innerHTML = lista.length ? prodHtml(lista) : `<p class="vacio">No encontramos «${esc(q)}».</p>`; enlazar(caja); });
   $$("[data-g]", caja).forEach((b) => (b.onclick = () => micrositio(m, "galeria", { tipo: "foto", k: +b.dataset.g })));
   if (sec === "contacto") pintarTarjeta(caja, m, null, () => micrositio(m, "contacto"));
 }
