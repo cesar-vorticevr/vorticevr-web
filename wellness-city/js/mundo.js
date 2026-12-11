@@ -265,7 +265,11 @@ function nivelGran(x, z, y) {
     const muroFrente = ax < P.x + 0.2 && entre(lz, P.z1 - 0.25, P.z1 + 0.25) && !entre(ax, GRAN.puertas[0], GRAN.puertas[1]);
     const muroLado = entre(ax, P.x - 0.25, P.x + 0.25) && lz < P.z1 + 0.25;
     const derecho = lx > P.x && lz < A.z0;   // el pasillo derecho es la escalera
-    return (enLosa && !muroFrente && !muroLado && !derecho) || desc ? cerca(y1) : null;
+    if (desc) return cerca(y1);
+    if (!enLosa || muroFrente || muroLado || derecho) return null;
+    const Gd = G.gradas; if (Gd) { const dx = lx, dz = lz - Gd.cz, r = Math.hypot(dx, dz), t = Math.atan2(dx, dz);   // gradas del salón
+      if (Math.abs(t) < Gd.t) for (let k = Gd.rs.length - 1; k >= 0; k--) if (Math.abs(r - Gd.rs[k]) < Gd.ancho / 2) { const h = y1 + (k + 1) * Gd.alto, q = cerca(h); return q !== null ? q : cerca(h - Gd.alto) !== null ? h : null; } }
+    return cerca(y1);
   }
   // azotea: la losa, la plataforma del elevador y el descanso de la escalera
   const P = GRAN.p2, T = GRAN.plat;
@@ -1460,12 +1464,13 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     };
     // cada piso es una zona aparte (su sonido, su barra): planta baja y piso 2 con muros de nichos a los lados; la azotea con su pantalla
     const T = { W: 12, D: 10, H: 4.3, pared: { largo: 7, alto: 2.8, y0: 0.6 }, videos: 3, cartel: [3, 2], celda: 128 };
-    G.niveles = [[0, -4.6, "vitrina", "galeria"], [1, -4.6, "vitrina2", "videos"], [2, 0, null, null]].map(([n, zc, izq, der]) => {
+    // dónde te paras para ver cada lado (izquierda / derecha) y la pantalla del fondo de cada piso
+    const PARADAS = [{ izq: [-3.9, -3.0], der: [6.6, -2.9], pant: [0, -5.3] }, { izq: [-5.2, -0.6], der: [4.6, -0.8], pant: [0, -1.4] }, { izq: [0, -1], der: [0, -1], pant: [0, -1] }];
+    G.niveles = [[0, -4.6, "islas", "marcos"], [1, -4.6, "triptico", "islas"], [2, 0, null, null]].map(([n, zc, izq, der]) => {
       const pg = new THREE.Group(); pg.position.set(0, GRAN.pisos[n], zc); g.add(pg);
-      if (izq) [-1, 1].forEach((s) => G.bloques.push({ x0: s < 0 ? -T.W / 2 - 0.3 : T.W / 2 - 0.85, x1: s < 0 ? -T.W / 2 + 0.85 : T.W / 2 + 0.3, z0: zc - T.pared.largo / 2 - 0.4, z1: zc + T.pared.largo / 2 + 0.4, y0: GRAN.pisos[n], y1: GRAN.pisos[n] + 3 }));
-      const ante = G.aMundo(0, zc + 3);
+      const P = PARADAS[n], pI = G.aMundo(...P.izq), pD = G.aMundo(...P.der), pP = G.aMundo(...P.pant);
       return { gran: G, piso: n, m, g: pg, T, pro: false, i: G.i, x, z, modo: m.vitrina, lados: izq ? { izq, der } : null, pantallas: [], piezas: [], listo: false, silencio: false,
-        ante: () => ante, anteInfo: ante, antePantalla: ante, dentro: (wx, wz) => G.dentro(wx, wz) };
+        ante: (lado) => (lado > 0 ? pD : lado < 0 ? pI : pP), anteInfo: pP, antePantalla: pP, dentro: (wx, wz) => G.dentro(wx, wz) };
     });
 
     // ===== planta baja: piso de travertino, muros de caliza atrás y a los lados, portal de columnas al frente =====
@@ -1509,14 +1514,122 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const fondo = new THREE.Mesh(new THREE.CircleGeometry(1.04, 48), mat("#efe4cf")); fondo.position.set(s * (PB.x + 0.17), 2.6, 2.2); fondo.rotation.y = (s * Math.PI) / 2; g.add(fondo);
       logoCirculo(g, im, 1.0, s * (PB.x + 0.19), 2.6, 2.2, (s * Math.PI) / 2);
     });
-    // pantallas del fondo de la planta baja y del piso 2: muro de caliza con bisel y filete de oro
-    [[0, -8.65, 6.4, 0.85, y1 - 0.4], [1, -8.65, 7.0, 0.9, y2 - 0.4]].forEach(([n, zc, ancho, base, techo]) => {
-      const y0 = GRAN.pisos[n], hp = (ancho * 9) / 16, alto = Math.min(hp + 1.5, techo - y0 - 0.04), w = ancho + 1.0;
-      caja(w, alto, 0.4, matMuro, 0, y0 + alto / 2, zc, { padre: g, solido: false, muro: false, tam: 3 });
-      caja(ancho + 0.14, hp + 0.14, 0.06, C.oscuro, 0, y0 + base + hp / 2, zc + 0.22, o);
-      G.niveles[n].pantallas.push(pantalla(g, ancho, 0, y0 + base + hp / 2, zc + 0.26, { L: G.niveles[n], variante: n ? 2 : 0, nombre: n ? "Pantalla del piso 2" : "Pantalla de la planta baja", nota: G.i * 3 + n }));
-      G.bloques.push({ x0: -w / 2 - 0.1, x1: w / 2 + 0.1, z0: zc - 0.35, z1: zc + 0.35, y0, y1: y0 + 3 });
+    // ===== interiores de autor (11 dic 2026, concepto aprobado por César: "es el más caro y el más simple") =====
+    // Planta baja «Galería del agua»: espejo de agua redondo con un árbol de luz de alambre de oro que sube al techo, techo de teca con
+    // casetones y luz indirecta, pantalla en un muro curvo de caliza con celosías a los lados, la vitrina en islas de caliza (los
+    // productos flotan encima con su luz) y la galería en marcos grandes de oro. Piso 2 «Salón de experiencia»: pantalla curva grande,
+    // gradas bajas con cojines, candil de capullos en racimo y un tríptico de pantallas en marcos de oro.
+    const muroCurvo = (y0, alto, zc, r, ancho) => {   // muro de caliza cóncavo hacia el salón, con filete de oro arriba
+      const th = ancho / r, geo = new THREE.CylinderGeometry(r, r, alto, 40, 1, true, Math.PI - th / 2, th); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * ancho) / 3, (uv.getY(i) * alto) / 3);
+      const mw = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: matMuro.map, roughness: 0.95, side: THREE.DoubleSide })); mw.position.set(0, y0 + alto / 2, zc + r); mw.receiveShadow = sombras; g.add(mw);
+      const pts = []; for (let i = 0; i <= 40; i++) { const a = Math.PI - th / 2 + (th * i) / 40; pts.push(new THREE.Vector3(Math.sin(a) * (r - 0.05), y0 + alto - 0.08, zc + r + Math.cos(a) * (r - 0.05))); }
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.04, 6, false), matOro));
+    };
+    const texCelosia = (() => { const c = document.createElement("canvas"); c.width = 256; c.height = 512; const x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, 256, 512); x.strokeStyle = "#fff"; x.lineWidth = 9;
+      for (let j = -1; j < 9; j++) for (let i = -1; i < 5; i++) { const cx = i * 64 + (j % 2 ? 32 : 0), cy = j * 64; x.beginPath(); x.ellipse(cx, cy, 30, 30, 0, 0, Math.PI * 2); x.stroke(); x.beginPath(); for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30); } x.stroke(); }
+      const t = new THREE.CanvasTexture(c); return t; })();
+    const matCelosia = new THREE.MeshStandardMaterial({ color: "#efe3cc", roughness: 0.8, alphaMap: texCelosia, alphaTest: 0.5, side: THREE.DoubleSide });
+    const matResplandor = new THREE.MeshBasicMaterial({ color: "#ffd9a0" });
+    const matMarco = new THREE.MeshStandardMaterial({ color: "#d9b35f", metalness: 0.45, roughness: 0.35, emissive: "#7a5418", emissiveIntensity: 0.55 });   // oro de los marcos: adentro el metal se veía oscuro
+    const celosia = (x, y, z, ry, w, h) => {
+      const c = new THREE.Mesh(new THREE.PlaneGeometry(w, h), matCelosia); c.position.set(x, y, z); c.rotation.y = ry; g.add(c);
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.92, h * 0.92), matResplandor); l.position.set(x - Math.sin(ry) * 0.12, y, z - Math.cos(ry) * 0.12); l.rotation.y = ry; g.add(l);
+      [-1, 1].forEach((k) => caja(w + 0.16, 0.06, 0.2, matOro, x, y + k * (h / 2 + 0.03), z, { ...o, ry }));
+    };
+    // --- planta baja: fondo curvo con la pantalla y celosías ---
+    muroCurvo(0, y1 - 0.38, -8.7, 11, 15);
+    { const pw = 6.4, ph = (pw * 9) / 16, py = 0.85 + ph / 2, zp = -7.95;
+      caja(pw + 0.5, ph + 0.5, 0.16, matMuro, 0, py, zp - 0.1, { ...o, tam: 1.6 }); [-1, 1].forEach((k) => caja(pw + 0.6, 0.05, 0.22, matOro, 0, py + k * (ph / 2 + 0.25), zp - 0.08, o));
+      caja(pw + 0.06, ph + 0.06, 0.04, C.oscuro, 0, py, zp, o);
+      G.niveles[0].pantallas.push(pantalla(g, pw, 0, py, zp + 0.03, { L: G.niveles[0], variante: 0, nombre: "Pantalla de la planta baja", nota: G.i * 3 }));
+      solidoInv(g, pw + 0.6, 0.5, 0, zp - 0.1);
+      [-1, 1].forEach((s) => celosia(s * 5.1, 2.4, -7.55, -s * 0.47, 2.0, 3.8)); }
+    // --- planta baja: techo de teca con casetones y luz indirecta (debajo de la losa del balcón) ---
+    { const yt = y1 - 0.37, x0 = -PB.x + 0.15, x1 = PB.x - 0.15, z0 = PB.z0 + 0.15, z1 = PB.z1 - 0.1;
+      caja(x1 - x0, 0.03, z1 - z0, matMadera, 0, yt, (z0 + z1) / 2, { ...o, tam: 2.2 });
+      for (let xx = x0 + 2.25; xx < x1 - 1; xx += 2.25) { caja(0.18, 0.26, z1 - z0, matMadera, xx, yt - 0.13, (z0 + z1) / 2, { ...o, tam: 2.2 }); [-1, 1].forEach((k) => caja(0.03, 0.03, z1 - z0, matResplandor, xx + k * 0.1, yt - 0.03, (z0 + z1) / 2, o)); }
+      for (let zz = z0 + 2.3; zz < z1 - 1; zz += 2.3) { caja(x1 - x0, 0.26, 0.18, matMadera, 0, yt - 0.13, zz, { ...o, tam: 2.2 }); [-1, 1].forEach((k) => caja(x1 - x0, 0.03, 0.03, matResplandor, 0, yt - 0.03, zz + k * 0.1, o)); } }
+    // --- planta baja: espejo de agua con el árbol de luz ---
+    { const PX = 0, PZ = -1.7, r0 = 2.0, r1 = 2.4, hP = 0.42, yt = y1 - 0.4;
+      const borde = new THREE.Mesh(new THREE.LatheGeometry([[r0, 0], [r1, 0], [r1 + 0.05, 0.05], [r1, hP], [r0, hP], [r0, 0.05]].map(([r, y]) => new THREE.Vector2(r, y)), 64), matMuro); borde.position.set(PX, 0, PZ); borde.castShadow = borde.receiveShadow = sombras; g.add(borde);
+      const fil = new THREE.Mesh(new THREE.TorusGeometry((r0 + r1) / 2, 0.035, 6, 64).rotateX(Math.PI / 2), matOro); fil.position.set(PX, hP + 0.01, PZ); g.add(fil);
+      const agua = new THREE.Mesh(new THREE.CircleGeometry(r0, 48).rotateX(-Math.PI / 2), aguaViva(new THREE.MeshStandardMaterial({ color: "#7fd6d8", roughness: 0.08, metalness: 0.1 }), 1.4, 1.0)); agua.position.set(PX, hP - 0.08, PZ); g.add(agua);
+      { const p = G.aMundo(PX, PZ); solidos.push({ tipo: "disco", cx: p.x, cz: p.z, r: r1 + 0.2 }); }
+      // el árbol: 7 hilos que suben torciéndose desde una peana de oro en el agua, se abren en ramas que corren por el techo y terminan en luces
+      const matAlambre = new THREE.MeshStandardMaterial({ color: "#e0b85a", metalness: 0.85, roughness: 0.28, emissive: "#b9822b", emissiveIntensity: 0.25 });
+      const partes = [], puntas = [], az = ((s0) => () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296))(11 + k);
+      const peana = new THREE.CylinderGeometry(0.32, 0.42, 0.3, 24).translate(PX, hP - 0.05, PZ); partes.push(peana);
+      for (let h = 0; h < 7; h++) {
+        const f0 = (h / 7) * Math.PI * 2, tronco = [];
+        for (let i = 0; i <= 12; i++) { const t = i / 12, r = 0.08 + 0.12 * Math.sin(t * Math.PI) + t * 0.1, f = f0 + t * 2.4; tronco.push(new THREE.Vector3(PX + Math.cos(f) * r, hP + t * 2.3, PZ + Math.sin(f) * r)); }
+        partes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tronco), 36, 0.035, 5, false));
+        const ini = tronco[12];
+        for (let b = 0; b < 3; b++) {
+          const ang = f0 + 2.4 + (b - 1) * 0.55 + (az() - 0.5) * 0.3, largo = 2.6 + az() * 2.2, rama = [ini.clone()];
+          for (let i = 1; i <= 8; i++) { const t = i / 8, d = 0.25 + t * largo; rama.push(new THREE.Vector3(PX + Math.cos(ang + Math.sin(t * 3) * 0.15) * d, Math.min(yt - 0.12, hP + 2.3 + Math.sin(t * Math.PI * 0.5) * (yt - hP - 2.5)), PZ + Math.sin(ang + Math.sin(t * 3) * 0.15) * d)); }
+          partes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rama), 30, 0.022, 4, false));
+          rama.slice(3).forEach((p, i) => { if (i % 2 === 0) puntas.push(p); });
+        }
+      }
+      const arbolLuz = new THREE.Mesh(mergeGeometries(partes.map((q) => { q.deleteAttribute("uv"); return q.index ? q.toNonIndexed() : q; })), matAlambre); arbolLuz.castShadow = sombras; g.add(arbolLuz);
+      const gotas = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffe6b0" }), puntas.length), m4 = new THREE.Matrix4();
+      puntas.forEach((p, i) => gotas.setMatrixAt(i, m4.makeTranslation(p.x, p.y - 0.06, p.z))); g.add(gotas);
+      const luzArbol = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: "#fff0cc" })); luzArbol.position.set(PX, hP + 2.3, PZ); g.add(luzArbol); }
+    // --- planta baja: islas de caliza para la vitrina (los productos flotan encima; se ponen al acercarte) y marcos de oro de la galería ---
+    const islaPed = (x, z, w, d, h, ry = 0) => {
+      const f = rectRedondo(new THREE.Shape(), -w / 2, -d / 2, w / 2, d / 2, 0.3), geo = new THREE.ExtrudeGeometry(f, { depth: h, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 8 });
+      uvMundo(geo, 1.6); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, matMuro); m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = sombras; return m;
+    };
+    G.islas = [];
+    [-6.3, -3.0, 0.3].forEach((zz) => {
+      const m = islaPed(-6.0, zz, 2.9, 0.85, 0.95); g.add(m);
+      [-1, 1].forEach((k) => caja(2.6, 0.035, 0.035, matOro, -6.0, 1.0, zz + k * 0.45, o)); caja(2.5, 0.03, 0.04, matResplandor, -6.0, 0.08, zz + 0.47, o);
+      solidoInv(g, 3.1, 1.05, -6.0, zz); G.islas.push({ n: 0, x: -6.0, y: 1.02, z: zz, ry: 0, cols: 8, filas: 2 });
     });
+    G.marcos = [];
+    [-6.2, -2.9, 0.4].forEach((zz) => [1.35, 3.3].forEach((yy) => {
+      const w = 2.7, h = 1.6, x = PB.x - 0.17;
+      caja(0.1, h + 0.26, w + 0.26, matMarco, x, yy, zz, o); caja(0.06, h + 0.05, w + 0.05, C.oscuro, x - 0.04, yy, zz, o);
+      G.marcos.push({ x: x - 0.08, y: yy, z: zz, ry: -Math.PI / 2, w, h });
+    }));
+    // --- piso 2: fondo curvo con la pantalla curva grande ---
+    muroCurvo(y1, h2, -8.7, 11, 15);
+    { const pw = 7.6, ph = (pw * 9) / 16, py = y1 + 1.05 + ph / 2, zp = -8.05, Rs = 10;
+      caja(pw + 0.06, 0.05, 0.3, matOro, 0, py - ph / 2 - 0.16, zp - 0.12, o); caja(pw + 0.06, 0.05, 0.3, matOro, 0, py + ph / 2 + 0.16, zp - 0.12, o);
+      const pt = pantalla(g, pw, 0, py, zp, { L: G.niveles[1], variante: 2, nombre: "Pantalla del salón", nota: G.i * 3 + 1 });
+      const geo = new THREE.PlaneGeometry(pw, ph, 32, 1), ps = geo.attributes.position;   // curva: las orillas vienen hacia el salón
+      for (let i = 0; i < ps.count; i++) { const th = ps.getX(i) / Rs; ps.setX(i, Rs * Math.sin(th)); ps.setZ(i, Rs * (1 - Math.cos(th))); }
+      geo.computeVertexNormals(); pt.mesh.geometry.dispose(); pt.mesh.geometry = geo; G.niveles[1].pantallas.push(pt);
+      const geoN = geo.clone(); { const q = geoN.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) * (ph + 0.14) / ph), q.setX(i, q.getX(i) * (pw + 0.14) / pw); }
+      const bisel = new THREE.Mesh(geoN, mat(C.oscuro)); bisel.position.set(0, py, zp - 0.03); g.add(bisel);
+      G.bloques.push({ x0: -pw / 2 - 0.3, x1: pw / 2 + 0.3, z0: zp - 0.6, z1: zp + 0.9, y0: y1, y1: y1 + 3 }); }
+    // --- piso 2: gradas bajas en media luna con cojines, mirando a la pantalla ---
+    G.gradas = { cz: -9.6, rs: [4.7, 5.8, 6.9], ancho: 1.1, alto: 0.22, t: 0.92 };
+    G.gradas.rs.forEach((r, k) => {
+      const t0 = G.gradas.t, ro = r + 0.55, ri = r - 0.55, hT = (k + 1) * G.gradas.alto, sec = new THREE.Shape();
+      for (let i = 0; i <= 24; i++) { const t = -t0 + (i / 24) * 2 * t0, p = [ro * Math.sin(t), -(G.gradas.cz + ro * Math.cos(t))]; i ? sec.lineTo(...p) : sec.moveTo(...p); }
+      for (let i = 24; i >= 0; i--) { const t = -t0 + (i / 24) * 2 * t0; sec.lineTo(ri * Math.sin(t), -(G.gradas.cz + ri * Math.cos(t))); }
+      const geo = new THREE.ExtrudeGeometry(sec, { depth: hT, bevelEnabled: false, curveSegments: 4 }); uvMundo(geo, 1.6); geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, matMuro); m.position.y = y1; m.castShadow = m.receiveShadow = sombras; g.add(m);
+      const n = [6, 7, 8][k], mira = G.aMundo(0, -8.05);
+      for (let q = 0; q < n; q++) { const t = ((q + 0.5) / n - 0.5) * 2 * t0 * 0.92, lx = r * Math.sin(t), lz = G.gradas.cz + r * Math.cos(t), p = G.aMundo(lx, lz);
+        cojinesGran.push([p.x, y1 + hT + 0.08, p.z, ry + Math.PI - t, ["#efe6d4", "#dccbaa", "#c9a27a", "#e9dcc3"][(q + k) % 4]]); asientos.push({ x: p.x, z: p.z, y: y1 + hT, mira, piso: true }); }
+    });
+    // --- piso 2: candil de capullos en racimo, colgado del techo sobre las gradas ---
+    { const cx = 0, cz = -4.6, yt = y2 - 0.37, aroC = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.05, 8, 48).rotateX(Math.PI / 2), matOro); aroC.position.set(cx, yt - 0.05, cz); g.add(aroC);
+      for (let q = 0; q < 11; q++) { const a = q * 2.4, r = 0.3 + (q % 4) * 0.4, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, h = 0.62 + (q % 3) * 0.12, yb = yt - 1.2 - (q % 5) * 0.32, p = G.aMundo(x, z);
+        capullos.poner("colgante", p.x, yb, p.z, h, a); tubo(V(x, yb + h * 1.02, z), V(x, yt, z), 0.008, matOro); } }
+    // --- piso 2: marcos de oro del tríptico de videos (muro izquierdo; las pantallas se ponen al acercarte) ---
+    G.trip = [];
+    [[-4.6, 2.6, 0], [-7.6, 1.8, 0.28], [-1.6, 1.8, -0.28]].forEach(([zz, w, giro]) => {
+      const h = (w * 9) / 16, x = -P2.x + 0.3 + Math.abs(giro) * 0.8, yy = y1 + 2.5, ryT = Math.PI / 2 + giro;
+      caja(0.1, h + 0.3, w + 0.3, matMarco, x, yy, zz, { ...o, ry: giro }); caja(0.06, h + 0.06, w + 0.06, C.oscuro, x + 0.04, yy, zz, { ...o, ry: giro });
+      G.trip.push({ x: x + 0.08 * Math.cos(giro), y: yy, z: zz - 0.08 * Math.sin(giro), ry: ryT, w });
+    });
+    // --- piso 2: isla de la vitrina (productos 51–100) a la derecha ---
+    { const m = islaPed(6.3, -2.0, 4.6, 0.8, 0.95, Math.PI / 2); m.position.y = y1; g.add(m);
+      [-1, 1].forEach((k) => caja(0.035, 0.035, 4.3, matOro, 6.3 + k * 0.42, y1 + 1.0, -2.0, o));
+      G.bloques.push({ x0: 5.65, x1: 6.95, z0: -4.55, z1: 0.55, y0: y1, y1: y1 + 3 }); G.islas.push({ n: 1, x: 6.3, y: y1 + 1.02, z: -2.0, ry: -Math.PI / 2, cols: 12, filas: 2 }); }
     // ===== barandales del piso 2: al frente del balcón, los pasillos de los costados =====
     baranda(y1, -PB.x + 0.12, PB.z1 - 0.12, PB.x - 0.12, PB.z1 - 0.12);
     baranda(y1, -PB.x + 0.12, PB.z0 + 0.12, -PB.x + 0.12, GRAN.esc.des);
@@ -1715,8 +1828,41 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       L.pantallas.push(pantalla(p, ancho, x, y, 0.2, { L, variante: 1 + (k % 2), nombre: `Video ${k + 2}`, nota: L.i * 3 + 2 + k, enPared: true, lado }));
     }
   }
+  // gran pabellón: productos flotando sobre las islas de caliza, galería en marcos de oro y tríptico de videos (G.islas, G.marcos, G.trip)
+  function contenidoGran(L, tipo, lado) {
+    const G = L.gran, m = L.m, grp = new THREE.Group(); G.g.add(grp); L.piezas.push(grp);
+    if (tipo === "islas") {
+      let ini = L.piso === 0 ? 0 : SLOTS;
+      for (const I of G.islas.filter((q) => q.n === L.piso)) {
+        const n = I.cols * I.filas, lista = m.productos.slice(ini, ini + n).length ? m.productos.slice(ini, ini + n) : m.productos.slice(0, n); ini += n;
+        if (!lista.length) continue;
+        const celda = L.T.celda, cv = document.createElement("canvas"); cv.width = I.cols * celda; cv.height = I.filas * celda;
+        const c2 = cv.getContext("2d"); lista.forEach((pr, k) => dibujarProducto(c2, pr, m, (k % I.cols) * celda, Math.floor(k / I.cols) * celda, celda));
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        const pos = [], uv = [], cual = [], s = 0.32, paso = 0.355;
+        lista.forEach((pr, k) => { const c = k % I.cols, f = Math.floor(k / I.cols), xc = (c - (I.cols - 1) / 2) * paso, yc = 0.32 + (I.filas - 1 - f) * 0.42, h = s / 2;
+          const u0 = c / I.cols, u1 = u0 + 1 / I.cols, v1 = 1 - f / I.filas, v0 = v1 - 1 / I.filas;
+          pos.push(xc - h, yc - h, 0, xc + h, yc - h, 0, xc + h, yc + h, 0, xc - h, yc - h, 0, xc + h, yc + h, 0, xc - h, yc + h, 0); uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); cual.push(m.productos.indexOf(pr)); });
+        const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.computeBoundingSphere();
+        const prod = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false })); prod.position.set(I.x, I.y, I.z); prod.rotation.y = I.ry;
+        prod.userData = { tipo: "producto", L, cual, lado }; grp.add(prod); clic.push(prod);
+        // la luz propia de cada fila: un resplandor suave detrás
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(I.cols * paso + 0.2, I.filas * 0.42 + 0.1), new THREE.MeshBasicMaterial({ map: texBrillo("#ffe2b0"), transparent: true, opacity: 0.55, depthWrite: false }));
+        halo.position.set(I.x - Math.sin(I.ry) * 0.06, I.y + 0.32 + ((I.filas - 1) * 0.42) / 2, I.z - Math.cos(I.ry) * 0.06); halo.rotation.y = I.ry; grp.add(halo);
+      }
+    } else if (tipo === "marcos") {
+      G.marcos.forEach((F, k) => { const it = m.galeria[k % Math.max(1, m.galeria.length)]; if (!it) return;
+        const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.round((512 * F.h) / F.w); dibujarCartel(cv.getContext("2d"), it, m, 0, 0, cv.width, cv.height);
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(F.w, F.h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); pl.position.set(F.x, F.y, F.z); pl.rotation.y = F.ry;
+        pl.userData = { tipo: "galeria", L, cols: 1, filas: 1, items: m.galeria, base: k % Math.max(1, m.galeria.length), lado }; grp.add(pl); clic.push(pl); });
+    } else if (tipo === "triptico") {
+      G.trip.forEach((F, k) => { const pt = pantalla(grp, F.w, F.x, F.y, F.z, { L, variante: 1 + (k % 2), nombre: `Video ${k + 2}`, nota: L.i * 3 + 2 + k, enPared: true, lado }); pt.mesh.rotation.y = F.ry; L.pantallas.push(pt); });
+    }
+  }
   function construir(L) {
     L.piezas = [];
+    if (L.gran) { for (const [lado, tipo] of [[-1, L.lados?.izq], [1, L.lados?.der]]) if (tipo) contenidoGran(L, tipo, lado); L.listo = true; return; }
     const a = L.gran ? L.lados || {} : ARREGLOS[L.arreglo] || ARREGLOS.tienda, todos = L.m.productos;
     for (const [lado, tipo] of [[-1, a.izq], [1, a.der]]) {
       if (tipo === "vitrina") vitrina(L, lado, todos.slice(0, SLOTS));
@@ -1851,13 +1997,17 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   // lámina de agua en media luna (de un ángulo a otro de una elipse; P(rx, rz, a) da el punto en el grupo): agua viva al ras del
   // piso con filete de oro en las dos orillas y capullos flotando. Se puede pisar (es una lámina, no tiene choque).
   function laminaAgua(padre, P, [rxa, rza], [rxb, rzb], a0, a1, nLotos) {
-    const N = 48, pos = [], idx = [];
-    for (let i = 0; i <= N; i++) { const a = a0 + ((a1 - a0) * i) / N, p = P(rxa, rza, a), q = P(rxb, rzb, a); pos.push(p.x, p.y, p.z, q.x, q.y, q.z); if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); uvMundo(geo, 2); geo.computeVertexNormals();
-    if (geo.attributes.normal.getY(0) < 0) { geo.setIndex(idx.map((_, k) => idx[k - (k % 3) + [0, 2, 1][k % 3]])); geo.computeVertexNormals(); }
-    const agua = new THREE.Mesh(geo, aguaViva(new THREE.MeshStandardMaterial({ color: "#7fd6d8", roughness: 0.08, metalness: 0.1 }), 1.2, 1.0)); agua.receiveShadow = sombras; padre.add(agua);
-    [[rxa, rza], [rxb, rzb]].forEach(([rx, rz]) => { const pts = []; for (let i = 0; i <= N; i++) pts.push(P(rx, rz, a0 + ((a1 - a0) * i) / N).add(new THREE.Vector3(0, 0.02, 0))); padre.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.045, 6, false), matOro)); });
-    for (let k = 0; k < nLotos; k++) { const a = a0 + ((a1 - a0) * (k + 0.5)) / nLotos, p = padre.localToWorld(P((rxa + rxb) / 2, (rza + rzb) / 2, a)); capullos.poner("flotante", p.x, p.y, p.z, 0.9, a * 3); }
+    // 11 dic 2026 (César: el agua chocaba con el piso y le faltaba borde): brocal de caliza de 18 cm alrededor, con filete de oro, y el
+    // agua 12 cm arriba del piso (ya no pelea con la laja)
+    const N = 48, B = 0.24, H = 0.18, yA = 0.12, a2 = (B * 2) / (rxa + rxb), y0 = P(rxa, rza, a0).y;
+    const sector = (r1x, r1z, r2x, r2z, b0, b1, camino) => { for (let i = 0; i <= N; i++) { const p = P(r2x, r2z, b0 + ((b1 - b0) * i) / N); camino[i ? "lineTo" : "moveTo"](p.x, -p.z); } for (let i = N; i >= 0; i--) { const p = P(r1x, r1z, b0 + ((b1 - b0) * i) / N); camino.lineTo(p.x, -p.z); } return camino; };
+    const forma = sector(rxa - B, rza - B, rxb + B, rzb + B, a0 - a2, a1 + a2, new THREE.Shape()); forma.holes.push(sector(rxa, rza, rxb, rzb, a0, a1, new THREE.Path()));
+    const geoB = new THREE.ExtrudeGeometry(forma, { depth: H, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 2 }); uvMundo(geoB, 1.6); geoB.rotateX(-Math.PI / 2); geoB.translate(0, y0, 0);
+    const brocal = new THREE.Mesh(geoB, matMuro); brocal.castShadow = brocal.receiveShadow = sombras; padre.add(brocal);
+    const agua = new THREE.Mesh(new THREE.ShapeGeometry(sector(rxa, rza, rxb, rzb, a0, a1, new THREE.Shape())).rotateX(-Math.PI / 2).translate(0, y0 + yA, 0), aguaViva(new THREE.MeshStandardMaterial({ color: "#7fd6d8", roughness: 0.08, metalness: 0.1 }), 1.2, 1.0));
+    uvMundo(agua.geometry, 2); agua.receiveShadow = sombras; padre.add(agua);
+    [[rxa - B / 2, rza - B / 2], [rxb + B / 2, rzb + B / 2]].forEach(([rx, rz]) => { const pts = []; for (let i = 0; i <= N; i++) pts.push(P(rx, rz, a0 - a2 / 2 + ((a1 - a0 + a2) * i) / N).add(new THREE.Vector3(0, H + 0.035, 0))); padre.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.035, 6, false), matOro)); });
+    for (let k = 0; k < nLotos; k++) { const a = a0 + ((a1 - a0) * (k + 0.5)) / nLotos, p = padre.localToWorld(P((rxa + rxb) / 2, (rza + rzb) / 2, a).add(new THREE.Vector3(0, yA, 0))); capullos.poner("flotante", p.x, p.y, p.z, 0.9, a * 3); }
   }
   function auditorioDeAutor() {
     const mI = interior.mats, pw = 32, ph = (pw * 9) / 16, py = AUD.piso + altoPantFachada(pw), pz = AUD.fondo + 0.5;

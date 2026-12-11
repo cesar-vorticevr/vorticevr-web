@@ -339,7 +339,7 @@ function tocar(cx, cy) {
     const u = hit.object.userData, L = u.L;
     if (u.tipo === "producto") { const p = L.m.productos[u.cual[Math.floor(hit.faceIndex / 2)]]; return enLocal(L, L.ante(u.lado), () => verProducto(L.m, p)); }
     if (u.tipo === "galeria") {
-      const k = Math.min(u.items.length - 1, Math.floor(hit.uv.x * u.cols) + Math.floor((1 - hit.uv.y) * u.filas) * u.cols);
+      const k = Math.min(u.items.length - 1, (u.base || 0) + Math.floor(hit.uv.x * u.cols) + Math.floor((1 - hit.uv.y) * u.filas) * u.cols);
       return enLocal(L, L.ante(u.lado), () => verCartel(L, k));
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
