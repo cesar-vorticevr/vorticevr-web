@@ -33,7 +33,7 @@ export function choca(x, z, solidos, y = 0) {
   for (const s of solidos) {
     if (s.tipo === "nivel") { if (s.bloquea(x, z, y)) return true; continue; }
     if (s.tipo === "limite") { if (!s.dentro(x, z)) return true; continue; }
-    if (s.tipo === "disco") { if (Math.hypot(x - s.cx, z - s.cz) < s.r + RADIO) return true; continue; }
+    if (s.tipo === "disco") { if ((s.yMax === undefined || y < s.yMax) && Math.hypot(x - s.cx, z - s.cz) < s.r + RADIO) return true; continue; }   // yMax: solo choca abajo (espejo de agua del gran)
     if (s.tipo === "anillo") {
       const d = Math.hypot(x, z);
       if (d > s.r0 - RADIO && d < s.r1 + RADIO) { const a = Math.atan2(z, x); if (!s.huecos.some(([c, h]) => difAng(a, c) < h - RADIO / d)) return true; }

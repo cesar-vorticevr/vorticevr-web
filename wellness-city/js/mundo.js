@@ -256,6 +256,8 @@ function nivelGran(x, z, y) {
   const E = GRAN.esc, A = GRAN.escA, y1 = GRAN.pisos[1], y2 = GRAN.pisos[2];
   // escalinata imperial: rampa del pasto al balcón
   if (entre(ax, E.x0 - 0.05, E.x1 - 0.1) && entre(lz, E.z1, E.z0 + 0.3)) return cerca(y1 * sat((E.z0 - lz) / (E.z0 - E.z1)));
+  // barandal y muro de la escalinata: si vas arriba del pasto no te sales de lado (antes bajabas atravesando el barandal)
+  if (y > 0.35 && entre(lz, E.z1 + 0.1, E.z0 + 0.3) && (entre(ax, E.x0 - 0.9, E.x0 - 0.05) || entre(ax, E.x1 - 0.1, E.x1 + 0.9))) return null;
   // escalera a la azotea (costado derecho)
   if (y > 4 && entre(lx, A.x0 - 0.05, A.x1 - 0.1) && entre(lz, A.z1, A.z0 + 0.2)) return cerca(y1 + (y2 - y1) * sat((A.z0 - lz) / (A.z0 - A.z1)));
   const desc = entre(ax, GRAN.pb.x - 0.1, E.x1 - 0.1) && entre(lz, E.des + 0.1, E.z1 + 0.05);   // descanso de la escalinata
@@ -1573,7 +1575,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const borde = new THREE.Mesh(new THREE.LatheGeometry([[r0, 0], [r1, 0], [r1 + 0.05, 0.05], [r1, hP], [r0, hP], [r0, 0.05]].map(([r, y]) => new THREE.Vector2(r, y)), 64), matMuro); borde.position.set(PX, 0, PZ); borde.castShadow = borde.receiveShadow = sombras; g.add(borde);
       const fil = new THREE.Mesh(new THREE.TorusGeometry((r0 + r1) / 2, 0.035, 6, 64).rotateX(Math.PI / 2), matOro); fil.position.set(PX, hP + 0.01, PZ); g.add(fil);
       const agua = new THREE.Mesh(new THREE.CircleGeometry(r0, 48).rotateX(-Math.PI / 2), aguaViva(new THREE.MeshStandardMaterial({ color: "#7fd6d8", roughness: 0.08, metalness: 0.1 }), 1.4, 1.0)); agua.position.set(PX, hP - 0.08, PZ); g.add(agua);
-      { const p = G.aMundo(PX, PZ); solidos.push({ tipo: "disco", cx: p.x, cz: p.z, r: r1 + 0.2 }); }
+      { const p = G.aMundo(PX, PZ); solidos.push({ tipo: "disco", cx: p.x, cz: p.z, r: r1 + 0.2, yMax: 3 }); }
       // el árbol: 7 hilos que suben torciéndose desde una peana de oro en el agua, se abren en ramas que corren por el techo y terminan en luces
       const matAlambre = new THREE.MeshStandardMaterial({ color: "#e0b85a", metalness: 0.85, roughness: 0.28, emissive: "#b9822b", emissiveIntensity: 0.25 });
       const partes = [], puntas = [], az = ((s0) => () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296))(11 + k);
@@ -1737,10 +1739,10 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const p = G.aMundo(ex, ez); G.entrada = { x: p.x, z: p.z }; }
     // ===== la saliente de la azotea: tablero de teca sin barandal, con filete de oro, un sol de oro en la punta y un tirante =====
     { const s = GRAN.sal, L2 = s.x0 - s.fin, teca = mat("#9a6a3e", { roughness: 0.7 });
-      caja(L2, 0.24, s.ancho, matMadera, (s.x0 + s.fin) / 2, s.y1 - 0.12, s.z, { ...o, tam: 2.2 });   // teca con su veta (antes un color liso)
+      caja(L2, 0.24, s.ancho, matMadera, (s.x0 + s.fin) / 2, s.y1 - 0.1, s.z, { ...o, tam: 2.2 });   // 2 cm arriba de la azotea: al ras se peleaba con su orilla de caliza; teca con su veta (antes un color liso)
       caja(L2, 0.1, s.ancho + 0.1, matMuro, (s.x0 + s.fin) / 2, s.y1 - 0.29, s.z, { ...o, tam: 1.6 });   // canto de caliza abajo
-      [-1, 1].forEach((lado) => { const f = new THREE.Mesh(new THREE.BoxGeometry(L2 + 0.1, 0.08, 0.08), matOro); f.position.set((s.x0 + s.fin) / 2, s.y1 + 0.01, s.z + lado * (s.ancho / 2 - 0.04)); g.add(f); });
-      { const x = s.fin + 1.1, y = s.y1 + 0.01;   // sol de oro incrustado: aro y 12 rayos
+      [-1, 1].forEach((lado) => { const f = new THREE.Mesh(new THREE.BoxGeometry(L2 + 0.1, 0.08, 0.08), matOro); f.position.set((s.x0 + s.fin) / 2, s.y1 + 0.03, s.z + lado * (s.ancho / 2 - 0.04)); g.add(f); });
+      { const x = s.fin + 1.1, y = s.y1 + 0.03;   // sol de oro incrustado: aro y 12 rayos
         const aro = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 40).rotateX(Math.PI / 2), matOro); aro.position.set(x, y, s.z); g.add(aro);
         for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, r = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.05), matOro); r.position.set(x + Math.cos(a) * 0.66, y, s.z + Math.sin(a) * 0.66); r.rotation.y = -a; g.add(r); } }
       tubo(V(-P2.x - 0.2, y2 - 2.4, s.z), V(s.fin + 0.9, s.y1 - 0.25, s.z), 0.15, teca); }
