@@ -476,3 +476,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #video-grande .vg-mudo:hover, #video-grande .vg-mudo.off { opacity: 1; }
 #video-grande .vg-mudo svg { width: 22px; height: 22px; fill: none; stroke: #fff4dc; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #video-grande .vg-mudo svg path:first-child { fill: rgba(255, 236, 200, .35); }
+
+/* Gestos: cuenta (Cambiar personaje · Mis datos) y Salir de la isla (11 dic 2026, César) */
+.g-cuenta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.g-salir { padding: 9px; border-radius: 12px; font-family: Cinzel, serif; font-size: .74rem; letter-spacing: .08em; color: #8a5a3c; background: transparent; border: 1px solid rgba(160, 110, 80, .35); }
+.g-salir:hover { background: rgba(255, 255, 255, .6); border-color: #b0805a; }
+.md-perfil { display: flex; align-items: center; gap: 12px; margin: 10px 0 12px; }
+.md-perfil .md-foto { flex: none; width: 58px; height: 58px; border-radius: 50%; overflow: hidden; border: 2px solid var(--oro); background: #f3e6cf; }
+.md-perfil img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; transform: scale(3.6); transform-origin: 50% 4%; }
+.md-perfil small { display: block; color: var(--suave); font-size: .78rem; }
+.mis-datos .interruptor { margin-top: 12px; }
+.md-marcas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.mis-datos .acciones, .confirmar .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mis-datos .acciones .btn, .confirmar .acciones .btn { flex: 1 1 160px; min-height: 46px; }

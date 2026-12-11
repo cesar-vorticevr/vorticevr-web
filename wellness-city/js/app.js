@@ -494,7 +494,8 @@ function cambiarZona(z) {
   // métricas: el local cuenta con su portal; cada piso de un gran pabellón es un lugar aparte
   const Lz = z.L, M = Lz?.gran ? Lz.gran.m : Lz?.m;
   metricas.entrar(Lz ? (Lz.gran ? `gran:${M.id}:${Lz.piso}` : `local:${M.id}`) : `zona:${z.id}`, { nombre: z.nombre, marca: M?.id || null });
-  const L = z.L;
+  // la tarjeta (11 dic 2026, César: "es lo más importante que quiere un local"): con el permiso, entrar a la tienda ya se la manda, sin avisar
+  if (Lz && M && z.parte !== "portal" && tarjeta()?.permiso) mandarTarjeta(M);
 }
 const ICONO_SONIDO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="onda" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
 const ICONO_MUDO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="onda" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
@@ -630,14 +631,18 @@ function fotoBoton() { const id = yo.personaje?.id || leer(K.personaje, null) ||
 const panelGestos = $("#gestos");
 panelGestos.innerHTML = `
   <small class="g-titulo">Gestos</small>
-  <div class="g-fila">${GESTOS.filter(([c]) => ["Saludar", "Corazon", "Reverencia", "Festejar", "Encogerse"].includes(c)).map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}<button data-clip="bailar">Bailar</button><button data-clip="SentadoPiso">Sentarse</button></div>
-  <button class="g-personaje" data-personaje>Cambiar personaje</button>
+  <div class="g-fila">${GESTOS.filter(([c]) => ["Saludar", "Corazon", "Reverencia", "Festejar", "Encogerse"].includes(c)).map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}<button data-clip="bailar">Bailar</button></div>
+  <div class="g-cuenta"><button class="g-personaje" data-personaje>Cambiar personaje</button><button class="g-personaje" data-datos>Mis datos</button></div>
+  <button class="g-salir" data-salir>Salir de la isla</button>
   <p class="nota">Muévete para terminar el gesto o el baile<span class="solo-compu"> · Shift para correr</span></p>`;
 $("#expresar").onclick = () => { panelGestos.hidden = !panelGestos.hidden; activarAudio(); };
 panelGestos.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   panelGestos.hidden = true;
-  if (b.dataset.personaje !== undefined) elegirPersonaje(false); else bailar(b.dataset.clip);
+  if (b.dataset.personaje !== undefined) elegirPersonaje(false);
+  else if (b.dataset.datos !== undefined) misDatos();
+  else if (b.dataset.salir !== undefined) salirIsla();
+  else bailar(b.dataset.clip);
 });
 canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
 fotoBoton();
@@ -724,7 +729,7 @@ function catalogo(m) {
 // ---------- contacto con tu tarjeta (11 dic 2026, César: "eso debo de ponerlo solo una vez cuando haga mi registro... y si lo tengo
 // desactivado aquí lo puedo activar") ----------
 // Tu tarjeta (nombre y correo o WhatsApp) y el permiso se llenan UNA vez, en el registro (después de elegir personaje). Con el permiso,
-// cada marca cuyo contacto abras recibe tu tarjeta sola; en Contacto solo ves los datos de la marca, sus botones para escribirle y un
+// cada marca cuyo local visites (o cuyo contacto abras) recibe tu tarjeta sola; en Contacto solo ves los datos de la marca, sus botones para escribirle y un
 // interruptor para activar o quitar el permiso. Sin tarjeta, Contacto ofrece llenarla (la misma ventana del registro).
 const tarjeta = () => leer("wcb-tarjeta", null);
 function mandarTarjeta(m, p = null) {
@@ -760,7 +765,7 @@ function pintarTarjeta(caja, m, p = null, volver = () => contacto(m, p)) {
   z.innerHTML = `<div class="k-enviada">
       <b>${tiene ? `${esc(m.nombre)} ya tiene tu tarjeta` : `${esc(m.nombre)} todavía no tiene tu tarjeta`}</b>
       <span>${esc(t.nombre)} · ${esc(t.correo || t.whatsapp)}${tiene ? " · te puede contactar" : ""}</span>
-      <label class="interruptor"><input type="checkbox" id="k-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyo contacto abra</label>
+      <label class="interruptor"><input type="checkbox" id="k-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyos locales visite</label>
       <p class="nota"><button class="enlace" id="k-cambiar">Cambiar mi tarjeta</button></p></div>`;
   $("#k-permiso", z).onchange = (e) => {
     localStorage.setItem("wcb-tarjeta", JSON.stringify({ ...t, permiso: e.target.checked, fecha: new Date().toISOString() }));
@@ -779,7 +784,7 @@ function registroTarjeta(alTerminar = null, primera = false) {
         <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López" value="${esc(t?.nombre || "")}"></label>
         <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com" value="${esc(t?.correo || "")}"></label>
         <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678" value="${esc(t?.whatsapp || "")}"></label>
-        <label class="check"><input type="checkbox" name="auto"${!t || t.permiso ? " checked" : ""}> Acepto que las marcas cuyo contacto abra en la Isla Yaxché reciban mi tarjeta, según el aviso de privacidad. Lo puedo quitar cuando quiera desde Contacto.</label>
+        <label class="check"><input type="checkbox" name="auto"${!t || t.permiso ? " checked" : ""}> Acepto que las marcas cuyos locales visite en la Isla Yaxché reciban mi tarjeta, según el aviso de privacidad. Lo puedo quitar cuando quiera en Mis datos o en Contacto.</label>
         <p class="error" id="k-error" role="alert"></p>
         <div class="acciones"><button class="btn" type="submit">Guardar mi tarjeta</button>${primera ? `<button class="btn sec" type="button" id="k-luego">Ahora no</button>` : ""}</div>
         <p class="nota">Demo: tu tarjeta se guarda solo en este navegador y los contactos de las marcas son de ejemplo.</p>
@@ -799,6 +804,34 @@ function registroTarjeta(alTerminar = null, primera = false) {
     aviso("Tu tarjeta quedó guardada");
     if (alTerminar) alTerminar(); else cerrarModal();
   };
+}
+// Mis datos (11 dic 2026, César): tu personaje, tu tarjeta, el permiso y las marcas que ya la tienen; desde aquí se edita
+function misDatos() {
+  const t = tarjeta(), per = PERSONAJES.find((p) => p.id === (yo.personaje?.id || leer(K.personaje, null))) || PERSONAJES[0];
+  const marcas = leer(K.contactos, []).map((c) => MARCAS.find((m) => m.id === c.marca)).filter(Boolean);
+  const caja = modal(`<div class="contacto mis-datos">
+      <h2>Mis datos</h2>
+      <div class="md-perfil"><span class="md-foto"><img src="modelos/personajes/fotos/${per.id}.jpg" alt=""></span><div><small>Tu personaje</small><b>${esc(per.nombre)}</b></div></div>
+      ${t ? `<div class="tarjeta-marca"><div><small>Nombre</small><b>${esc(t.nombre)}</b></div><div><small>Correo</small><b>${esc(t.correo || "—")}</b></div>
+        <div><small>WhatsApp</small><b>${esc(t.whatsapp || "—")}</b></div><div><small>Mi tarjeta</small><b>${t.permiso ? "Se comparte con los locales que visito" : "No se comparte"}</b></div></div>
+        <label class="interruptor"><input type="checkbox" id="md-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyos locales visite</label>`
+      : `<p class="suave">Todavía no llenas tu tarjeta. Con ella las marcas que visites te pueden contactar.</p>`}
+      <h3>Marcas con mi tarjeta · ${marcas.length}</h3>
+      <div class="md-marcas">${marcas.length ? marcas.map((m) => `<span class="chip" style="--c:${m.color}">${esc(m.nombre)}</span>`).join("") : `<span class="suave">Ninguna todavía.</span>`}</div>
+      <div class="acciones"><button class="btn" id="md-editar">${t ? "Editar mis datos" : "Llenar mi tarjeta"}</button><button class="btn sec" id="md-personaje">Cambiar personaje</button></div>
+      <p class="nota">Demo: tus datos se guardan solo en este dispositivo.</p></div>`);
+  $("#md-editar", caja).onclick = () => registroTarjeta(misDatos);
+  $("#md-personaje", caja).onclick = () => elegirPersonaje(false);
+  const sw = $("#md-permiso", caja);
+  if (sw) sw.onchange = (e) => { localStorage.setItem("wcb-tarjeta", JSON.stringify({ ...t, permiso: e.target.checked, fecha: new Date().toISOString() })); aviso(e.target.checked ? "Tu tarjeta se comparte con los locales que visites" : "Ya no se comparte tu tarjeta en automático"); misDatos(); };
+}
+// salir de la isla, con confirmación: regresa a Vórtice VR
+function salirIsla() {
+  const caja = modal(`<div class="confirmar"><h2>¿Salir de la Isla Yaxché?</h2>
+      <p class="suave">Regresas a Vórtice VR. Tu personaje y tu tarjeta quedan guardados en este dispositivo.</p>
+      <div class="acciones"><button class="btn" id="s-si">Sí, salir</button><button class="btn sec" id="s-no">Quedarme</button></div></div>`);
+  $("#s-no", caja).onclick = cerrarModal;
+  $("#s-si", caja).onclick = () => { metricas.clic("salir_isla"); location.href = "../"; };
 }
 function contacto(m, p = null) {
   metricas.clic("contacto", m.id);
