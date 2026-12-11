@@ -12,7 +12,7 @@ const azar = (a, b) => a + Math.random() * (b - a);
 const difAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const cargador = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/"));
 
-export function crearColibries(scene, { ligero, cantidad }) {
+export function crearColibries(scene, { ligero, cantidad, jardines = [] }) {
   const N = cantidad ?? (ligero ? 6 : 10);
   const ESC = 1.6;   // un poco más grandes que en la vida real (24 cm de alas), para que se vean
 
@@ -22,6 +22,12 @@ export function crearColibries(scene, { ligero, cantidad }) {
     const a = (i / N) * Math.PI * 2 + azar(-0.2, 0.2), f = flor(a, Math.random() < 0.5 ? -1 : 1);
     C.push({ pos: new THREE.Vector3(f.x, f.y, f.z), desde: new THREE.Vector3(), meta: f, estado: "libar", espera: azar(1, 4), u: 0, dura: 1, rumbo: Math.atan2(f.cx - f.x, f.cz - f.z), fase: Math.random() * 9, curioso: 0 });
   }
+  // los de las casas de 3 pisos: siempre andan entre sus macetas (2 por casa, 1 en celular)
+  const enMaceta = (lista) => { const f = lista[Math.floor(Math.random() * lista.length)], a = azar(0, 6.283), r = azar(0.45, 0.7);
+    return { x: f.x + Math.cos(a) * r, y: f.y + azar(0.45, 0.8), z: f.z + Math.sin(a) * r, a: 0, cx: f.x, cz: f.z, lista }; };
+  for (const lista of jardines) if (lista?.length) for (let k = 0; k < (ligero ? 1 : 2); k++) { const f = enMaceta(lista);
+    C.push({ pos: new THREE.Vector3(f.x, f.y, f.z), desde: new THREE.Vector3(), meta: f, estado: "libar", espera: azar(1, 4), u: 0, dura: 1, rumbo: 0, fase: Math.random() * 9, curioso: 0, lista }); }
+  const NT = C.length;
   let visibles = true;
   // el modelo: un clon con su esqueleto por colibrí
   cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}colibri.glb`, import.meta.url).href).then((gltf) => {
@@ -37,6 +43,7 @@ export function crearColibries(scene, { ligero, cantidad }) {
   function volarA(c, meta, dura) { c.desde.copy(c.pos); c.meta = meta; c.u = 0; c.dura = dura; c.estado = "volar"; }
   function siguiente(c) {
     // la flor siguiente: cerca, a lo largo de las jardineras (a veces cruza al otro lado)
+    if (c.lista) { const f = enMaceta(c.lista); return volarA(c, f, Math.max(0.5, c.pos.distanceTo(new THREE.Vector3(f.x, f.y, f.z)) / 4)); }
     const a = c.meta.a + azar(0.03, 0.14) * (Math.random() < 0.5 ? -1 : 1), f = flor(a, Math.random() < 0.5 ? -1 : 1);
     volarA(c, f, Math.max(0.5, c.pos.distanceTo(new THREE.Vector3(f.x, f.y, f.z)) / 5));
   }
@@ -48,7 +55,7 @@ export function crearColibries(scene, { ligero, cantidad }) {
       const c = C.filter((c) => c.estado !== "verte").sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0];
       if (!c) return;
       c.curioso = 1;
-      const meta = { x: p.x + frente.x * 1.1, y: p.y + 1.1, z: p.z + frente.z * 1.1, a: c.meta.a };
+      const meta = { x: p.x + frente.x * 1.1, y: p.y + 1.1, z: p.z + frente.z * 1.1, a: c.meta.a, cx: c.meta.cx, cz: c.meta.cz };
       volarA(c, meta, Math.min(9, Math.max(2, c.pos.distanceTo(new THREE.Vector3(meta.x, meta.y, meta.z)) / 9)));
     },
     update(dt, t, yo, noche = 0) {
@@ -56,7 +63,7 @@ export function crearColibries(scene, { ligero, cantidad }) {
       if (ver !== visibles) { visibles = ver; for (const c of C) if (c.g) c.g.visible = ver; }
       if (!ver) return;
       const adelante = { x: Math.sin(yo.rotation.y), z: Math.cos(yo.rotation.y) }, py = yo.position;
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < NT; i++) {
         const c = C[i];
         const dYo = Math.hypot(c.pos.x - py.x, c.pos.z - py.z);
         if (dYo > 90) { if (Math.random() < 0.7) continue; }   // los lejanos, menos seguido
@@ -79,7 +86,7 @@ export function crearColibries(scene, { ligero, cantidad }) {
             if (c.estado === "verte") { c.curioso = 0; siguiente(c); }
             else if (dYo < 7 && Math.random() < 0.35) {   // curioso: llega a verte a la cara
               c.curioso = 1;
-              volarA(c, { x: py.x + adelante.x * 1.2, y: py.y + 1.7, z: py.z + adelante.z * 1.2, a: c.meta.a }, 0.8);
+              volarA(c, { x: py.x + adelante.x * 1.2, y: py.y + 1.7, z: py.z + adelante.z * 1.2, a: c.meta.a, cx: c.meta.cx, cz: c.meta.cz }, 0.8);
             } else siguiente(c);
           }
         }

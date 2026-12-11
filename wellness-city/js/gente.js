@@ -378,6 +378,14 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
         girarHacia(b.g, dx, dz, Math.min(1, d0 * 6));
         if (b.anim && anda) { const nm = caminar(b.genero); b.anim.poner(nm, { ritmo: vel / PASO[nm], fundido: 0.3 }); }
         if (!anda) { b.atorado += d0; if (b.atorado > 1) { b.atorado = 0; b.camino = []; b.espera = 0.5; if (b.baile) b.baile.llego = true; quieto(b); } } else b.atorado = 0;
+        // si camina pero no se acerca a su punto (va rozando un muro, una jardinera o el agua), cambia de rumbo: se hace a un lado y busca otro camino
+        if (q !== b.qAvance) { b.qAvance = q; b.mejorD = d; b.sinAvance = 0; }
+        else if (d < b.mejorD - 0.25) { b.mejorD = d; b.sinAvance = 0; }
+        else if ((b.sinAvance = (b.sinAvance || 0) + d0) > 2.2 && !b.baile) {
+          b.sinAvance = 0; const lado = Math.random() < 0.5 ? -1 : 1, ux = (q.x - p.x) / d, uz = (q.z - p.z) / d;
+          const fuera = [2.5, 4, 1.5].map((r) => ({ x: p.x - ux * 1.2 + lado * -uz * r, z: p.z - uz * 1.2 + lado * ux * r })).find((w) => !choca(w.x, w.z, mundo.solidos));
+          b.camino = fuera ? [fuera, ...ruta(fuera, mundo.lugarAlAzar(), mundo)] : []; b.qAvance = null;
+        }
         balanceo(b.g, anda, t, b.fase);
       }
     },

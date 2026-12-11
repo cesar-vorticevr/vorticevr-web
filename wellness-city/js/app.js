@@ -61,9 +61,9 @@ const vestido = yo.vestir(miPersonaje || PERSONAJES[0].id);
 const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
 const reloj = crearReloj(params);
 const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, +(params.get("venados") ?? (tactil ? 4 : 6)))), ligero, sombras });
-const nParam = (n, def) => Math.max(0, Math.min(12, +(params.get(n) ?? def)));
+const nParam = (n, def) => Math.max(0, Math.min(24, +(params.get(n) ?? def)));
 const anfitrionas = crearAnfitrionas(scene, mundo, nParam("anfitrionas", 3), { sombras, personajes, texCartel, reloj, eventos: EVENTOS, milagro: () => milagro });
-const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 6 : 10), tortugas: nParam("tortugas", tactil ? 2 : 4) });
+const fauna = crearFauna(scene, { ligero, sombras, flamencos: nParam("flamencos", tactil ? 10 : 18), tortugas: nParam("tortugas", tactil ? 2 : 4) });
 const palomas = crearPalomas(scene, mundo, { ligero, sombras, grupos: nParam("palomas", tactil ? 3 : 5) });   // grupos de palomas blancas en el centro
 // con los venados y los flamencos también chocas (los demás animales vuelan o nadan)
 Promise.resolve(venados.listo).then(() => venados.venados.forEach((v) => mundo.cuerpos.push({ p: v.g.position, r: 0.6 }))).catch(() => {});
@@ -71,7 +71,7 @@ Promise.resolve(fauna.listo).then(() => fauna.flamencos.forEach((f) => mundo.cue
 const recorrido = crearRecorrido({ scene, yo, mundo, palomas, ligero, alAvisar: (t, ms) => aviso(t, ms), alMagia: magiaRecorrido, alSaltar: () => fraseApoyo() });   // recorrido aéreo con las palomas
 const ciclo = crearCiclo({ scene, mundo, hemi, sol, ligero, reloj });
 const mariposas = crearMariposas(scene, { yo, gente, ligero, camara: camera });
-const colibries = crearColibries(scene, { ligero, cantidad: params.has("colibries") ? +params.get("colibries") : undefined });   // de día, en las jardineras del borde   // de noche te acompañan y alumbran tu camino
+const colibries = crearColibries(scene, { ligero, cantidad: params.has("colibries") ? +params.get("colibries") : undefined, jardines: mundo.grandes.map((G) => G.flores) });   // de día, en las jardineras del borde   // de noche te acompañan y alumbran tu camino
 const milagro = crearMilagro({
   scene, mundo, venados, gente, reloj, ligero, noche: () => ciclo.E.noche,
   alEmpezar: () => sonarMilagro(),
@@ -93,7 +93,8 @@ function volarEnMilagro() {
 }
 
 // ---------- cámara en tercera persona (cerca del personaje) ----------
-const cam = { yaw: 0, pitch: 0.06, dist: tactil ? 5 : 4.4, distAhora: 4.6, arrastre: false };
+// cámara cerca y baja, casi detrás de ti, con los pies apenas a la vista (11 dic 2026, César)
+const cam = { yaw: 0, pitch: 0.1, dist: tactil ? 3.3 : 2.9, distAhora: 3, arrastre: false };
 const objetivo = new THREE.Vector3(), rayCam = new THREE.Raycaster(), dirCam = new THREE.Vector3();
 // Las palomas te llevan (recorrido.js; hoy solo al saltar de la saliente del mirador). Mientras dura, `mirador` no es nulo:
 // no caminas ni tocas el suelo (sin joystick ni gestos) y solo giras la vista; la cámara se vuelve sola detrás de ti si no la mueves.
@@ -104,11 +105,11 @@ function enRecorrido(si) {
   scene.fog.far = si ? 700 : NIEBLA[1]; scene.fog.near = si ? 360 : NIEBLA[0];
   camera.far = si ? 900 : 440; camera.updateProjectionMatrix();
   document.body.classList.toggle("en-mirador", si);
-  if (!si) { mirador = null; cam.pitch = 0.3; }
+  if (!si) { mirador = null; cam.pitch = 0.1; }
 }
 // ---------- sentarse a ver una pantalla (auditorio y escenario chico) ----------
 // Caminas a la grada o cojín más cercano, te sientas y la cámara se pone detrás de ti con la pantalla centrada. Moverte te levanta.
-let viendo = null;
+let viendo = null, visitaPalomas = 12;
 const COJIN = 0.16;   // lo que sube la cadera al sentarte en un cojín
 const btnSentarse = $("#sentarse");
 btnSentarse.onclick = () => {
@@ -252,14 +253,14 @@ function colocarCamara(dt) {
   }
   const L = zona?.L, meta = L ? cam.dist * (L.gran ? 0.9 : L.pro ? 0.85 : 0.72) : cam.dist;
   cam.distAhora += (meta - cam.distAhora) * Math.min(1, dt * 3);
-  objetivo.set(p.x, p.y + 1.75, p.z);
+  objetivo.set(p.x, p.y + 1.3, p.z);
   dirCam.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
   // si un muro tapa, la cámara se acerca
   rayCam.set(objetivo, dirCam); rayCam.far = cam.distAhora;
   const hit = rayCam.intersectObjects(mundo.muros, false)[0];
   const d = hit ? Math.max(0.9, hit.distance - 0.3) : cam.distAhora;
   camera.position.copy(objetivo).addScaledVector(dirCam, d);
-  camera.lookAt(objetivo.x, objetivo.y - 0.15, objetivo.z);
+  camera.lookAt(objetivo.x - dirCam.x * 3, objetivo.y + 0.05, objetivo.z - dirCam.z * 3);   // mira un poco adelante de ti
   yo.g.visible = d > 1.1;
   // la sombra sigue al personaje (así alcanza con un mapa de sombras chico)
   ponerSol(p);
@@ -857,7 +858,7 @@ function transportar(d) {
   setTimeout(() => {
     yo.parar(); yo.expresion = null; viendo = null; aro.visible = false;
     yo.g.position.set(d.x, mundo.altura(d.x, d.z, d.y ?? 0), d.z); yo.g.rotation.y = d.yaw + Math.PI;
-    cam.yaw = d.yaw; cam.pitch = 0.3;
+    cam.yaw = d.yaw; cam.pitch = 0.1;
     if (d.aviso) aviso(d.aviso, 4600); else aviso(d.nombre);
   }, 380);
 }
@@ -1028,6 +1029,10 @@ function cuadro(ahora) {
   venados.update(dt, yo.g.position, milagro.levita);
   fauna.update(dt, yo.g.position, milagro.levita);
   palomas.update(dt, yo.g.position, milagro.levita);
+  // cerca de una casa de 3 pisos, de vez en cuando llegan de repente unas palomas a su azotea (de noche, sin colibríes, más seguido)
+  { const p = yo.g.position, G = mundo.grandes.find((G) => Math.hypot(p.x - G.x, p.z - G.z) < 45);
+    if (G && !milagro.levita) { visitaPalomas -= dt; if (visitaPalomas <= 0) { palomas.visita(G.posaderos); visitaPalomas = ciclo.E.noche > 0.6 ? 25 + Math.random() * 30 : 60 + Math.random() * 70; } }
+    else visitaPalomas = Math.min(visitaPalomas, 8 + Math.random() * 10); }
   recorrido.update(dt, t);
   revisarSaliente();
   revisarSalienteGran();
