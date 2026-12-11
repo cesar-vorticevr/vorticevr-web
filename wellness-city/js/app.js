@@ -476,16 +476,19 @@ function cambiarZona(z) {
   metricas.entrar(Lz ? (Lz.gran ? `gran:${M.id}:${Lz.piso}` : `local:${M.id}`) : `zona:${z.id}`, { nombre: z.nombre, marca: M?.id || null });
   const L = z.L;
 }
+const ICONO_SONIDO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="onda" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
+const ICONO_MUDO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="onda" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
 function barraLocal() {
   const L = zona?.L, b = $("#local-barra");
   b.hidden = !L; document.body.classList.toggle("en-local", !!L);
   if (!L) return;
   b.style.setProperty("--c", L.m.color);
-  $("#lb-nombre").textContent = `${L.pro || L.gran ? "★ " : ""}${L.m.icono} ${L.m.nombre}`;
-  $("#lb-giro").textContent = L.m.giro + (L.gran ? ` · Gran pabellón · ${mundo.GRAN.nombres[L.piso]}` : L.pro ? " · Local Pro" : "");
-  $("#lb-arreglo").hidden = !!L.gran;
+  // sin emojis ni tipo de local (11 dic 2026, César): medallón con el logo, nombre y giro
+  $("#lb-medallon").outerHTML = medallon(L.m).replace("<span class=\"medallon ", "<span id=\"lb-medallon\" class=\"medallon ");
+  $("#lb-nombre").textContent = L.m.nombre;
+  $("#lb-giro").textContent = L.m.giro + (L.gran ? ` · ${mundo.GRAN.nombres[L.piso]}` : "");
   const suena = audioActivo?.L === L;
-  $("#lb-sonido").textContent = L.silencio ? "🔇" : "🔊";
+  $("#lb-sonido").innerHTML = L.silencio ? ICONO_MUDO : ICONO_SONIDO;
   $("#lb-sonido").classList.toggle("activo", suena && !L.silencio);
   $("#lb-sonido").setAttribute("aria-label", L.silencio ? "Activar el sonido del local" : "Silenciar el local");
 }
@@ -505,8 +508,8 @@ function pintarSala() {
 salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sala[b.dataset.s] = !sala[b.dataset.s]; localStorage.setItem("wcb-sala", JSON.stringify(sala)); metricas.clic(`silenciar_${b.dataset.s}`); activarAudio(); pintarSala(); };
 window.silencioPersonas = () => sala.personas;
 $("#lb-catalogo").onclick = () => zona?.L && catalogo(zona.L.m);
-$("#lb-info").onclick = () => zona?.L && enLocal(zona.L, zona.L.anteInfo, () => robotInfo(zona.L));
-$("#lb-arreglo").onclick = () => zona?.L && editorArreglo(zona.L);
+$("#lb-contacto").onclick = () => zona?.L && contacto(zona.L.m);
+$("#lb-2d").onclick = () => zona?.L && micrositio(zona.L.m);
 
 function sonarMilagro() {
   if (!audio) return;
@@ -586,7 +589,7 @@ function modal(html, clase = "") {
   $(".cerrar", m).onclick = cerrarModal;
   return $("#modal-caja");
 }
-function cerrarModal() { $("#modal").hidden = true; $("#modal-caja").innerHTML = ""; }
+function cerrarModal() { soltarVideos(); $("#modal").hidden = true; $("#modal-caja").innerHTML = ""; }
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") cerrarModal(); });
 
 // ---------- expresiones: bailes y gestos (moverte las termina) ----------
@@ -644,12 +647,12 @@ function verProducto(m, p) {
     <div class="ficha" style="--c:${m.color}">
       <img class="ficha-img" src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}">
       <div class="ficha-txt">
-        <span class="chip">${m.icono} ${esc(m.nombre)}</span>
+        <span class="chip">${esc(m.nombre)}</span>
         <h2>${esc(p.nombre)}</h2>
         <p class="precio">${esc(p.precio)}</p>
         <p>${esc(p.desc)}</p>
         <div class="acciones">
-          <button class="btn" id="f-info">✉️ Solicitar información</button>
+          <button class="btn" id="f-info">Contacto</button>
           <button class="btn sec" id="f-cat">Ver todo el catálogo · ${m.productos.length}</button>
         </div>
       </div>
@@ -670,10 +673,10 @@ function verCartel(L, k) {
       <img src="${c.toDataURL("image/jpeg", 0.85)}" alt="${esc(it.titulo)}">
       <div class="cartel-pie">
         <button class="redondo" id="g-ant" aria-label="Anterior">‹</button>
-        <div><b>${esc(it.titulo)}</b><small>${m.icono} ${esc(m.nombre)} · ${k + 1} de ${items.length}</small></div>
+        <div><b>${esc(it.titulo)}</b><small>${esc(m.nombre)} · ${k + 1} de ${items.length}</small></div>
         <button class="redondo" id="g-sig" aria-label="Siguiente">›</button>
       </div>
-      <div class="acciones"><button class="btn" id="g-info">✉️ Solicitar información</button><button class="btn sec" id="g-cat">Ver catálogo</button></div>
+      <div class="acciones"><button class="btn" id="g-info">Contacto</button><button class="btn sec" id="g-cat">Ver catálogo</button></div>
     </div>`, "completo");
   $("#g-ant", caja).onclick = () => verCartel(L, (k + items.length - 1) % items.length);
   $("#g-sig", caja).onclick = () => verCartel(L, (k + 1) % items.length);
@@ -686,7 +689,7 @@ function catalogo(m) {
   metricas.clic("catalogo", m.id);
   const caja = modal(`
     <div class="cat" style="--c:${m.color}">
-      <div class="cat-cab"><h2>${m.icono} ${esc(m.nombre)}</h2><p>${esc(m.giro)} · ${m.productos.length} productos</p>
+      <div class="cat-cab"><h2>${esc(m.nombre)}</h2><p>${esc(m.giro)} · ${m.productos.length} productos</p>
         <input id="c-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo"></div>
       <div class="cat-grid" id="c-grid"></div>
     </div>`, "completo");
@@ -698,62 +701,54 @@ function catalogo(m) {
   pintar(); $("#c-buscar", caja).oninput = (e) => pintar(e.target.value);
 }
 
-// Información del local (de Vórtice VR)
-function robotInfo(L) {
-  metricas.clic("informacion", L.m.id);
-  const m = L.m, a = ARREGLOS[L.arreglo];
-  const caja = modal(`
-    <div class="robot" style="--c:${m.color}">
-      <div class="robot-cab"><div><small>Información · Vórtice VR</small><h2>${esc(m.nombre)}</h2></div></div>
-      <p class="globo">${esc(m.nombre)} es una marca de <b>${esc(m.giro.toLowerCase())}</b>. ${esc(m.lema)}. ${L.pro ? "Es un <b>local Pro</b>: tiene pantalla en la fachada y un pequeño escenario para demostraciones." : ""}</p>
-      <div class="robot-opciones">
-        <button class="opcion" data-r="aqui"><b>🧭 ¿Qué hay en este local?</b><small>${esc(a.desc)}</small></button>
-        <button class="opcion" data-r="cat"><b>🛍️ Ver el catálogo</b><small>${m.productos.length} productos, con buscador</small></button>
-        <button class="opcion" data-r="info"><b>✉️ Solicitar información</b><small>Te paso su contacto y, si quieres, le dejas el tuyo</small></button>
-        <button class="opcion" data-r="como"><b>❓ ¿Cómo funciona el Wellness Business Summit?</b><small>Caminar, pantallas y sonido</small></button>
-      </div>
-      <p class="globo" id="r-resp" hidden></p>
-    </div>`);
-  const resp = $("#r-resp", caja);
-  const decir = (html) => { resp.hidden = false; resp.innerHTML = html; resp.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
-  $$("[data-r]", caja).forEach((b) => (b.onclick = () => {
-    const r = b.dataset.r;
-    if (r === "cat") return catalogo(m);
-    if (r === "info") return contacto(m);
-    if (r === "aqui") {
-      const pared = { vitrina: "la vitrina con sus productos (toca uno para verlo en grande)", vitrina2: "otra vitrina con más productos", galeria: "una galería de imágenes (tócala para verla en grande)", videos: `una pared con ${L.T.videos} videos` };
-      decir(`A tu izquierda está ${pared[a.izq]}; a tu derecha, ${pared[a.der]}. Al fondo, la pantalla principal. En «Información» puedes pedir informes cuando quieras.`);
-    }
-    if (r === "como") decir("Toca el suelo para caminar o usa el control (WASD en compu). Arrastra para girar la vista. Solo suena una pantalla a la vez: la que tienes más cerca o enfrente. Toca una pantalla para escucharla, y tócala otra vez o usa 🔊 para silenciar el local.");
-  }));
+// ---------- contacto con tu tarjeta (11 dic 2026, concepto aprobado por César) ----------
+// Llenas tu tarjeta una sola vez (nombre y correo o WhatsApp). Si además marcas el permiso, cada vez que abras el contacto de una
+// marca ella recibe tu tarjeta (eso dice el aviso). Sin permiso, Contacto te muestra sus datos y te ofrece enviar la tuya en un toque.
+const tarjeta = () => leer("wcb-tarjeta", null);
+function mandarTarjeta(m, p = null) {
+  const t = tarjeta(); if (!t) return false;
+  const lista = leer(K.contactos, []);
+  if (!lista.some((c) => c.marca === m.id)) { lista.push({ marca: m.id, producto: p?.id || null, nombre: t.nombre, correo: t.correo, whatsapp: t.whatsapp, fecha: new Date().toISOString() }); localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id); }
+  return true;
 }
-
-// Intercambio de contactos: la marca comparte el suyo; tú decides qué compartes (con tu permiso)
-function contacto(m, p = null) {
-  metricas.clic("solicitar_info", m.id);
+const yaTiene = (m) => leer(K.contactos, []).some((c) => c.marca === m.id);
+function htmlContacto(m) {
   const c = m.contacto;
-  const caja = modal(`
-    <div class="contacto" style="--c:${m.color}">
-      <h2>✉️ ${esc(m.nombre)}</h2>
-      <p class="suave">${p ? `Sobre: <b>${esc(p.nombre)}</b>. ` : ""}Contacta directo a la marca. Si quieres, también le dejas tu tarjeta.</p>
-      <div class="tarjeta-marca">
-        <div><small>Correo</small><b>${esc(c.correo)}</b></div>
-        <div><small>WhatsApp</small><b>${esc(c.whatsapp)}</b></div>
-        <div><small>Sitio</small><b>${esc(c.web)}</b></div>
-        <div><small>Instagram</small><b>${esc(c.instagram)}</b></div>
-      </div>
-      <form id="k-form" novalidate>
-        <h3>Comparte tu tarjeta con ${esc(m.nombre)}</h3>
-        <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López"></label>
-        <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com"></label>
-        <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678"></label>
-        <label class="check"><input type="checkbox" name="ok"> Acepto compartir estos datos con ${esc(m.nombre)} para que me contacte, según el aviso de privacidad.</label>
-        <p class="error" id="k-error" role="alert"></p>
-        <button class="btn" type="submit">Enviar mi tarjeta</button>
-      </form>
-      <p class="nota">Demo: los contactos son de ejemplo y tu tarjeta se guarda solo en este navegador.</p>
-    </div>`);
-  const f = $("#k-form", caja), err = $("#k-error", caja);
+  return `<div class="tarjeta-marca">
+      <div><small>Correo</small><b>${esc(c.correo)}</b></div><div><small>WhatsApp</small><b>${esc(c.whatsapp)}</b></div>
+      <div><small>Sitio</small><b>${esc(c.web)}</b></div><div><small>Instagram</small><b>${esc(c.instagram)}</b></div></div>
+    <div id="k-zona"></div>`;
+}
+// lo de abajo de los datos de la marca: tu tarjeta (enviada, por enviar o por llenar)
+function pintarTarjeta(caja, m, p = null) {
+  const z = $("#k-zona", caja), t = tarjeta();
+  if (t && t.permiso) mandarTarjeta(m, p);
+  if (t && yaTiene(m)) {
+    z.innerHTML = `<div class="k-enviada"><b>${esc(m.nombre)} ya tiene tu tarjeta</b><span>${esc(t.nombre)} · ${esc(t.correo || t.whatsapp)}</span>
+      <p class="nota">${t.permiso ? "Compartes tu tarjeta con las marcas cuyo contacto abras." : "La enviaste tú."} <button class="enlace" id="k-cambiar">Cambiar mi tarjeta</button>${t.permiso ? ` · <button class="enlace" id="k-quitar">Ya no compartir en automático</button>` : ""}</p></div>`;
+    $("#k-cambiar", z).onclick = () => formTarjeta(z, m, p, t);
+    const q = $("#k-quitar", z); if (q) q.onclick = () => { localStorage.setItem("wcb-tarjeta", JSON.stringify({ ...t, permiso: false })); pintarTarjeta(caja, m, p); };
+  } else if (t) {
+    z.innerHTML = `<div class="k-enviada"><b>¿Le envías tu tarjeta a ${esc(m.nombre)}?</b><span>${esc(t.nombre)} · ${esc(t.correo || t.whatsapp)}</span>
+      <div class="acciones"><button class="btn" id="k-enviar">Enviar mi tarjeta</button><button class="btn sec" id="k-cambiar">Cambiar mi tarjeta</button></div></div>`;
+    $("#k-enviar", z).onclick = () => { mandarTarjeta(m, p); aviso(`Tu tarjeta le llegó a ${m.nombre}`); pintarTarjeta(caja, m, p); };
+    $("#k-cambiar", z).onclick = () => formTarjeta(z, m, p, t);
+  } else formTarjeta(z, m, p, null);
+}
+function formTarjeta(z, m, p, t) {
+  z.innerHTML = `<form id="k-form" novalidate>
+      <h3>Tu tarjeta</h3>
+      <p class="suave">La llenas una sola vez y la puedes cambiar cuando quieras.</p>
+      <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López" value="${esc(t?.nombre || "")}"></label>
+      <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com" value="${esc(t?.correo || "")}"></label>
+      <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678" value="${esc(t?.whatsapp || "")}"></label>
+      <label class="check"><input type="checkbox" name="ok"> Acepto enviar mi tarjeta a ${esc(m.nombre)} para que me contacte, según el aviso de privacidad.</label>
+      <label class="check"><input type="checkbox" name="auto"${t?.permiso ? " checked" : ""}> También acepto que las marcas cuyo contacto abra en la Isla Yaxché reciban mi tarjeta. Lo puedo quitar cuando quiera.</label>
+      <p class="error" id="k-error" role="alert"></p>
+      <button class="btn" type="submit">Guardar y enviar</button>
+      <p class="nota">Demo: tu tarjeta se guarda solo en este navegador y los contactos de las marcas son de ejemplo.</p>
+    </form>`;
+  const f = $("#k-form", z), err = $("#k-error", z);
   f.oninput = () => (err.textContent = "");
   f.onsubmit = (e) => {
     e.preventDefault();
@@ -763,19 +758,98 @@ function contacto(m, p = null) {
     if (!correo && !whatsapp) return (err.textContent = "Deja al menos tu correo o tu WhatsApp.");
     if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return (err.textContent = "Revisa tu correo.");
     if (whatsapp && whatsapp.replace(/\D/g, "").length < 10) return (err.textContent = "Revisa tu WhatsApp (10 dígitos o más).");
-    if (!d.ok) return (err.textContent = "Para enviarla, acepta compartir tus datos con la marca.");
-    const lista = leer(K.contactos, []); lista.push({ marca: m.id, producto: p?.id || null, nombre, correo, whatsapp, fecha: new Date().toISOString() });
-    localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id);
-    cerrarModal(); aviso(`Tu tarjeta le llegó a ${m.nombre}`);
+    if (!d.ok) return (err.textContent = "Para enviarla, acepta enviar tu tarjeta a esta marca.");
+    localStorage.setItem("wcb-tarjeta", JSON.stringify({ nombre, correo, whatsapp, permiso: !!d.auto, fecha: new Date().toISOString() }));
+    // si cambiaste tu tarjeta, la marca recibe la nueva
+    localStorage.setItem(K.contactos, JSON.stringify(leer(K.contactos, []).filter((c) => c.marca !== m.id)));
+    mandarTarjeta(m, p); aviso(`Tu tarjeta le llegó a ${m.nombre}`);
+    pintarTarjeta(z.closest("#modal-caja") || z.parentElement, m, p);
   };
 }
+function contacto(m, p = null) {
+  metricas.clic("contacto", m.id);
+  const caja = modal(`<div class="contacto" style="--c:${m.color}">
+      <h2>${esc(m.nombre)}</h2><p class="suave">${p ? `Sobre: <b>${esc(p.nombre)}</b>. ` : ""}Contacta directo a la marca.</p>${htmlContacto(m)}</div>`);
+  pintarTarjeta(caja, m, p);
+}
+
+// ---------- micrositio 2D: todo lo de la marca sin moverte por el mundo (11 dic 2026, concepto aprobado por César) ----------
+// Se arma solo con lo que la marca ya sube para su local: video, catálogo, galería, agenda y contacto. Letra y botones grandes.
+// También se abre directo con un enlace: …/wellness-city/#marca=<id>
+const iniciales = (n) => n.split(/\s+/).filter((w) => w.length > 2 || /^[A-ZÁÉÍÓÚ]/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+const medallon = (m, clase = "") => (m.logo ? `<span class="medallon ${clase}" style="--c:${m.color}"><img src="${esc(m.logo)}" alt=""></span>` : `<span class="medallon ${clase}" style="--c:${m.color}">${esc(iniciales(m.nombre))}</span>`);
+const fechaEvento = (ev) => {
+  const d = new Date(); d.setDate(d.getDate() + ev.dia); d.setHours(Math.floor(ev.h), Math.round((ev.h % 1) * 60), 0, 0);
+  const dia = d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  return { dia: dia[0].toUpperCase() + dia.slice(1), hora: d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" }) };
+};
+const SECCIONES = [["inicio", "Inicio"], ["catalogo", "Catálogo"], ["videos", "Videos"], ["galeria", "Galería"], ["agenda", "Próximo evento"], ["contacto", "Contacto"]];
+let microVivo = null;   // los videos que se copian del mundo mientras el micrositio está abierto
+function pantallasDe(m) { return mundo.pantallas.filter((pt) => (pt.L?.m || pt.L?.gran?.m) === m).slice(0, 6); }
+function soltarVideos() { if (microVivo) { cancelAnimationFrame(microVivo.raf); microVivo.pts.forEach((pt) => (pt.micro = false)); microVivo = null; } }
+function vivos(caja) {
+  soltarVideos();
+  const cvs = $$("canvas[data-pt]", caja); if (!cvs.length) return;
+  const lista = cvs.map((c) => c._pt); lista.forEach((pt) => (pt.micro = true));
+  const paso = () => { if (!document.body.contains(cvs[0])) return soltarVideos(); cvs.forEach((c) => c.getContext("2d").drawImage(c._pt.cv, 0, 0, c.width, c.height)); microVivo.raf = requestAnimationFrame(paso); };
+  microVivo = { pts: lista, raf: requestAnimationFrame(paso) };
+}
+function micrositio(m, sec = "inicio") {
+  soltarVideos(); metricas.clic(`micrositio_${sec}`, m.id);
+  const ag = (m.agenda || []).map((ev) => ({ ...ev, ...fechaEvento(ev) }));
+  const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Isla Yaxché</span></div>`;
+  const prodHtml = (lista) => lista.map((p) => `<button class="cat-item" data-p="${p.id}"><img src="${imagen(m, p, 240)}" alt="" loading="lazy"><b>${esc(p.nombre)}</b><small>${esc(p.precio)}</small></button>`).join("");
+  const cartel = (it, w = 600, h = 400) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, w, h); dibujarCartel(g, it, m, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.85); };
+  const pts = pantallasDe(m);
+  let cuerpo = "";
+  if (sec === "inicio") cuerpo = `
+      <div class="mi-hero">${pts.length ? `<canvas data-pt="0" width="640" height="360"></canvas>` : ""}<div><p class="mi-lema">${esc(m.lema)}</p>${ag[0] ? `<h3>Próximo evento</h3>${evHtml(ag[0], true)}` : ""}</div></div>
+      <h3>Destacados</h3><div class="cat-grid">${prodHtml(m.productos.slice(0, 6))}</div>
+      <button class="btn grande-btn" data-ir="catalogo">Ver todo el catálogo · ${m.productos.length}</button>`;
+  else if (sec === "catalogo") cuerpo = `<input id="mi-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo"><div class="cat-grid" id="mi-grid">${prodHtml(m.productos)}</div>`;
+  else if (sec === "videos") cuerpo = pts.length ? `<div class="mi-videos">${pts.map((pt, k) => `<figure><canvas data-pt="${k}" width="640" height="360"></canvas><figcaption>${esc(pt.nombre || `Video ${k + 1}`)}</figcaption></figure>`).join("")}</div>` : `<p class="vacio">Esta marca todavía no sube videos.</p>`;
+  else if (sec === "galeria") cuerpo = `<div class="mi-galeria">${m.galeria.map((it, k) => `<button data-g="${k}"><img src="${cartel(it)}" alt="${esc(it.titulo)}" loading="lazy"><span>${esc(it.titulo)}</span></button>`).join("")}</div>`;
+  else if (sec === "agenda") cuerpo = ag.length ? `<div class="mi-agenda">${ag.map((ev) => evHtml(ev, true)).join("")}</div><p class="nota">Demo: fechas de ejemplo. En la versión real la marca sube su agenda.</p>` : `<p class="vacio">Esta marca todavía no tiene eventos.</p>`;
+  else if (sec === "contacto") cuerpo = `<p class="suave">Contacta directo a la marca.</p>${htmlContacto(m)}`;
+  const caja = modal(`<div class="micro" style="--c:${m.color}">
+      <header class="mi-cab">${medallon(m, "grande")}<div><h2>${esc(m.nombre)}</h2><p>${esc(m.giro)}</p></div><button class="btn sec mi-volver" id="mi-volver">Volver al 3D</button></header>
+      <nav class="mi-nav">${SECCIONES.map(([id, t]) => `<button data-ir="${id}" class="${id === sec ? "activo" : ""}">${t}</button>`).join("")}</nav>
+      <section class="mi-cuerpo">${cuerpo}</section>
+      <footer class="mi-pie"><button class="enlace" id="mi-arreglo">Arreglo del local y métricas (demo)</button></footer>
+    </div>`, "completo micro-modal");
+  $$("canvas[data-pt]", caja).forEach((c) => (c._pt = pts[+c.dataset.pt]));
+  vivos(caja);
+  $$("[data-ir]", caja).forEach((b) => (b.onclick = () => micrositio(m, b.dataset.ir)));
+  $("#mi-volver", caja).onclick = () => { soltarVideos(); cerrarModal(); };
+  const L = locales3D(m); $("#mi-arreglo", caja).hidden = !L || !!L.gran; $("#mi-arreglo", caja).onclick = () => L && editorArreglo(L);
+  const enlazar = (raiz) => $$("[data-p]", raiz).forEach((b) => (b.onclick = () => microProducto(m, m.productos.find((p) => p.id === b.dataset.p), sec)));
+  enlazar(caja);
+  const bus = $("#mi-buscar", caja);
+  if (bus) bus.oninput = (e) => { const t = e.target.value.trim().toLowerCase(), lista = m.productos.filter((p) => !t || p.nombre.toLowerCase().includes(t)); $("#mi-grid", caja).innerHTML = lista.length ? prodHtml(lista) : `<p class="vacio">No encontramos «${esc(e.target.value)}».</p>`; enlazar(caja); };
+  $$("[data-g]", caja).forEach((b) => (b.onclick = () => { const k = +b.dataset.g, it = m.galeria[k];
+    $(".mi-cuerpo", caja).innerHTML = `<div class="mi-foto"><img src="${cartel(it, 1200, 800)}" alt="${esc(it.titulo)}"><p>${esc(it.titulo)} · ${k + 1} de ${m.galeria.length}</p><button class="btn sec grande-btn" data-ir="galeria">Volver a la galería</button></div>`;
+    $$("[data-ir]", caja).forEach((x) => (x.onclick = () => micrositio(m, x.dataset.ir))); }));
+  if (sec === "contacto") pintarTarjeta(caja, m);
+}
+// ficha del producto dentro del micrositio (no te saca a otra ventana)
+function microProducto(m, p, desde) {
+  micrositio(m, desde); metricas.clic("producto", m.id);
+  const caja = $("#modal-caja");
+  $(".mi-cuerpo", caja).innerHTML = `<div class="mi-ficha"><img src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}"><div><h3>${esc(p.nombre)}</h3><p class="precio">${esc(p.precio)}</p><p>${esc(p.desc)}</p>
+    <div class="acciones"><button class="btn" data-ir="contacto">Contacto</button><button class="btn sec" data-ir="${desde === "inicio" ? "catalogo" : desde}">Volver</button></div></div></div>`;
+  $$(".mi-cuerpo [data-ir]", caja).forEach((x) => (x.onclick = () => micrositio(m, x.dataset.ir)));
+}
+// enlace directo al micrositio (…/wellness-city/#marca=<id>): se abre encima de la pantalla de carga, sin esperar al mundo
+function abrirHash() { const id = (location.hash.match(/marca=([\w-]+)/) || [])[1], m = id && MARCAS.find((x) => x.id === id); if (m) micrositio(m); }
+addEventListener("hashchange", abrirHash); setTimeout(abrirHash, 0);
+const locales3D = (m) => mundo.locales?.find((L) => L.m === m) || null;
 
 // Cómo arregla la marca su local (demo: en la versión real esto va en el portal del expositor)
 function editorArreglo(L) {
   const m = L.m;
   const caja = modal(`
     <div class="arreglo" style="--c:${m.color}">
-      <h2>⚙️ Arreglar ${esc(m.nombre)}</h2>
+      <h2>Arreglar ${esc(m.nombre)}</h2>
       <p class="suave">Elige qué va en cada pared. Al fondo siempre está la pantalla principal.</p>
       <div class="arr-opciones">${Object.entries(ARREGLOS).map(([id, a]) => `
         <button class="opcion${id === L.arreglo ? " sel" : ""}" data-a="${id}"><b>${esc(a.nombre)}</b><small>${esc(a.desc)}</small>
@@ -875,7 +949,7 @@ const PREGUNTAS = [
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
     <li>En el auditorio y el escenario chico, <b>Sentarse a ver</b>.</li>
-    <li>Dentro de un local: <b>Catálogo</b>, <b>Información</b> y 🔊 para el sonido. Toca un producto para ver su ficha.</li></ul>`],
+    <li>Dentro de un local: <b>Catálogo</b>, <b>Contacto</b> y <b>Ver en 2D</b> (todo lo de la marca en una página, sin moverte). Toca un producto para ver su ficha.</li></ul>`],
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
   ["¿Qué hay hoy?", () => `<p>Eventos de hoy (hora de México):</p><ul>${EVENTOS.map((e) => `<li><b>${textoHora(e.h)}</b> · ${e.titulo} · ${e.lugar}</li>`).join("")}</ul><p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>`],
   ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio.</p>`],
@@ -1081,4 +1155,4 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, robotInfo, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };

@@ -310,11 +310,11 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
       sumar(lamparas, g, W * 0.27, 3.95, -D * 0.2, { tipo: "calado", s: 0.9, arriba: yViga });
       sumar(lamparas, g, W * 0.36, 4.35, D * 0.2, { tipo: "calado", s: 0.62, arriba: yViga });
     }
-    // --- macetones: palmas al fondo, monstera (y en el Pro un olivo) junto a la entrada ---
+    // --- macetones (separados del muro: las hojas de la palma lo atravesaban y se veían por fuera): palmas al fondo, monstera (y en el Pro un olivo) junto a la entrada ---
     const maceta = (x, z, tipo, s) => { sumar(macetas, g, x, 0, z, { tipo, s }); solidoInv(g, 0.9 * s, 0.9 * s, x, z); };
     if (pro) {
-      [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), -(D / 2 - 0.75), "palma", 1.05));
-      maceta(-(W / 2 - 0.85), D / 2 - 0.85, "palma", 1.05); maceta(W / 2 - 0.85, D / 2 - 0.85, "monstera", 1.05);
+      [-1, 1].forEach((s) => maceta(s * (W / 2 - 1.15), -(D / 2 - 1.15), "palma", 0.9));
+      maceta(-(W / 2 - 1.15), D / 2 - 1.15, "palma", 0.9); maceta(W / 2 - 0.85, D / 2 - 0.85, "monstera", 1.05);
       // bancas curvas de chukum con cojines de lino, mirando al monolito
       for (const [a0, a1] of [[Math.PI * 0.8, Math.PI * 1.2], [-Math.PI * 0.2, Math.PI * 0.2]]) {
         const r = W / 2 - 1.7, b = new THREE.Group(); b.position.set(0, 0, mz); g.add(b);
@@ -328,7 +328,7 @@ export function crearInterior({ scene, sombras, ligero, matMuro, matPisoLocal, m
         L.bancas ||= []; for (let a = a0 + 0.1; a < a1 - 0.05; a += 0.62 / r) L.bancas.push({ x: (r - 0.45) * Math.cos(a), z: mz + (r - 0.45) * Math.sin(a), mx: 0, mz });
       }
     } else {
-      [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), -(D / 2 - 0.75), "palma", 1));
+      [-1, 1].forEach((s) => maceta(s * (W / 2 - 1.1), -(D / 2 - 1.1), "palma", 0.9));
       [-1, 1].forEach((s) => maceta(s * (W / 2 - 0.75), D / 2 - 0.8, "monstera", 0.85));
     }
   }

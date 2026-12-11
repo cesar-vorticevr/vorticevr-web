@@ -1219,7 +1219,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       // jardinera corrida atrás, solo en el ala sin escalinata (en la otra estorbaba la llegada)
       if (s === ls) return;
       const yTa = maceta(g, 3.2, 0.5, 0.6, s * 4.45, yT, dk.z0 + 0.55);
-      for (let k = 0; k < 4; k++) { const p = w(s * (3.15 + k * 0.85), dk.z0 + 0.55); plantasLocales.push({ tipo: k % 2 ? "helecho" : "calathea", x: p.x, z: p.z, y: yTa, e: k % 2 ? 1.1 : 0.95, ry: Math.random() * 6.28 }); }
+      for (let k = 0; k < 4; k++) { const p = w(s * (3.15 + k * 0.85), dk.z0 + 0.55); plantasLocales.push({ tipo: "calathea", x: p.x, z: p.z, y: yTa, e: 0.85 + (k % 2) * 0.1, ry: Math.random() * 6.28 }); }   // solo calatheas: las frondas del helecho atravesaban el muro de atrás
     });
     // cojines de lino frente a la pantalla
     const lino = ["#efe6d4", "#dccbaa", "#c9a27a", "#e9dcc3"];
@@ -2512,9 +2512,9 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (G && G.dentro(x, z)) { const n = G.pisoDe(y); return { id: "local", parte: "dentro", nombre: `${G.m.nombre} · ${GRAN.nombres[n]}`, L: G.niveles[n] }; }
     // el portal del gran pabellón: la escalera y el frente (suenan sus pantallas de fuera)
     if (G && y < 6) { const p = G.aLocal(x, z); if (Math.abs(p.x) < 12 && p.z >= GRAN.dentro.z1 && p.z < 19) return { id: "local", parte: "portal", nombre: G.m.nombre, L: G.niveles[0] }; }
-    for (const L of TERRAZAS) if (y > 3 && L.enTerraza(x, z)) return { id: "local", parte: "terraza", nombre: `★ ${L.m.nombre} · Terraza`, L };
-    for (const L of locales) if (L.dentro(x, z)) return { id: "local", parte: "dentro", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
-    for (const L of locales) if (L.enPortal(x, z)) return { id: "local", parte: "portal", nombre: `${L.pro ? "★ " : ""}${L.m.nombre}`, L };
+    for (const L of TERRAZAS) if (y > 3 && L.enTerraza(x, z)) return { id: "local", parte: "terraza", nombre: `${L.m.nombre} · Terraza`, L };
+    for (const L of locales) if (L.dentro(x, z)) return { id: "local", parte: "dentro", nombre: L.m.nombre, L };
+    for (const L of locales) if (L.enPortal(x, z)) return { id: "local", parte: "portal", nombre: L.m.nombre, L };
     { const g = enGaleria(x, z); if (g) return { id: "galeria", nombre: g }; }
     const r = Math.hypot(x, z), a = Math.atan2(z, x);
     if (r < R.isla + 0.5) return { id: "isla", nombre: "Árbol de la vida" };
@@ -2675,7 +2675,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (camara) { mVista.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse); vista.setFromProjectionMatrix(mVista); }
     const dentroDe = locales.find((L) => L.dentro(yo.x, yo.z));
     for (const pt of pantallas) {
-      if (pt.grande) { pintarPantalla(pt, t); continue; }   // abierta en pantalla completa (app.js)
+      if (pt.grande || pt.micro) { pintarPantalla(pt, t); continue; }   // abierta en pantalla completa (app.js)
       const d = Math.hypot(yo.x - pt.L.x, yo.z - pt.L.z);
       if (pt.exterior ? d > 55 : pt.L !== dentroDe && d > 14) continue;
       if (d > 22 && turno % 3) continue;
