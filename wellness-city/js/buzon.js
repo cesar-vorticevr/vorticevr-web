@@ -82,16 +82,39 @@ export function crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarj
   async function quienSoy() { if (!yo) yo = await api("wellness/buzon/yo"); return yo; }
 
   // ---------- la bandeja ----------
+  // pestañas: Mis mensajes, Organizadores y las marcas que contesto (si son más de 2, juntas en «Marcas»)
+  function pestanas(q, marcas, agrupar, enMarcas = false) {
+    if (!q.buzones.length) return "";
+    const num = (n) => (n ? ` <i>${n}</i>` : "");
+    const tab = (id, txt, act, n) => `<button data-como="${esc(id)}" class="${act ? "activo" : ""}">${txt}${num(n)}</button>`;
+    const nMarcas = marcas.reduce((a, b) => a + (nuevos.buzones[b] || 0), 0);
+    return `<nav class="bz-tabs bz-como">${tab("yo", "Mis mensajes", !enMarcas && como === "yo", nuevos.yo)}${q.buzones.includes("summit") ? tab("summit", "Organizadores", !enMarcas && como === "summit", nuevos.buzones.summit) : ""}${
+      agrupar ? tab("marcas", "Marcas", enMarcas || marcas.includes(como), nMarcas) : marcas.map((b) => tab(b, esc(nombreBuzon(b)), como === b, nuevos.buzones[b])).join("")}</nav>`;
+  }
+
+  // las marcas que contesto, con sus mensajes nuevos arriba
+  function listaMarcas(q, marcas) {
+    const orden = [...marcas].sort((a, b) => (nuevos.buzones[b] || 0) - (nuevos.buzones[a] || 0));
+    const filas = orden.map((b) => `<button class="bz-hilo${nuevos.buzones[b] ? " nuevo" : ""}" data-como="${esc(b)}">${sello(b)}<span><b>${esc(nombreBuzon(b))}</b><small>${nuevos.buzones[b] ? `${nuevos.buzones[b]} sin leer` : "Sin mensajes nuevos"}</small></span></button>`).join("");
+    const caja = modal(`<div class="bz">${cab("Buzón · Marcas", q.admin ? "Estas marcas aún no tienen dueño asignado: contestas tú como organizador." : "Las marcas que contestas.")}${pestanas(q, marcas, true, true)}
+      <div class="bz-lista">${filas}</div><footer class="bz-pie"><span>${esc(q.yo.name || q.yo.handle || "")}</span><button class="bz-link" data-salir>Salir de mi cuenta</button></footer></div>`, "bz-modal");
+    caja.querySelectorAll("[data-como]").forEach((b) => (b.onclick = () => abrir(b.dataset.como)));
+    caja.querySelector("[data-salir]").onclick = async () => { try { await api("logout", {}); } catch {} localStorage.removeItem(SES); yo = null; pintarNum(0); entrar(() => abrir()); };
+  }
+
   async function abrir(c = como) {
     metricas.clic("buzon");
     if (!sesion()) return entrar(() => abrir(c));
     let caja = modal(`<div class="bz">${cab("Buzón")}<p class="bz-cargando">Abriendo tu buzón…</p></div>`, "bz-modal");
     try {
       const q = await quienSoy();
+      const marcas = q.buzones.filter((b) => b !== "summit").sort((a, b) => nombreBuzon(a).localeCompare(nombreBuzon(b)));
+      const agrupar = marcas.length > 2;
+      if (c === "marcas" && agrupar) return listaMarcas(q, marcas);
       como = c !== "yo" && q.buzones.includes(c) ? c : "yo";
       const [{ hilos }] = await Promise.all([api(`wellness/buzon/hilos?como=${encodeURIComponent(como)}`), revisar()]);
       if (!vivo(caja)) return;
-      const pest = q.buzones.length ? `<nav class="bz-tabs bz-como"><button data-como="yo" class="${como === "yo" ? "activo" : ""}">Mis mensajes${nuevos.yo ? ` <i>${nuevos.yo}</i>` : ""}</button>${q.buzones.sort((a, b) => (a === "summit" ? -1 : b === "summit" ? 1 : nombreBuzon(a).localeCompare(nombreBuzon(b)))).map((b) => `<button data-como="${esc(b)}" class="${como === b ? "activo" : ""}">${b === "summit" ? "Organizadores" : esc(nombreBuzon(b))}${nuevos.buzones[b] ? ` <i>${nuevos.buzones[b]}</i>` : ""}</button>`).join("")}</nav>` : "";
+      const pest = pestanas(q, marcas, agrupar);
       const lista = hilos.map((t) => `<button class="bz-hilo${t.nuevo ? " nuevo" : ""}" data-h="${t.id}">${como === "yo" ? sello(t.buzon) : inicial(t.visitante?.name)}
           <span><b>${esc(como === "yo" ? nombreBuzon(t.buzon) : t.visitante?.name || "Visitante")}</b><small>${t.last_mio ? "Tú: " : ""}${esc(t.last_text)}</small></span><time>${fecha(t.last_at)}</time></button>`).join("");
       caja = modal(`<div class="bz">${cab(como === "yo" ? "Buzón" : `Buzón · ${esc(como === "summit" ? "Organizadores" : nombreBuzon(como))}`, como === "yo" ? `Hola, ${esc(q.yo.name || "")}. Aquí te contestan las marcas y los organizadores.` : como === "summit" ? "Contestas como organizadores del Summit." : `Contestas como ${esc(nombreBuzon(como))}. La marca no le puede escribir primero a nadie.`)}${pest}
