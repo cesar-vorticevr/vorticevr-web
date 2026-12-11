@@ -45,7 +45,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .en-local .stick { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px); }
   .local-barra { flex-direction: column; align-items: stretch; gap: 8px; }
   .lb-botones .btn { flex: 1 1 auto; min-width: 0; padding: 10px 10px; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; }
-  .lb-botones #lb-catalogo { flex: 0 1 auto; }
 }
 .ayuda { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 56px); padding: 6px 12px; border-radius: 999px; background: rgba(255, 250, 243, .7); color: var(--suave); font-size: .78rem; white-space: nowrap; pointer-events: none; }
 .en-local .ayuda { display: none; }
@@ -408,11 +407,56 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .enlace { background: none; border: 0; padding: 0; color: #8a6a32; text-decoration: underline; font: inherit; cursor: pointer; }
 .k-enviada { display: grid; gap: 4px; margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, .75); border: 1px solid rgba(201, 162, 90, .5); }
 .k-enviada span { color: var(--suave); }
+/* elemento seleccionado (11 dic 2026, César): lo que tocas en el local se abre dentro de su sección; su × regresa a la sección */
+.mi-vid { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 14px; cursor: pointer; }
+.mi-vid canvas { pointer-events: none; }
+.mi-play { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 14, 8, .4); border: 1px solid rgba(232, 200, 130, .8); backdrop-filter: blur(4px); opacity: .85; transition: transform .2s, opacity .2s; }
+.mi-play svg { width: 22px; height: 22px; margin-left: 3px; fill: #fff4dc; }
+.mi-vid:hover .mi-play { opacity: 1; transform: scale(1.08); }
+.mi-videos.chicos { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.mi-videos.chicos canvas { border-radius: 10px; }
+.mi-videos.chicos .mi-play { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+.mi-sel { position: relative; padding: 18px; border-radius: 20px; background: rgba(255, 255, 255, .7); border: 1px solid rgba(201, 162, 90, .55); box-shadow: 0 10px 30px rgba(120, 90, 40, .12); animation: miSel .35s ease; }
+@keyframes miSel { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+.mi-x { position: absolute; top: -14px; right: -10px; z-index: 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(170deg, #fffaf0, #f3e6cf); border: 1px solid var(--oro); box-shadow: 0 4px 14px rgba(120, 90, 40, .25); cursor: pointer; }
+.mi-x svg { width: 18px; height: 18px; fill: none; stroke: #7a5a2c; stroke-width: 2; stroke-linecap: round; }
+.mi-x:hover { transform: scale(1.06); }
+.mi-ficha .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi-foto img { width: auto; max-width: 100%; max-height: 62vh; margin: 0 auto 12px; object-fit: contain; }
+.mi-vmarco { width: min(100%, calc(66vh * 16 / 9)); margin: 0 auto; }
+.mi-video .mi-vnombre { text-align: center; }
+.mi-pasar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mi-pasar p { margin: 0; flex: 1; text-align: center; display: grid; }
+.mi-pasar small { color: var(--suave); }
+.mi-pasar .redondo { width: 50px; height: 50px; font-size: 1.6rem; border: 1px solid rgba(201, 162, 90, .5); background: #fff; flex: none; }
+.mi-vmarco { position: relative; }
+.mi-vmarco canvas { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 14px; background: #1d1915; box-shadow: 0 0 0 1px rgba(201, 162, 90, .6); }
+.mi-mudo { position: absolute; left: 14px; bottom: 14px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 14, 8, .45); border: 1px solid rgba(232, 200, 130, .7); backdrop-filter: blur(6px); cursor: pointer; }
+.mi-mudo svg { width: 22px; height: 22px; fill: none; stroke: #fff4dc; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mi-mudo svg path:first-child { fill: rgba(255, 236, 200, .35); }
+.mi-mudo.off { border-color: #e8c882; box-shadow: 0 0 0 3px rgba(232, 200, 130, .3); }
+.mi-vnombre { margin: 10px 0 0; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.2rem; }
+/* celular: cabecera compacta, menú de secciones en una fila que se desliza y pegado arriba */
 @media (max-width: 700px) {
+  .micro { font-size: 1rem; }
   .mi-hero, .mi-ficha { grid-template-columns: 1fr; }
-  .mi-cab { flex-wrap: wrap; }
-  .mi-volver { margin-right: 0; width: 100%; order: 3; }
-  .mi-nav button { flex: 1 1 calc(50% - 8px); }
+  .mi-cab { flex-wrap: wrap; gap: 10px 12px; padding-right: 44px; }
+  .mi-cab .medallon.grande { width: 52px; height: 52px; font-size: 1.1rem; }
+  .mi-cab h2 { font-size: 1.2rem; }
+  .mi-cab p { font-size: 1.05rem; }
+  .mi-volver { margin-right: -44px; width: calc(100% + 44px); order: 3; }
+  .mi-nav { position: sticky; top: -18px; z-index: 3; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 10px -18px 14px; padding: 8px 18px; background: rgba(255, 250, 243, .96); backdrop-filter: blur(6px); }
+  .mi-nav::-webkit-scrollbar { display: none; }
+  .mi-nav button { flex: none; padding: 10px 14px; min-height: 44px; font-size: .8rem; }
+  .mi-lema { font-size: 1.25rem; }
+  .mi-sel { padding: 12px; border-radius: 16px; }
+  .mi-x { top: -12px; right: -6px; }
+  .mi-videos { grid-template-columns: 1fr; }
+  .mi-videos.chicos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mi-galeria { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mi-galeria span { padding: 8px; font-size: .9rem; }
+  .micro .cat-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .mi-ficha .acciones .btn { flex: 1 1 100%; }
 }
 
 /* contacto: botones para escribirle a la marca e interruptor del permiso (la tarjeta se llena una vez, en el registro) */

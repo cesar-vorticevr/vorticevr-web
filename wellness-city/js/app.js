@@ -343,10 +343,10 @@ function tocar(cx, cy) {
   const hitMuro = ray.intersectObjects(mundo.muros, false)[0];
   if (hit && (!hitMuro || hit.distance <= hitMuro.distance + 0.05)) {
     const u = hit.object.userData, L = u.L;
-    if (u.tipo === "producto") { const p = L.m.productos[u.cual[Math.floor(hit.faceIndex / 2)]]; return enLocal(L, L.ante(u.lado), () => verProducto(L.m, p)); }
+    if (u.tipo === "producto") { const p = L.m.productos[u.cual[Math.floor(hit.faceIndex / 2)]]; return enLocal(L, L.ante(u.lado), () => micrositio(L.m, "catalogo", { tipo: "producto", p })); }
     if (u.tipo === "galeria") {
       const k = Math.min(u.items.length - 1, (u.base || 0) + Math.floor(hit.uv.x * u.cols) + Math.floor((1 - hit.uv.y) * u.filas) * u.cols);
-      return enLocal(L, L.ante(u.lado), () => verCartel(L, k));
+      return enLocal(L, L.ante(u.lado), () => micrositio(L.m, "galeria", { tipo: "foto", k }));
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
     if (u.tipo === "evento") { metricas.clic("pantalla", "evento"); return verGrande({ cv: u.cv, L: { m: null }, evento: true }); }   // como en los locales: la pantalla centrada en grande
@@ -411,17 +411,19 @@ function sonidos(dt) {
   const p = yo.g.position;
   if (elegida && puedeSonar(elegida, p) === Infinity) elegida = null;
   let mejor = elegida, puntos = Infinity;
-  if (vgPt) mejor = vgMudo ? null : vgSonido();   // video en grande (11 dic 2026, César): solo ese, o nada
+  const foco = vgPt || miPt;
+  if (vgPt) mejor = vgMudo ? null : vgSonido();
+  else if (miPt) mejor = miMudo ? null : miPt;   // video seleccionado en la página de la marca: solo ese   // video en grande (11 dic 2026, César): solo ese, o nada
   else if (!mejor) for (const pt of [...mundo.pantallas, ...salasPt]) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
   // un poco de "pegajosidad" para que no brinque entre dos pantallas parecidas
-  if (audioActivo && mejor !== audioActivo && !elegida && !vgPt) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
+  if (audioActivo && mejor !== audioActivo && !elegida && !foco) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
   if (mejor !== audioActivo) {
     if (audioActivo) audioActivo.sonando = false;
     audioActivo = mejor; if (mejor) mejor.sonando = true;
     barraLocal();
   }
   if (!audio) return;
-  if (busResto) busResto.gain.setTargetAtTime(vgPt ? 0 : 1, audio.currentTime, 0.15);
+  if (busResto) busResto.gain.setTargetAtTime(foco ? 0 : 1, audio.currentTime, 0.15);
   for (const [pt, s] of sonidosPt) {
     if (pt !== audioActivo) {
       s.g.gain.setTargetAtTime(0, audio.currentTime, 0.2);
@@ -432,12 +434,15 @@ function sonidos(dt) {
   if (audioActivo) {
     const s = sonidoDe(audioActivo); s.apagado = 0;
     audioActivo.mesh.getWorldPosition(posPt);
-    const d = Math.hypot(posPt.x - p.x, posPt.z - p.z), vol = vgPt ? 0.06 : audioActivo.exterior ? 0.035 * Math.max(0, 1 - d / 22) : 0.06;
+    const d = Math.hypot(posPt.x - p.x, posPt.z - p.z), vol = foco ? 0.06 : audioActivo.exterior ? 0.035 * Math.max(0, 1 - d / 22) : 0.06;
     s.g.gain.setTargetAtTime(vol, audio.currentTime, 0.25);
   }
 }
 function tocarPantalla(pt) {
   metricas.clic("pantalla", pt.L.m?.id);
+  // la pantalla de una marca se abre en su página, en Videos, con ese video seleccionado (11 dic 2026, César)
+  const m = pt.L?.m || pt.L?.gran?.m;
+  if (m && MARCAS.includes(m)) return micrositio(m, "videos", { tipo: "video", pt });
   if (pt.L.silencio) alternarSilencio(pt.L, false);
   elegida = pt; verGrande(pt);
 }
@@ -521,9 +526,7 @@ function pintarSala() {
   bp.textContent = sala.personas ? "Escuchar personas" : "Silenciar personas"; bp.classList.toggle("off", sala.personas);
 }
 salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sala[b.dataset.s] = !sala[b.dataset.s]; localStorage.setItem("wcb-sala", JSON.stringify(sala)); metricas.clic(`silenciar_${b.dataset.s}`); activarAudio(); pintarSala(); };
-window.silencioPersonas = () => sala.personas || !!vgPt;   // con un video en grande no se oye a nadie
-$("#lb-catalogo").onclick = () => zona?.L && catalogo(zona.L.m);
-$("#lb-contacto").onclick = () => zona?.L && contacto(zona.L.m);
+window.silencioPersonas = () => sala.personas || !!vgPt || !!miPt;   // con un video en grande no se oye a nadie
 $("#lb-2d").onclick = () => zona?.L && micrositio(zona.L.m);
 
 function sonarMilagro() {
@@ -599,12 +602,13 @@ function aviso(t, ms = 2400) {
   $("#avisos").appendChild(el); setTimeout(() => el.remove(), ms);
 }
 function modal(html, clase = "") {
+  miPt = null;
   const m = $("#modal"); m.hidden = false; m.className = `modal ${clase}`;
   $("#modal-caja").innerHTML = `<button class="cerrar" aria-label="Cerrar">✕</button>${html}`;
   $(".cerrar", m).onclick = cerrarModal;
   return $("#modal-caja");
 }
-function cerrarModal() { soltarVideos(); $("#modal").hidden = true; $("#modal-caja").innerHTML = ""; }
+function cerrarModal() { soltarVideos(); miPt = null; $("#modal").hidden = true; $("#modal-caja").innerHTML = ""; }
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") cerrarModal(); });
 
 // ---------- expresiones: bailes y gestos (moverte las termina) ----------
@@ -814,7 +818,7 @@ const fechaEvento = (ev) => {
   return { dia: dia[0].toUpperCase() + dia.slice(1), hora: d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" }) };
 };
 const SECCIONES = [["inicio", "Inicio"], ["catalogo", "Catálogo"], ["videos", "Videos"], ["galeria", "Galería"], ["agenda", "Próximo evento"], ["contacto", "Contacto"]];
-let microVivo = null;   // los videos que se copian del mundo mientras el micrositio está abierto
+let microVivo = null; var miPt = null, miMudo = false;   // miPt: el video seleccionado en la página (suena solo él)   // los videos que se copian del mundo mientras el micrositio está abierto
 function pantallasDe(m) { return mundo.pantallas.filter((pt) => (pt.L?.m || pt.L?.gran?.m) === m).slice(0, 6); }
 function soltarVideos() { if (microVivo) { cancelAnimationFrame(microVivo.raf); microVivo.pts.forEach((pt) => (pt.micro = false)); microVivo = null; } }
 function vivos(caja) {
@@ -824,50 +828,72 @@ function vivos(caja) {
   const paso = () => { if (!document.body.contains(cvs[0])) return soltarVideos(); cvs.forEach((c) => c.getContext("2d").drawImage(c._pt.cv, 0, 0, c.width, c.height)); microVivo.raf = requestAnimationFrame(paso); };
   microVivo = { pts: lista, raf: requestAnimationFrame(paso) };
 }
-function micrositio(m, sec = "inicio") {
+// sel: el elemento que se tocó en el mundo o en la página ({ tipo: "producto", p } · { tipo: "foto", k } · { tipo: "video", pt }).
+// Se abre dentro de su sección; su × regresa a la sección completa.
+function micrositio(m, sec = "inicio", sel = null) {
   soltarVideos(); metricas.clic(`micrositio_${sec}`, m.id);
   const ag = (m.agenda || []).map((ev) => ({ ...ev, ...fechaEvento(ev) }));
   const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Isla Yaxché</span></div>`;
   const prodHtml = (lista) => lista.map((p) => `<button class="cat-item" data-p="${p.id}"><img src="${imagen(m, p, 240)}" alt="" loading="lazy"><b>${esc(p.nombre)}</b><small>${esc(p.precio)}</small></button>`).join("");
   const cartel = (it, w = 600, h = 400) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, w, h); dibujarCartel(g, it, m, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.85); };
-  const pts = pantallasDe(m);
+  const pts = pantallasDe(m); if (sel?.pt && !pts.includes(sel.pt)) pts.unshift(sel.pt);
+  const vid = (k, w = 640, h = 360) => `<button class="mi-vid" data-v="${k}" aria-label="Ver ${esc(pts[k].nombre || "video")}"><canvas data-pt="${k}" width="${w}" height="${h}"></canvas><span class="mi-play">${ICONO_PLAY}</span></button>`;
   let cuerpo = "";
   if (sec === "inicio") cuerpo = `
-      <div class="mi-hero">${pts.length ? `<canvas data-pt="0" width="640" height="360"></canvas>` : ""}<div><p class="mi-lema">${esc(m.lema)}</p>${ag[0] ? `<h3>Próximo evento</h3>${evHtml(ag[0], true)}` : ""}</div></div>
+      <div class="mi-hero">${pts.length ? vid(0) : ""}<div><p class="mi-lema">${esc(m.lema)}</p>${ag[0] ? `<h3>Próximo evento</h3>${evHtml(ag[0], true)}` : ""}</div></div>
       <h3>Destacados</h3><div class="cat-grid">${prodHtml(m.productos.slice(0, 6))}</div>
       <button class="btn grande-btn" data-ir="catalogo">Ver todo el catálogo · ${m.productos.length}</button>`;
   else if (sec === "catalogo") cuerpo = `<input id="mi-buscar" type="search" placeholder="Busca en el catálogo" aria-label="Buscar en el catálogo"><div class="cat-grid" id="mi-grid">${prodHtml(m.productos)}</div>`;
-  else if (sec === "videos") cuerpo = pts.length ? `<div class="mi-videos">${pts.map((pt, k) => `<figure><canvas data-pt="${k}" width="640" height="360"></canvas><figcaption>${esc(pt.nombre || `Video ${k + 1}`)}</figcaption></figure>`).join("")}</div>` : `<p class="vacio">Esta marca todavía no sube videos.</p>`;
+  else if (sec === "videos") cuerpo = pts.length ? `<div class="mi-videos">${pts.map((pt, k) => `<figure>${vid(k)}<figcaption>${esc(pt.nombre || `Video ${k + 1}`)}</figcaption></figure>`).join("")}</div>` : `<p class="vacio">Esta marca todavía no sube videos.</p>`;
   else if (sec === "galeria") cuerpo = `<div class="mi-galeria">${m.galeria.map((it, k) => `<button data-g="${k}"><img src="${cartel(it)}" alt="${esc(it.titulo)}" loading="lazy"><span>${esc(it.titulo)}</span></button>`).join("")}</div>`;
   else if (sec === "agenda") cuerpo = ag.length ? `<div class="mi-agenda">${ag.map((ev) => evHtml(ev, true)).join("")}</div><p class="nota">Demo: fechas de ejemplo. En la versión real la marca sube su agenda.</p>` : `<p class="vacio">Esta marca todavía no tiene eventos.</p>`;
   else if (sec === "contacto") cuerpo = `<div class="contacto"><p class="suave">Contacta directo a la marca.</p>${htmlContacto(m)}</div>`;
   const caja = modal(`<div class="micro" style="--c:${m.color}">
-      <header class="mi-cab">${medallon(m, "grande")}<div><h2>${esc(m.nombre)}</h2><p>${esc(m.giro)}</p></div><button class="btn sec mi-volver" id="mi-volver">Volver al 3D</button></header>
+      <header class="mi-cab">${medallon(m, "grande")}<div><h2>${esc(m.nombre)}</h2><p>${esc(m.giro)}</p></div><button class="btn sec mi-volver" id="mi-volver">Salir de la página</button></header>
       <nav class="mi-nav">${SECCIONES.map(([id, t]) => `<button data-ir="${id}" class="${id === sec ? "activo" : ""}">${t}</button>`).join("")}</nav>
       <section class="mi-cuerpo">${cuerpo}</section>
       <footer class="mi-pie"><button class="enlace" id="mi-arreglo">Arreglo del local y métricas (demo)</button></footer>
     </div>`, "completo micro-modal");
+  if (sel) elementoMicro(caja, m, sec, sel, pts, cartel);
   $$("canvas[data-pt]", caja).forEach((c) => (c._pt = pts[+c.dataset.pt]));
   vivos(caja);
   $$("[data-ir]", caja).forEach((b) => (b.onclick = () => micrositio(m, b.dataset.ir)));
+  $$("[data-v]", caja).forEach((b) => (b.onclick = () => micrositio(m, "videos", { tipo: "video", pt: pts[+b.dataset.v] })));
   $("#mi-volver", caja).onclick = () => { soltarVideos(); cerrarModal(); };
   const L = locales3D(m); $("#mi-arreglo", caja).hidden = !L || !!L.gran; $("#mi-arreglo", caja).onclick = () => L && editorArreglo(L);
-  const enlazar = (raiz) => $$("[data-p]", raiz).forEach((b) => (b.onclick = () => microProducto(m, m.productos.find((p) => p.id === b.dataset.p), sec)));
+  const enlazar = (raiz) => $$("[data-p]", raiz).forEach((b) => (b.onclick = () => micrositio(m, "catalogo", { tipo: "producto", p: m.productos.find((p) => p.id === b.dataset.p) })));
   enlazar(caja);
   const bus = $("#mi-buscar", caja);
   if (bus) bus.oninput = (e) => { const t = e.target.value.trim().toLowerCase(), lista = m.productos.filter((p) => !t || p.nombre.toLowerCase().includes(t)); $("#mi-grid", caja).innerHTML = lista.length ? prodHtml(lista) : `<p class="vacio">No encontramos «${esc(e.target.value)}».</p>`; enlazar(caja); };
-  $$("[data-g]", caja).forEach((b) => (b.onclick = () => { const k = +b.dataset.g, it = m.galeria[k];
-    $(".mi-cuerpo", caja).innerHTML = `<div class="mi-foto"><img src="${cartel(it, 1200, 800)}" alt="${esc(it.titulo)}"><p>${esc(it.titulo)} · ${k + 1} de ${m.galeria.length}</p><button class="btn sec grande-btn" data-ir="galeria">Volver a la galería</button></div>`;
-    $$("[data-ir]", caja).forEach((x) => (x.onclick = () => micrositio(m, x.dataset.ir))); }));
+  $$("[data-g]", caja).forEach((b) => (b.onclick = () => micrositio(m, "galeria", { tipo: "foto", k: +b.dataset.g })));
   if (sec === "contacto") pintarTarjeta(caja, m, null, () => micrositio(m, "contacto"));
 }
-// ficha del producto dentro del micrositio (no te saca a otra ventana)
-function microProducto(m, p, desde) {
-  micrositio(m, desde); metricas.clic("producto", m.id);
-  const caja = $("#modal-caja");
-  $(".mi-cuerpo", caja).innerHTML = `<div class="mi-ficha"><img src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}"><div><h3>${esc(p.nombre)}</h3><p class="precio">${esc(p.precio)}</p><p>${esc(p.desc)}</p>
-    <div class="acciones"><button class="btn" data-ir="contacto">Contacto</button><button class="btn sec" data-ir="${desde === "inicio" ? "catalogo" : desde}">Volver</button></div></div></div>`;
-  $$(".mi-cuerpo [data-ir]", caja).forEach((x) => (x.onclick = () => micrositio(m, x.dataset.ir)));
+// el elemento seleccionado, dentro de su sección, con su × para ver la sección completa
+const ICONO_PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>`;
+function elementoMicro(caja, m, sec, sel, pts, cartel) {
+  const cu = $(".mi-cuerpo", caja), nombreSec = (SECCIONES.find(([id]) => id === sec) || [, ""])[1];
+  const x = `<button class="mi-x" aria-label="Cerrar y ver ${esc(nombreSec)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  if (sel.tipo === "producto") {
+    const p = sel.p; metricas.clic("producto", m.id);
+    cu.innerHTML = `<div class="mi-sel"><div class="mi-ficha"><img src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}"><div><h3>${esc(p.nombre)}</h3><p class="precio">${esc(p.precio)}</p><p>${esc(p.desc)}</p>
+      <div class="acciones"><button class="btn" data-ir="contacto">Contacto</button><button class="btn sec" data-ir="catalogo">Ver todo el catálogo · ${m.productos.length}</button></div></div></div>${x}</div>`;
+  } else if (sel.tipo === "foto") {
+    const n = m.galeria.length, k = ((sel.k % n) + n) % n, it = m.galeria[k]; metricas.clic("galeria", m.id);
+    cu.innerHTML = `<div class="mi-sel"><div class="mi-foto"><img src="${cartel(it, 1200, 800)}" alt="${esc(it.titulo)}">
+      <div class="mi-pasar"><button class="redondo" data-k="${k - 1}" aria-label="Anterior">‹</button><p><b>${esc(it.titulo)}</b><small>${k + 1} de ${n}</small></p><button class="redondo" data-k="${k + 1}" aria-label="Siguiente">›</button></div></div>${x}</div>`;
+    $$("[data-k]", cu).forEach((b) => (b.onclick = () => micrositio(m, "galeria", { tipo: "foto", k: +b.dataset.k })));
+  } else if (sel.tipo === "video") {
+    const k = Math.max(0, pts.indexOf(sel.pt)); metricas.clic("video_grande", m.id);
+    miPt = sel.pt; miMudo = false;
+    cu.innerHTML = `<div class="mi-sel"><div class="mi-video"><div class="mi-vmarco"><canvas data-pt="${k}" width="1024" height="576"></canvas><button class="mi-mudo"></button></div>
+      <p class="mi-vnombre">${esc(sel.pt.nombre || "Video")}</p>
+      ${pts.length > 1 ? `<h3>Más videos</h3><div class="mi-videos chicos">${pts.map((pt, j) => j === k ? "" : `<figure><button class="mi-vid" data-v="${j}" aria-label="Ver ${esc(pt.nombre || "video")}"><canvas data-pt="${j}" width="320" height="180"></canvas><span class="mi-play">${ICONO_PLAY}</span></button><figcaption>${esc(pt.nombre || `Video ${j + 1}`)}</figcaption></figure>`).join("")}</div>` : ""}</div>${x}</div>`;
+    const b = $(".mi-mudo", cu), pintar = () => { b.innerHTML = miMudo ? ICONO_MUDO : ICONO_SONIDO; b.setAttribute("aria-label", miMudo ? "Activar sonido" : "Silenciar video"); b.classList.toggle("off", miMudo); };
+    b.onclick = () => { miMudo = !miMudo; pintar(); activarAudio(); metricas.clic(miMudo ? "video_grande_mudo" : "video_grande_sonido", m.id); };
+    pintar(); activarAudio();
+  }
+  $(".mi-x", cu).onclick = () => micrositio(m, sec);
+  caja.scrollTop = 0;
 }
 // enlace directo al micrositio (…/wellness-city/#marca=<id>): se abre encima de la pantalla de carga, sin esperar al mundo
 function abrirHash() { const id = (location.hash.match(/marca=([\w-]+)/) || [])[1], m = id && MARCAS.find((x) => x.id === id); if (m) micrositio(m); }
@@ -979,7 +1005,7 @@ const PREGUNTAS = [
     <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; la isla cambia de día a noche con la hora real.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>🧘 sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
     <li>En el auditorio y el escenario chico, <b>Sentarse a ver</b>.</li>
-    <li>Dentro de un local: <b>Catálogo</b>, <b>Contacto</b> y <b>Ver en 2D</b> (todo lo de la marca en una página, sin moverte). Toca un producto para ver su ficha.</li></ul>`],
+    <li>Dentro de un local: <b>Página de la marca</b> (catálogo, videos, galería, eventos y contacto en una página, sin moverte). Lo que toques en el local (un producto, una foto o una pantalla) se abre ahí mismo.</li></ul>`],
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
   ["¿Qué hay hoy?", () => `<p>Eventos de hoy (hora de México):</p><ul>${EVENTOS.map((e) => `<li><b>${textoHora(e.h)}</b> · ${e.titulo} · ${e.lugar}</li>`).join("")}</ul><p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>`],
   ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio.</p>`],
