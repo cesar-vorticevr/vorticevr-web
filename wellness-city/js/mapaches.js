@@ -23,7 +23,37 @@ export function crearMapaches(scene, mundo, { grupos = 4, ligero, sombras, altur
   const sol = mundo.solidos, chocaEn = (x, z, y) => choca(x, z, sol, y);
 
   // ---------- dónde andan ----------
-  const ARBOL_R = 3.15;                                              // tronco de la ceiba a la altura de la terraza del mirador
+  const ARBOL_R = 3.55;                                              // tronco de la ceiba a la altura de la terraza del mirador (si no hay modelo)
+  // el tronco real no es un cilindro (a la altura de la terraza mide ~2 m de radio): se mide una vez con los vértices del
+  // modelo, el radio menor por dirección (24, ±5°) y cada 0.5 m de alto
+  const N_DIR = 24, PASO_Y = 0.5, PEGADO = 0.14, ANCHO = 5 * Math.PI / 180;
+  let tabla = null, tablaY0 = 0;
+  function medirTronco(y0) {
+    const modelo = mundo.arbol?.modelo; if (!modelo) return null;
+    const nY = 13; tablaY0 = y0 + 0.3; tabla = Array.from({ length: N_DIR }, () => new Array(nY).fill(Infinity));
+    modelo.updateMatrixWorld(true); const v = new THREE.Vector3();
+    modelo.traverse((o) => {
+      if (!o.isMesh) return; const pos = o.geometry.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        v.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld);
+        const b = Math.round((v.y - tablaY0) / PASO_Y); if (b < 0 || b >= nY) continue;
+        const r = Math.hypot(v.x, v.z); if (r > 6) continue;
+        const u = (Math.atan2(v.z, v.x) / (Math.PI * 2)) * N_DIR, i = Math.round(u);
+        if (Math.abs(u - i) * (Math.PI * 2 / N_DIR) > ANCHO) continue;
+        const d = ((i % N_DIR) + N_DIR) % N_DIR; if (r < tabla[d][b]) tabla[d][b] = r;
+      }
+    });
+    return tabla;
+  }
+  function perfilTronco(i, y0, alto) {
+    if (!tabla && !medirTronco(y0)) return null;
+    // sirve si el tronco está en todo el tramo y no hay saltos (una rama que sale, un hueco)
+    const n = Math.ceil(alto / PASO_Y) + 1, tramo = tabla[i].slice(0, n);
+    if (tramo.length < n || tramo.some((r) => !isFinite(r) || r < 1.2 || r > 4.5)) return null;
+    for (let k = 1; k < tramo.length; k++) if (Math.abs(tramo[k] - tramo[k - 1]) > 0.45) return null;
+    return { a: (i / N_DIR) * Math.PI * 2, r: tramo, y0: tablaY0 };
+  }
+  const radioEn = (pf, y) => { const u = Math.max(0, (y - pf.y0) / PASO_Y), k = Math.min(pf.r.length - 1, Math.floor(u)), k2 = Math.min(pf.r.length - 1, k + 1), t = u - k; return pf.r[k] + (pf.r[k2] - pf.r[k]) * t + PEGADO; };
   function zonaBosque(k) {
     const ts = mundo.trepables || [];
     const t = ts.length ? ts[(k * 7 + Math.floor(Math.random() * ts.length)) % ts.length] : { x: -104, z: 0, y: 0, e: 5 };
@@ -45,7 +75,16 @@ export function crearMapaches(scene, mundo, { grupos = 4, ligero, sombras, altur
         return { x: 0, y: Y, z: 5 };
       },
       // el tronco de la ceiba: suben desde la terraza hacia las ramas
-      trepar(p) { const a = Math.atan2(p.z, p.x); return { tronco: true, x: 0, z: 0, y: Y, r: ARBOL_R, a, alto: azar(3, 5.5) }; },
+      trepar(p) {
+        const alto = azar(3, 5.5), a = Math.atan2(p.z, p.x), i0 = Math.round((a / (Math.PI * 2)) * N_DIR);
+        if (!mundo.arbol?.modelo) return { tronco: true, x: 0, z: 0, y: Y, r: ARBOL_R, a, alto };
+        // la dirección más cercana donde el tronco sí está (si ninguna, no trepa)
+        for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
+          const i = (((i0 + d) % N_DIR) + N_DIR) % N_DIR;
+          for (const al of [alto, 3]) { const pf = perfilTronco(i, Y, al); if (pf) return { tronco: true, x: 0, z: 0, y: Y, r: Math.max(3.55, radioEn(pf, Y)), a: pf.a, alto: al, perfil: pf }; }
+        }
+        return null;
+      },
     };
   }
   function zonaTerraza(G) {
@@ -140,7 +179,8 @@ export function crearMapaches(scene, mundo, { grupos = 4, ligero, sombras, altur
   function trepar(m) {
     const z = m.banda.zona, t = z.trepar(m.g.position); if (!t) return quieto(m);
     let base;
-    if (t.tronco) { base = { x: Math.cos(t.a) * t.r, z: Math.sin(t.a) * t.r, y: t.y }; m.arbol = { x: 0, z: 0, y0: t.y, alto: t.alto }; }
+    if (t.tronco) { base = { x: Math.cos(t.a) * t.r, z: Math.sin(t.a) * t.r, y: t.y }; m.arbol = { x: 0, z: 0, y0: t.y, alto: t.alto, perfil: t.perfil, ang: t.a };
+      if (t.perfil) { const r = radioEn(t.perfil, t.y); m.pegar = { x: Math.cos(t.a) * r, z: Math.sin(t.a) * r }; } else m.pegar = null; }
     else {
       const rT = 0.16 * (t.e / 5), a = Math.atan2(m.g.position.z - t.z, m.g.position.x - t.x);
       base = { x: t.x + Math.cos(a) * rT, z: t.z + Math.sin(a) * rT, y: t.y }; m.arbol = { x: t.x, z: t.z, y0: t.y, alto: t.e * azar(0.32, 0.46) };
@@ -231,7 +271,8 @@ export function crearMapaches(scene, mundo, { grupos = 4, ligero, sombras, altur
         g.rotation.y += difAng(haciaTronco - g.rotation.y) * Math.min(1, dt * 10);
         m.espera -= dt; const k = 1 - Math.max(0, m.espera) / 0.35;
         m.pitch = m.estado === "inclinar" ? -Math.PI / 2 * k : -Math.PI / 2 * (1 - k);
-        if (m.estado === "inclinar" && m.desde && m.base) { p.x = m.desde.x + (m.base.x - m.desde.x) * k; p.z = m.desde.z + (m.base.z - m.desde.z) * k; }
+        if (m.estado === "inclinar" && m.desde && m.base) { const b = m.pegar || m.base; p.x = m.desde.x + (b.x - m.desde.x) * k; p.z = m.desde.z + (b.z - m.desde.z) * k; if (m.pegar) p.y = m.arbol.y0 + Math.sin(k * Math.PI) * 0.35; }
+        if (m.estado === "enderezar" && m.pegar && m.base) { p.x = m.pegar.x + (m.base.x - m.pegar.x) * k; p.z = m.pegar.z + (m.base.z - m.pegar.z) * k; p.y = m.arbol.y0 + Math.sin(k * Math.PI) * 0.35; }
         if (m.espera <= 0) {
           if (m.estado === "inclinar") { m.estado = "subir"; m.arriba = true; poner(m, "Trepar", { ritmo: RITMO.Trepar }); }
           else { m.arriba = false; m.pitch = 0; Math.random() < 0.5 ? pararse(m, azar(2, 4)) : quieto(m); }
@@ -242,6 +283,8 @@ export function crearMapaches(scene, mundo, { grupos = 4, ligero, sombras, altur
         const a = m.arbol, arriba = a.y0 + a.alto, v = VEL.Trepar * dt;
         if (m.estado === "subir") { p.y = Math.min(arriba, p.y + v); if (p.y >= arriba) { m.estado = "en-arbol"; m.espera = azar(6, 14); poner(m, "Trepar", { ritmo: 0.0001 }); } }
         else { p.y = Math.max(a.y0, p.y - v); if (p.y <= a.y0) { m.estado = "enderezar"; m.espera = 0.35; } }
+        // pegado a la corteza: el radio del tronco cambia con la altura
+        if (a.perfil) { const r = radioEn(a.perfil, p.y); p.x = Math.cos(a.ang) * r; p.z = Math.sin(a.ang) * r; }
         break;
       }
       case "en-arbol": {
@@ -260,7 +303,10 @@ export function crearMapaches(scene, mundo, { grupos = 4, ligero, sombras, altur
       }
     }
     // pegados al piso (en el suelo, el mirador o la terraza); en el árbol manda la altura del tronco
-    if (!m.arriba) p.y = altura(p.x, p.z, p.y + 0.4);
+    // en la terraza del mirador no se meten al hueco junto al tronco (el piso empieza en r 3.4)
+    if (!m.arriba && m.banda.zona.tipo === "mirador" && m.estado !== "inclinar") { const r = Math.hypot(p.x, p.z); if (r < 3.5) { const k = 3.5 / Math.max(r, 0.01); p.x *= k; p.z *= k; } }
+    // (al brincar de la terraza a la corteza no: abajo está el hueco)
+    if (!m.arriba && !(m.pegar && m.estado === "inclinar")) p.y = altura(p.x, p.z, p.y + 0.4);
     g.rotation.x = m.pitch;
     m.cuerpo.activo = !m.arriba;
     m.mezcla.update(dt);

@@ -726,3 +726,6 @@ input, textarea, select { font-size: max(16px, 1em); }
 .mi-evento > div { display: grid; gap: 2px; }
 .mi-evento .agendar span { color: inherit; }
 @media (max-width: 600px) { .mi-evento { flex-direction: column; align-items: stretch; } .mi-evento .agendar { align-self: flex-start; } }
+/* el panel del elevador va a la izquierda de la columna de botones (Buzón, Ir a, Gestos) para no taparlos */
+.pisos { right: 90px; }
+@media (max-width: 560px) { .pisos { right: 84px; } }
