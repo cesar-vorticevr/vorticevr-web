@@ -23,5 +23,5 @@ const archivo = path.join(os.tmpdir(), `subir-${nombre}.json`);
 fs.writeFileSync(archivo, JSON.stringify(lista));
 console.log(lista.length, "archivos →", `recorridos/${nombre}/`);
 const r = spawnSync("npx", ["-y", "wrangler@4", "r2", "bulk", "put", "vorticevr-ar", "--remote", "--filename", archivo,
-  "--content-type", "image/jpeg", "--cache-control", "public, max-age=604800", "--concurrency", "20", "--force"], { stdio: "inherit", shell: true });
+  "--content-type", "image/jpeg", "--concurrency", "20", "--force"], { stdio: "inherit", shell: true });
 process.exit(r.status ?? 1);
