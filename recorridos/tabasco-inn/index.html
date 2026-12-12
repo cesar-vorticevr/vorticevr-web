@@ -56,6 +56,9 @@
   /* título del lugar */
   #lugar { position: fixed; z-index: 9; top: 18px; left: 50%; transform: translateX(-50%); padding: 7px 16px; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; font-size: 13px; letter-spacing: .02em; backdrop-filter: blur(6px); pointer-events: none; white-space: nowrap; transition: opacity .3s; }
   #lugar:empty { opacity: 0; }
+  #destino { position: fixed; z-index: 8; left: 0; top: 0; padding: 6px 13px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: none; backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; }
+  #destino.ver { opacity: 1; }
+  #destino::before { content: "→ "; color: #ffc861; }
 
   /* controles */
   #ctrl { position: fixed; z-index: 10; right: 16px; top: 16px; display: grid; gap: 8px; }
@@ -114,6 +117,7 @@
 <button id="abreMenu" aria-label="Abrir menú"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#26323a" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 
 <div id="lugar"></div>
+<div id="destino"></div>
 
 <div id="ctrl">
   <a class="wa" id="wa" target="_blank" rel="noopener" aria-label="Reservar por WhatsApp" title="Reservar por WhatsApp"><svg viewBox="0 0 448 512" fill="#fff"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg></a>
@@ -206,30 +210,56 @@ async function vestir(g, id, nivel) {
 }
 
 // ---------- flechas en el piso ----------
-function formaFlecha() {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.42); s.lineTo(0.5, -0.08); s.lineTo(0.32, -0.26); s.lineTo(0, 0.06); s.lineTo(-0.32, -0.26); s.lineTo(-0.5, -0.08); s.closePath();
-  return new THREE.ShapeGeometry(s);
+// Un disco de vidrio acostado en el piso con un chevrón: aro blanco fino, relleno esmerilado y sombra suave.
+// Respira despacio; al pasar el mouse se pone dorado, crece y dice a dónde lleva si es otro lugar.
+function texFlecha(oro) {
+  const N = 256, c = document.createElement("canvas"); c.width = c.height = N;
+  const x = c.getContext("2d"), m = N / 2;
+  const sombra = x.createRadialGradient(m, m + 6, 70, m, m + 6, 124);
+  sombra.addColorStop(0, "rgba(0,0,0,.38)"); sombra.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = sombra; x.beginPath(); x.arc(m, m + 6, 124, 0, 7); x.fill();
+  const tinta = oro ? "#ffc861" : "#ffffff";
+  x.fillStyle = oro ? "rgba(255,200,97,.30)" : "rgba(255,255,255,.20)";
+  x.beginPath(); x.arc(m, m, 92, 0, 7); x.fill();
+  x.lineWidth = 7; x.strokeStyle = tinta; x.globalAlpha = .95;
+  x.beginPath(); x.arc(m, m, 92, 0, 7); x.stroke();
+  x.lineWidth = 3; x.globalAlpha = .35; x.beginPath(); x.arc(m, m, 108, 0, 7); x.stroke();
+  x.globalAlpha = 1; x.lineWidth = 17; x.lineCap = x.lineJoin = "round";
+  x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = 8; x.shadowOffsetY = 3;
+  x.beginPath(); x.moveTo(m - 40, m + 20); x.lineTo(m, m - 22); x.lineTo(m + 40, m + 20); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
 }
-const geoFlecha = formaFlecha();
+const TEX_FLECHA = texFlecha(false), TEX_FLECHA_ORO = texFlecha(true);
+const geoFlecha = new THREE.PlaneGeometry(1, 1);
 const flechas = new THREE.Group(); scene.add(flechas); flechas.visible = !LIMPIO;
-const ALTO_OJOS = 1.6, DIST_FLECHA = 4.4;
+const ALTO_OJOS = 1.6, DIST_FLECHA = 4.2, TAM_FLECHA = 1.25;
 function ponerFlechas(id) {
   for (const f of [...flechas.children]) { flechas.remove(f); f.traverse(o => o.material?.dispose()); }
-  for (const [dest, rumbo] of E[id].l) {
+  if (resaltada) { resaltada = null; etiqueta.classList.remove("ver"); cont.classList.remove("sobre"); }
+  E[id].l.forEach(([dest, rumbo], i) => {
     const g = new THREE.Group();
-    const sombra = new THREE.Mesh(geoFlecha, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthTest: false }));
-    sombra.position.set(0.03, -0.05, -0.001); sombra.scale.setScalar(1.08);
-    const cara = new THREE.Mesh(geoFlecha, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthTest: false }));
-    const zona = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), new THREE.MeshBasicMaterial({ visible: false }));
-    g.add(sombra, cara, zona);
+    const cara = new THREE.Mesh(geoFlecha, new THREE.MeshBasicMaterial({ map: TEX_FLECHA, transparent: true, opacity: 1, depthTest: false, depthWrite: false }));
+    const zona = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), new THREE.MeshBasicMaterial({ visible: false }));
+    g.add(cara, zona);
     g.traverse(o => o.renderOrder = 5);
     // acostada en el piso, apuntando hacia el rumbo (rumbo 0 = -z, positivo a la derecha)
     const a = rumbo * RAD;
     g.position.set(Math.sin(a) * DIST_FLECHA, -ALTO_OJOS, -Math.cos(a) * DIST_FLECHA);
-    g.rotation.order = "YXZ"; g.rotation.set(-Math.PI / 2, -a, 0); g.scale.setScalar(1.45);
-    g.userData = { dest, rumbo, cara };
+    g.rotation.order = "YXZ"; g.rotation.set(-Math.PI / 2, -a, 0); g.scale.setScalar(TAM_FLECHA);
+    g.userData = { dest, rumbo, cara, fase: i * 1.7, k: 1 };
     flechas.add(g);
+  });
+}
+function animarFlechas(t) {
+  for (const f of flechas.children) {
+    const meta = f === resaltada ? 1.18 : 1 + 0.035 * Math.sin(t * 2.2 + f.userData.fase);
+    f.userData.k += (meta - f.userData.k) * 0.2;
+    f.scale.setScalar(TAM_FLECHA * f.userData.k);
+  }
+  if (resaltada && etiqueta.textContent) {
+    const p = resaltada.getWorldPosition(new THREE.Vector3()).project(camera);
+    etiqueta.style.transform = `translate(${(p.x + 1) / 2 * innerWidth}px, ${(1 - p.y) / 2 * innerHeight - 46}px) translate(-50%, -100%)`;
   }
 }
 
@@ -243,7 +273,7 @@ function aplicarVista() {
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
-const lugar = document.getElementById("lugar");
+const lugar = document.getElementById("lugar"), etiqueta = document.getElementById("destino");
 async function ir(id, opts = {}) {
   if (!E[id] || moviendo || id === actual) return;
   moviendo = true;
@@ -255,22 +285,30 @@ async function ir(id, opts = {}) {
   actual = id;
   ponerFlechas(id);
   // transición: avanzar un poco hacia la flecha y fundir
-  const t0 = performance.now(), dur = viejo && !opts.corte ? 650 : 0, f0 = fov;
-  const dir = opts.rumbo != null ? opts.rumbo * RAD : null;
+  // Un paso corto y suave: el lugar de antes se acerca un poco y se desvanece mientras el nuevo llega
+  // desde un poco atrás. Sin zoom y con desplazamientos chicos (antes eran 4 m y marea).
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t0 = performance.now(), dur = viejo && !opts.corte ? 900 : 0;
+  const dir = opts.rumbo != null && !quieto ? opts.rumbo * RAD : null;
+  const dx = dir == null ? 0 : Math.sin(dir), dz = dir == null ? 0 : -Math.cos(dir);
   nuevo.visible = true;
   Object.values(nuevo.userData.mats).forEach(m => m.opacity = dur ? 0 : 1);
   nuevo.renderOrder = 1; nuevo.children.forEach(c => c.renderOrder = 1);
   await new Promise(fin => {
     const paso = () => {
-      const k = dur ? Math.min(1, (performance.now() - t0) / dur) : 1, e = k * k * (3 - 2 * k);
-      Object.values(nuevo.userData.mats).forEach(m => m.opacity = e);
-      if (viejo && dir != null) { viejo.position.set(-Math.sin(dir) * e * 4, 0, Math.cos(dir) * e * 4); fov = f0 - 12 * Math.sin(e * Math.PI); }
-      flechas.children.forEach(f => f.userData.cara.material.opacity = e);
+      const k = dur ? Math.min(1, (performance.now() - t0) / dur) : 1;
+      const e = k * k * (3 - 2 * k), sale = 1 - Math.pow(1 - k, 3);
+      // el nuevo aparece un poco antes de que el viejo se vaya del todo: sin "flash"
+      const op = Math.min(1, Math.max(0, (k - 0.08) / 0.72)), opS = op * op * (3 - 2 * op);
+      Object.values(nuevo.userData.mats).forEach(m => m.opacity = opS);
+      if (viejo) viejo.position.set(-dx * 1.1 * sale, 0, -dz * 1.1 * sale);
+      nuevo.position.set(dx * 0.7 * (1 - sale), 0, dz * 0.7 * (1 - sale));
+      flechas.children.forEach(f => f.userData.cara.material.opacity = Math.max(0, (k - 0.5) * 2));
       if (k < 1) requestAnimationFrame(paso); else fin();
     };
     paso();
   });
-  fov = f0;
+  nuevo.position.set(0, 0, 0);
   if (viejo) { scene.remove(viejo); Object.values(viejo.userData.mats).forEach(m => m.dispose()); }
   nuevo.children.forEach(c => c.renderOrder = 0);
   cuboActual = nuevo;
@@ -298,9 +336,12 @@ function flechaEn(x, y) {
 let resaltada = null;
 function resaltar(f) {
   if (resaltada === f) return;
-  if (resaltada) resaltada.userData.cara.material.color.set(0xffffff), resaltada.scale.setScalar(1.45);
+  if (resaltada) resaltada.userData.cara.material.map = TEX_FLECHA;
   resaltada = f;
-  if (f) f.userData.cara.material.color.set(0xfab300), f.scale.setScalar(1.65);
+  if (f) f.userData.cara.material.map = TEX_FLECHA_ORO;
+  const z = f && E[f.userData.dest].z;
+  etiqueta.textContent = z && z !== E[actual]?.z ? z : "";
+  etiqueta.classList.toggle("ver", !!etiqueta.textContent);
   cont.classList.toggle("sobre", !!f);
 }
 cont.addEventListener("pointerdown", e => {
@@ -491,6 +532,7 @@ renderer.setAnimationLoop(() => {
     let f = null; for (const c of rayos) f = f || apuntada(c);
     resaltar(f);
   } else aplicarVista();
+  animarFlechas(ahora / 1000);
   renderer.render(scene, camera);
 });
 
