@@ -34,11 +34,19 @@ export const GESTOS = [
 // clips que se hacen una vez y regresan a quieto
 const UNA_VEZ = new Set(["Saludar", "Corazon", "Festejar", "Reverencia", "Encogerse", "ManosJazz", "Victoria", "Saltar", "SaltoFeliz", "Recoger", "Lanzar", "Beber", "Sentarse"]);
 const HUESO_CADERA = "mixamorigHips";
+// A qué hueso apunta cada uno (para alinear direcciones entre esqueletos).
+const HIJO = { Hips: "Spine", Spine: "Spine1", Spine1: "Spine2", Spine2: "Neck", Neck: "Head" };
+for (const l of ["Left", "Right"]) Object.assign(HIJO, {
+  [l + "Shoulder"]: l + "Arm", [l + "Arm"]: l + "ForeArm", [l + "ForeArm"]: l + "Hand", [l + "Hand"]: l + "HandMiddle1",
+  [l + "UpLeg"]: l + "Leg", [l + "Leg"]: l + "Foot", [l + "Foot"]: l + "ToeBase",
+});
+// Solo brazos y piernas: alinear la clavícula o la espalda hacía que encogieran los hombros.
+const ALINEAR = new Set(["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"]);
 
 const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
 const cargador = new GLTFLoader().setDRACOLoader(draco);
 
-export function crearPersonajes({ ligero, sombras }) {
+export function crearPersonajes({ ligero, sombras, alinear = ALINEAR }) {
   const base = new URL("../modelos/personajes/", import.meta.url).href;
   let clips = null, caderaClip = 0.824, fuente = null;
   const anims = cargador.loadAsync(base + "animaciones.glb").then((g) => {
@@ -57,7 +65,7 @@ export function crearPersonajes({ ligero, sombras }) {
       // Los clips se hicieron con el esqueleto del chongo. Cada personaje trae sus huesos orientados distinto
       // (en pies y manos hasta 170°), así que se reorientan a este esqueleto; y la cadera se ajusta a su estatura.
       const destino = esqueleto(g.scene), k = cadera / caderaClip, propios = {};
-      for (const [n, c] of Object.entries(clips)) propios[n] = reorientar(c, fuente, destino, k);
+      for (const [n, c] of Object.entries(clips)) propios[n] = reorientar(c, fuente, destino, k, alinear);
       return { escena: g.scene, clips: propios };
     }));
   }
@@ -77,10 +85,11 @@ export function crearPersonajes({ ligero, sombras }) {
 // Huesos Mixamo de una escena en reposo (padres primero): giro local y global en reposo, y de quién cuelga cada uno.
 function esqueleto(escena) {
   escena.updateMatrixWorld(true);
-  const e = { orden: [], padre: {}, padreReposo: {}, local: {}, mundo: {} };
+  const e = { orden: [], padre: {}, padreReposo: {}, local: {}, mundo: {}, pos: {} };
   escena.traverse((o) => {
     if (!o.name.startsWith("mixamorig")) return;
     e.orden.push(o.name); e.local[o.name] = o.quaternion.clone(); e.mundo[o.name] = o.getWorldQuaternion(new THREE.Quaternion());
+    e.pos[o.name] = o.getWorldPosition(new THREE.Vector3());
     if (o.parent && o.parent.name.startsWith("mixamorig")) e.padre[o.name] = o.parent.name;
     else e.padreReposo[o.name] = o.parent ? o.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
   });
@@ -89,7 +98,9 @@ function esqueleto(escena) {
 
 // Pasa un clip del esqueleto fuente al destino: en cada cuadro, el giro global de cada hueso respecto a su reposo
 // (en la fuente) se aplica al reposo del hueso destino, y se regresa a giro local con los padres ya movidos.
-function reorientar(clip, F, D, k) {
+// Con alinear, además, esos huesos apuntan en reposo a donde apuntan en la fuente: los esqueletos de Meshy
+// vienen en pose A con brazos, hombros y piernas a ángulos distintos y, sin esto, la diferencia se arrastraba.
+function reorientar(clip, F, D, k, alinear) {
   const interp = {}, posiciones = [];
   let T = null;
   for (const t of clip.tracks) {
@@ -101,7 +112,14 @@ function reorientar(clip, F, D, k) {
   const nombres = F.orden.filter((n) => D.local[n]);
   const salida = Object.fromEntries(nombres.filter((n) => interp[n]).map((n) => [n, new Float32Array(T.length * 4)]));
   const Ws = {}, Wt = {}, L = new THREE.Quaternion(), tmp = new THREE.Quaternion(), inv = {};
-  for (const n of nombres) inv[n] = F.mundo[n].clone().invert();
+  for (const n of nombres) {
+    inv[n] = F.mundo[n].clone().invert();
+    const corto = n.slice(9), h = "mixamorig" + HIJO[corto];
+    if (alinear && alinear.has(corto.replace(/^(Left|Right)/, "")) && F.pos[h] && D.pos[h]) {
+      const df = F.pos[h].clone().sub(F.pos[n]).normalize(), dd = D.pos[h].clone().sub(D.pos[n]).normalize();
+      inv[n].multiply(new THREE.Quaternion().setFromUnitVectors(dd, df));
+    }
+  }
   for (const n of F.orden) Ws[n] = new THREE.Quaternion();
   for (const n of nombres) Wt[n] = new THREE.Quaternion();
   for (let i = 0; i < T.length; i++) {
