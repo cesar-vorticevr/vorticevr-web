@@ -2869,7 +2869,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   let reloj = 0, relojCarga = 1;
   const vista = new THREE.Frustum(), mVista = new THREE.Matrix4(), esfera = new THREE.Sphere(), vPt = new THREE.Vector3();
   let turno = 0;
-  function animar(t, dt, yo, camara) {
+  function animar(t, dt, yo, camara, ritmo = 12) {
     tiempoAgua.value = t; mirador.update(t); capullos.actualizar();
     luzPuentes(dt, yo, uLuz.value);
     for (let i = 0; i < sprites.length; i++) { const sp = sprites[i]; sp.position.y = sp.userData.y0 + Math.sin(t * 0.9 + i * 1.7) * 0.07; }
@@ -2884,7 +2884,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     }
     pantAud.visible = Math.hypot(yo.x, yo.z - PZ) < 190;
     pantSpot.visible = Math.hypot(yo.x - spotMira.x, yo.z - spotMira.z) < 50;
-    if (reloj < 1 / 12) return;                    // las pantallas se redibujan a 12 cuadros por segundo
+    if (reloj < 1 / ritmo) return;                 // las pantallas se redibujan a 12 cuadros por segundo (en VR a 6)
     reloj = 0;
     if (Math.hypot(yo.x - AUD.x, yo.z - AUD.z) < 190 || Math.hypot(yo.x - spotCentro.x, yo.z - spotCentro.z) < 60) pintarEvento(t);
     // cada pantalla cuesta subir su imagen: las que están en cámara, las cercanas a 12 cuadros por segundo y las de más

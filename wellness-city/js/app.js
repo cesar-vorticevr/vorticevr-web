@@ -77,8 +77,8 @@ const vr = crearVR({ renderer, scene, camera, yo, mundo, choca, marcas: MARCAS,
     solicitar: (m, p) => { metricas.clic("solicitar", m.id); return mandarTarjeta(m, p); },
     clic: (t, id) => metricas.clic(t, id),
   },
-  alEntrar: () => { cerrarModal(); panelGestos.hidden = true; aro.visible = false; viendo = null; activarAudio(); document.body.classList.add("en-vr"); },
-  alSalir: () => { document.body.classList.remove("en-vr"); cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.1; ajustar(); },
+  alEntrar: () => { cerrarModal(); panelGestos.hidden = true; aro.visible = false; viendo = null; activarAudio(); document.body.classList.add("en-vr"); distancias(); },
+  alSalir: () => { document.body.classList.remove("en-vr"); distancias(); cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.1; ajustar(); },
 });
 const btnVR = document.createElement("button"); btnVR.id = "entrar-vr"; btnVR.className = "btn mirador vr-btn"; btnVR.hidden = true; btnVR.textContent = "Entrar en VR";
 document.body.appendChild(btnVR);
@@ -128,11 +128,17 @@ const objetivo = new THREE.Vector3(), rayCam = new THREE.Raycaster(), dirCam = n
 // (9 dic 2026: César quitó los botones de recorrido aéreo, historia y probar milagro.)
 let mirador = null;
 function alternarMirador() { if (recorrido.activo) recorrido.regresar(); }
+// Distancia de dibujo: normal, en el recorrido aéreo (lejos) o en VR (más cerca: el visor dibuja la escena dos veces y si no
+// llega a 72 cuadros por segundo se traba y parpadea; 12 dic 2026). En VR el cielo se acerca para que quepa en la cámara.
+function distancias() {
+  const [n, f, cf, sc] = mirador ? [360, 700, 900, 1] : vr.activo ? [70, 230, 250, 0.68] : [NIEBLA[0], NIEBLA[1], 440, 1];
+  scene.fog.near = n; scene.fog.far = f; camera.far = cf; camera.updateProjectionMatrix(); mundo.cielo.scale.setScalar(sc);
+}
 function enRecorrido(si) {
-  scene.fog.far = si ? 700 : NIEBLA[1]; scene.fog.near = si ? 360 : NIEBLA[0];
-  camera.far = si ? 900 : 440; camera.updateProjectionMatrix();
+  if (!si) mirador = null;
+  distancias();
   document.body.classList.toggle("en-mirador", si);
-  if (!si) { mirador = null; cam.pitch = 0.1; }
+  if (!si) cam.pitch = 0.1;
 }
 // ---------- sentarse a ver una pantalla (auditorio y escenario chico) ----------
 // Caminas a la grada o cojín más cercano, te sientas y la cámara se pone detrás de ti con la pantalla centrada. Moverte te levanta.
@@ -1087,7 +1093,7 @@ function repartirAnimados(dt) {
   for (const o of animados) {
     o.getWorldPosition(vAnim);
     const d = Math.hypot(vAnim.x - p.x, vAnim.z - p.z);
-    o.visible = d < (mirador ? 160 : 68); o.castShadow = sombras && d < 26;
+    o.visible = d < (mirador ? 160 : vr.activo ? 40 : 68); o.castShadow = sombras && d < 26;   // en VR, personas y animales hasta 40 m
   }
 }
 
@@ -1405,7 +1411,7 @@ function cuadro(ahora) {
   mundo.interior.alumbrar(zona?.L && !zona.L.gran ? zona.L : null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás
   revisarAsiento();
   if (vr.activo) { vr.colocar(dt); camera.getWorldPosition(mundo.cielo.position); ponerSol(yo.g.position); } else colocarCamara(dt);
-  mundo.animar(t, dt, yo.g.position, camera);
+  mundo.animar(t, dt, yo.g.position, camera, vr.activo ? 6 : 12);   // en VR las pantallas a 6 cuadros por segundo (subir su imagen cuesta)
   repartirAnimados(dt);
   if (!vr.activo) calidadAuto(dt);
   if (aro.visible) aro.rotation.z += dt * 2;

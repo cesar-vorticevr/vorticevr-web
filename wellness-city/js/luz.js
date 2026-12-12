@@ -46,7 +46,11 @@ export function crearLuz({ renderer, scene, camera, alta }) {
   let rt = null, tEnv = 99;
   const previo = { hor: new THREE.Color(-1, 0, 0), sol: new THREE.Vector3() };
   function rehacerEnv() {
+    // (12 dic 2026, César: en el visor se trababa y parpadeaba) en three 0.160 el PMREM se dibuja con las cámaras del visor si
+    // estás en VR: salía un cuadro roto y una pausa cada vez que cambiaba el color del cielo. Se apaga el XR mientras se calcula.
+    const xr = renderer.xr.enabled; renderer.xr.enabled = false;
     const nuevo = pmrem.fromScene(envScene, 0.02);
+    renderer.xr.enabled = xr;
     if (rt) rt.dispose();
     rt = nuevo; scene.environment = rt.texture;
   }
@@ -82,7 +86,7 @@ export function crearLuz({ renderer, scene, camera, alta }) {
     cielo(hor, medio, alto, dirSol, colSol, dt) {
       tEnv += dt;
       const cambio = Math.abs(hor.r - previo.hor.r) + Math.abs(hor.g - previo.hor.g) + Math.abs(hor.b - previo.hor.b) + previo.sol.distanceTo(dirSol);
-      if (tEnv < 1 || cambio < 0.02) return;
+      if (tEnv < (renderer.xr.isPresenting ? 20 : 1) || cambio < 0.02) return;   // en VR casi no (cada rehecho cuesta un cuadro)
       tEnv = 0; previo.hor.copy(hor); previo.sol.copy(dirSol);
       uCielo.hor.value.copy(hor); uCielo.medio.value.copy(medio); uCielo.alto.value.copy(alto);
       uCielo.dirSol.value.copy(dirSol).normalize(); uCielo.colSol.value.copy(colSol);
