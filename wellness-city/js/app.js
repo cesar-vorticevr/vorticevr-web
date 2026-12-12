@@ -67,7 +67,16 @@ const miPersonaje = leer(K.personaje, null);
 const vestido = yo.vestir(miPersonaje || PERSONAJES[0].id);
 const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
 // Modo VR (12 dic 2026, César): con el visor eres tu personaje, en primera persona (js/vr.js)
-const vr = crearVR({ renderer, scene, camera, yo, mundo, choca,
+const vr = crearVR({ renderer, scene, camera, yo, mundo, choca, marcas: MARCAS,
+  acciones: {
+    irA: (d) => { transportar(d); setTimeout(() => vr.mirarHacia(d.yaw + Math.PI), 400); },
+    puertaDe: (m) => puertaDe(m),
+    marcaAqui: () => { const m = zona?.L?.m || zona?.L?.gran?.m; return MARCAS.includes(m) ? m : null; },
+    pantalla: (pt) => { metricas.clic("pantalla", pt.L?.m?.id); if (pt.L?.silencio) alternarSilencio(pt.L, false); elegida = pt; },
+    pintarAgenda: (g, W, H, pag) => { const lista = agendaSummit(MARCAS, EVENTOS), n = paginasAgenda(lista); pintarAgenda(g, W, H, lista, Math.min(pag, n - 1)); return n; },
+    solicitar: (m, p) => { metricas.clic("solicitar", m.id); return mandarTarjeta(m, p); },
+    clic: (t, id) => metricas.clic(t, id),
+  },
   alEntrar: () => { cerrarModal(); panelGestos.hidden = true; aro.visible = false; viendo = null; activarAudio(); document.body.classList.add("en-vr"); },
   alSalir: () => { document.body.classList.remove("en-vr"); cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.1; ajustar(); },
 });
@@ -1360,7 +1369,7 @@ function cuadro(ahora) {
   const dt = Math.min(0.05, (ahora - previo) / 1000); previo = ahora;
   renderer.info.reset();
   const t = ahora / 1000;
-  const dir = vr.activo ? (mirador ? (vr.direccion(), null) : vr.direccion()) : $("#modal").hidden && !mirador ? direccion() : null;
+  const dir = vr.activo ? (mirador ? (vr.direccion(dt), null) : vr.direccion(dt)) : $("#modal").hidden && !mirador ? direccion() : null;
   if (dir) aro.visible = false;
   yo.update(dt, dir, t);
   gente.bailarCon(yo.g.position, yo.bailando());
