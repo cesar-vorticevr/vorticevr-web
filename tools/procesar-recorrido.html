@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Procesar recorrido 360</title>
+<script>
+// Página de trabajo para tools/procesar-recorrido.mjs (Chrome headless).
+// firma(url): huella de 64 × 32 en gris de una panorámica equirectangular (para emparejar fotos).
+// cubo(src, dest, yaw): convierte una panorámica de 2:1 en las 6 caras de un cubo en 3 tamaños y las manda al servidor.
+const W = 64, H = 32;
+async function bitmap(url, opt) {
+  const b = await (await fetch(url)).blob();
+  return createImageBitmap(b, opt || {});
+}
+async function firma(url) {
+  const bm = await bitmap(url, { resizeWidth: W, resizeHeight: H, resizeQuality: "high" });
+  const c = new OffscreenCanvas(W, H), x = c.getContext("2d");
+  x.drawImage(bm, 0, 0); bm.close();
+  const d = x.getImageData(0, 0, W, H).data, g = [];
+  for (let i = 0; i < W * H; i++) g.push(Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]));
+  return g;
+}
+async function firmas(urls) {
+  const out = [];
+  for (const u of urls) { try { out.push(await firma(u)); } catch (e) { out.push(null); } }
+  return out;
+}
+// Caras: centro c, derecha r, arriba u (vistas desde dentro). El visor usa las mismas.
+const CARAS = {
+  f: [[0, 0, -1], [1, 0, 0], [0, 1, 0]],
+  r: [[1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  b: [[0, 0, 1], [-1, 0, 0], [0, 1, 0]],
+  l: [[-1, 0, 0], [0, 0, -1], [0, 1, 0]],
+  u: [[0, 1, 0], [1, 0, 0], [0, 0, 1]],
+  d: [[0, -1, 0], [1, 0, 0], [0, 0, -1]],
+};
+async function post(rel, blob) {
+  const r = await fetch("/out/" + rel, { method: "POST", body: blob });
+  if (!r.ok) throw new Error("no se guardó " + rel);
+}
+async function jpg(canvas, q) { return canvas.convertToBlob({ type: "image/jpeg", quality: q }); }
+// yaw (grados) gira la panorámica: lo que estaba en yaw queda al frente.
+async function cubo(src, dest, N = 2048, yaw = 0) {
+  const bm = await bitmap(src);
+  const SW = bm.width, SH = bm.height;
+  const sc = new OffscreenCanvas(SW, SH), sx = sc.getContext("2d");
+  sx.drawImage(bm, 0, 0); bm.close();
+  const S = sx.getImageData(0, 0, SW, SH).data;
+  const y0 = yaw * Math.PI / 180;
+  // miniatura equirectangular de 1024 × 512
+  const mini = new OffscreenCanvas(1024, 512), mx = mini.getContext("2d");
+  mx.imageSmoothingQuality = "high"; mx.drawImage(sc, 0, 0, 1024, 512);
+  await post(dest + "/mini.jpg", await jpg(mini, 0.8));
+  for (const [k, [c, r, u]] of Object.entries(CARAS)) {
+    const fc = new OffscreenCanvas(N, N), fx = fc.getContext("2d");
+    const img = fx.createImageData(N, N), D = img.data;
+    for (let j = 0; j < N; j++) {
+      const y = 1 - 2 * (j + 0.5) / N;
+      for (let i = 0; i < N; i++) {
+        const x = 2 * (i + 0.5) / N - 1;
+        const dx = c[0] + x * r[0] + y * u[0], dy = c[1] + x * r[1] + y * u[1], dz = c[2] + x * r[2] + y * u[2];
+        let lon = Math.atan2(dx, -dz) + y0;
+        const lat = Math.atan2(dy, Math.hypot(dx, dz));
+        let fu = (lon / (2 * Math.PI) + 0.5) * SW - 0.5, fv = (0.5 - lat / Math.PI) * SH - 0.5;
+        fu = ((fu % SW) + SW) % SW;
+        if (fv < 0) fv = 0; if (fv > SH - 1) fv = SH - 1;
+        const u0 = Math.floor(fu), v0 = Math.floor(fv), au = fu - u0, av = fv - v0;
+        const u1 = (u0 + 1) % SW, v1 = Math.min(v0 + 1, SH - 1);
+        const p00 = (v0 * SW + u0) * 4, p10 = (v0 * SW + u1) * 4, p01 = (v1 * SW + u0) * 4, p11 = (v1 * SW + u1) * 4;
+        const o = (j * N + i) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          const a = S[p00 + ch] + (S[p10 + ch] - S[p00 + ch]) * au;
+          const b = S[p01 + ch] + (S[p11 + ch] - S[p01 + ch]) * au;
+          D[o + ch] = a + (b - a) * av;
+        }
+        D[o + 3] = 255;
+      }
+    }
+    fx.putImageData(img, 0, 0);
+    await post(`${dest}/2/${k}.jpg`, await jpg(fc, 0.82));
+    for (const [lvl, n, q] of [[1, 1024, 0.82], [0, 512, 0.75]]) {
+      const s = new OffscreenCanvas(n, n), x = s.getContext("2d");
+      x.imageSmoothingQuality = "high"; x.drawImage(fc, 0, 0, n, n);
+      await post(`${dest}/${lvl}/${k}.jpg`, await jpg(s, q));
+    }
+  }
+  return true;
+}
+// la banda del horizonte (±40°) en 3600 × 800: se repite sin costura de lado a lado
+async function franja(src, dest) {
+  const bm = await bitmap(src), W = 3600, H = 800;
+  const c = new OffscreenCanvas(W, H), x = c.getContext("2d");
+  x.imageSmoothingQuality = "high";
+  const y0 = bm.height * (50 / 180), h = bm.height * (80 / 180);
+  x.drawImage(bm, 0, y0, bm.width, h, 0, 0, W, H); bm.close();
+  await post(dest, await jpg(c, 0.8));
+  return true;
+}
+window.listo = true;
+</script>

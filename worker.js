@@ -137,6 +137,8 @@ async function route(request, env, ctx) {
     if (url.hostname === "cursos." + root) return Response.redirect(`https://${root}/cursos${url.pathname}${url.search}`, 301);
     if (url.pathname.startsWith("/api/")) return await api(request, env, ctx, url);
     if (url.pathname.startsWith("/m/")) return await media(request, env, url);
+    const rec = url.pathname.match(/^\/recorridos\/([a-z0-9-]+)\/p\/([0-9]+\/(?:mini|[012]\/[frblud])\.jpg)$/);
+    if (rec) return await recorridoImg(request, env, ctx, url, rec[1], rec[2]);
     const sub = subdomainOf(url.hostname, root);
     if (sub) {
       // nombre.vorticevr.mx: the page is the viewer; shared files (/assets/…) come from the site
@@ -234,6 +236,20 @@ function rangeFromBuffer(request, baseHeaders, buf) {
   headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
   headers.set("Content-Length", String(end - start + 1));
   return new Response(request.method === "HEAD" ? null : buf.slice(start, end + 1), { status: 206, headers });
+}
+
+// ---------- 360 tours: images from R2 ----------
+// Cube faces and thumbnails of a virtual tour (made with tools/procesar-recorrido.mjs) live in R2 as
+// recorridos/<name>/<scene>/<mini|level/face>.jpg (served at /recorridos/<name>/p/…), behind Cloudflare's cache. Not in R2 (local tests) → the site's assets.
+async function recorridoImg(request, env, ctx, url, slug, rest) {
+  const cache = caches.default, ck = new Request(url.origin + url.pathname);
+  const hit = await cache.match(ck);
+  if (hit) return hit;
+  const obj = env.MEDIA ? await env.MEDIA.get(`recorridos/${slug}/${rest}`) : null;
+  if (!obj) return assets(request, env, url);
+  const res = new Response(obj.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=604800", "ETag": obj.httpEtag } });
+  ctx.waitUntil(cache.put(ck, res.clone()));
+  return res;
 }
 
 // ---------- experience files from R2 ----------
