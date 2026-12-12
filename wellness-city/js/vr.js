@@ -5,7 +5,9 @@
 // Con las manos (Quest, sin controles):
 // - Caminar: mano izquierda con índice y medio estirados (anular y meñique doblados), apuntando a donde quieres ir. Avanzas
 //   hacia donde apuntan los dedos. Para parar, cambia la forma de la mano.
-// - Girar: con esa misma forma, gira la muñeca a la derecha o a la izquierda: vuelta de 30° (si la sostienes, otra cada medio segundo).
+// - Girar: con la mano derecha junta pulgar y medio (no el índice) y arrastra a un lado: giras sobre ti como si jalaras el mundo
+//   (12 dic 2026, César; antes se giraba con la muñeca izquierda y se disparaba solo al caminar). El pellizco con el índice
+//   sigue siendo para elegir o saltar.
 // - Menú: voltea la palma izquierda hacia tu cara y junta pulgar e índice (pellizco).
 // - Elegir: la mano derecha lanza un rayo; pellizca para tocar un botón del menú, una pantalla o un producto, o para saltar al
 //   punto del suelo que señalas.
@@ -126,11 +128,35 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
     }
     const camina = ind.ext && med.ext && anu.dob && men.dob;
     let eje = null;
-    if (ind.tip && med.tip) eje = ind.tip.clone().add(med.tip).sub(ind.prox).sub(med.prox).normalize();
+    // hacia dónde apunta la mano: de la muñeca a los nudillos (estable) mezclado con la dirección de los dedos
+    if (ind.tip && med.tip) {
+      const nudillos = ind.prox.clone().add(med.prox).multiplyScalar(0.5).sub(w).normalize();
+      const dedos = ind.tip.clone().add(med.tip).sub(ind.prox).sub(med.prox).normalize();
+      eje = nudillos.add(dedos).normalize();
+    }
     return { w, pellizco, palma, camina, eje };
   }
   // estado del gesto de caminar (con un poco de retraso para que no parpadee)
-  const paso = { t: 0, activo: false, palma0: null, tGiro: 0 };
+  const paso = { t: 0, activo: false, dx: 0, dz: 0, va: false };
+  // arrastre para girar: pellizco pulgar-medio de la mano derecha; el ángulo de la mano alrededor de tu cabeza (en el espacio
+  // del soporte, que no cambia al girar) mueve el giro como si agarraras el mundo
+  const arrastre = { activo: false, a0: 0, giro0: 0, tFin: 0 };
+  const hl = new THREE.Vector3();
+  function arrastrarGiro(dt) {
+    arrastre.tFin = Math.max(0, arrastre.tFin - dt);
+    const m = manos.find((x) => esMano(x) && lado(x) === "right");
+    const pul = m && !menu.abierto && m.mano.joints?.wrist?.visible ? pJ(m, "thumb-tip") : null;
+    const med = pul && pJ(m, "middle-finger-tip"), ind = pul && pJ(m, "index-finger-tip");
+    const dMed = med ? pul.distanceTo(med) : 1, dInd = ind ? pul.distanceTo(ind) : 1;
+    const junto = arrastre.activo ? dMed < 0.04 : dMed < 0.022 && dInd > 0.035;
+    if (!junto) { if (arrastre.activo) { arrastre.activo = false; arrastre.tFin = 0.35; } return; }
+    rig.worldToLocal(hl.copy(med).add(pul).multiplyScalar(0.5));
+    const a = Math.atan2(hl.x - camera.position.x, hl.z - camera.position.z);
+    if (!arrastre.activo) { arrastre.activo = true; arrastre.a0 = a; arrastre.giro0 = giro; return; }
+    let da = a - arrastre.a0; da = Math.atan2(Math.sin(da), Math.cos(da));
+    giro = arrastre.giro0 - da;   // la mano se queda "pegada" al mundo: si la llevas a la derecha, el mundo va con ella
+  }
+  vr.arrastrando = () => arrastre.activo;
   let pellizcoAntes = false;
   function gestos(dt) {
     let dir = null;
@@ -146,18 +172,17 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
       if (menu.abierto) { paso.activo = false; continue; }
       // caminar: índice y medio estirados
       paso.t = h.camina ? Math.min(0.2, paso.t + dt) : Math.max(0, paso.t - dt);
-      if (!paso.activo && paso.t >= 0.15) { paso.activo = true; paso.palma0 = h.palma?.clone(); paso.tGiro = 0; }
+      if (!paso.activo && paso.t >= 0.15) { paso.activo = true; paso.va = false; }
       if (paso.activo && paso.t <= 0.05) paso.activo = false;
       if (!paso.activo || !h.eje) continue;
-      // girar: la muñeca gira sobre el eje de los dedos
-      let roll = 0;
-      if (paso.palma0 && h.palma) roll = Math.atan2(paso.palma0.clone().cross(h.palma).dot(h.eje), paso.palma0.dot(h.palma));
-      paso.tGiro -= dt;
-      if (Math.abs(roll) > 0.6) { if (paso.tGiro <= 0) { girar(Math.sign(roll)); paso.tGiro = 0.55; } continue; }
-      if (Math.abs(roll) < 0.45) paso.tGiro = 0;
+      // (12 dic 2026, César: avanzaba raro) ya no se gira con la muñeca (se disparaba sola al caminar): para girar,
+      // pulgar y medio de la mano derecha. La dirección se suaviza para que no tiemble con la mano.
       const fx = h.eje.x, fz = h.eje.z, l = Math.hypot(fx, fz);
-      if (l < 0.35) continue;   // apuntando muy arriba o abajo: no avanza
-      dir = { x: fx / l, z: fz / l, correr: false };
+      if (l < (paso.va ? 0.25 : 0.4)) { paso.va = false; continue; }   // apuntando muy arriba o abajo: no avanza
+      const k = paso.va ? 1 - Math.exp(-dt / 0.18) : 1;
+      paso.dx += (fx / l - paso.dx) * k; paso.dz += (fz / l - paso.dz) * k; paso.va = true;
+      const n = Math.hypot(paso.dx, paso.dz) || 1;
+      dir = { x: paso.dx / n, z: paso.dz / n, correr: false };
     }
     return dir;
   }
@@ -196,6 +221,7 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
       if (d > 0.01 && d < 1.2 && !choca(p.x + mx, p.z + mz, mundo.solidos, p.y)) { p.x += mx; p.z += mz; p.y = mundo.altura(p.x, p.z, p.y); }
     }
     cabezaAntes = true;
+    arrastrarGiro(dt);
     const g = gestos(dt), c = controles();
     return menu.abierto ? null : c || g;
   };
@@ -248,6 +274,7 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
   }
   function elegir(m) {
     if (!vr.activo || !apunta(m)) return;
+    if (esMano(m) && (arrastre.activo || arrastre.tFin > 0)) return;   // al soltar el arrastre el índice a veces roza el pulgar
     if (m.blanco?.menu) return menu.clic(m.blanco.menu);
     if (m.blanco?.hit) return tocarCosa(m.blanco.hit);
     if (m.punto && !yo.llevado && !yo.vuelo) { yo.parar(); yo.expresion = null; yo.g.position.set(m.punto.x, m.punto.y, m.punto.z); cabezaAntes = false; }
@@ -397,7 +424,7 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
         g.textAlign = "left"; g.textBaseline = "alphabetic";
         const L = [
           ["Caminar", "Mano izquierda: estira índice y medio (dobla los otros) y apunta a donde quieres ir. Cambia la forma de la mano para parar."],
-          ["Girar", "Con esa forma, gira la muñeca a la derecha o a la izquierda: vuelta de 30°."],
+          ["Girar", "Mano derecha: junta pulgar y medio y arrastra a un lado, como si jalaras el mundo."],
           ["Menú", "Voltea la palma izquierda hacia tu cara y junta pulgar e índice."],
           ["Elegir y saltar", "Apunta con la mano derecha y pellizca: botones, pantallas, productos o un punto del suelo."],
           ["Con controles", "Stick izquierdo camina, derecho gira, gatillo elige o salta, X o Y abre el menú."],

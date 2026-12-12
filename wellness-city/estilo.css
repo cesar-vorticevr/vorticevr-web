@@ -860,3 +860,10 @@ input, textarea, select { font-size: max(16px, 1em); }
 
 /* Entrar en VR (12 dic 2026): solo sale si el navegador tiene visor; arriba a la izquierda, debajo del sello */
 .mirador.vr-btn { left: max(14px, env(safe-area-inset-left)); right: auto; transform: none; bottom: auto; top: calc(env(safe-area-inset-top) + 70px); z-index: 13; }
+
+/* ojo de la contraseña (ojo.js) */
+.pass { position: relative; display: block; }
+.pass input { width: 100%; padding-right: 46px !important; box-sizing: border-box; }
+.pass-ojo { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; background: none; padding: 8px; cursor: pointer; color: currentColor; opacity: .65; border-radius: 50%; }
+.pass-ojo:hover, .pass-ojo[aria-pressed="true"] { opacity: 1; }
+.pass-ojo svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

@@ -1,7 +1,9 @@
-// Wellness Business Summit: personajes de Meshy (estilo boho-Tulum) con esqueleto Mixamo y animaciones compartidas.
-// - modelos/personajes/<id>.glb: malla con esqueleto, sin animaciones (20k triángulos; en celular cel/<id>.glb, 8k y 512 px).
-// - modelos/personajes/animaciones.glb: 35 clips de la biblioteca de Meshy, solo huesos (tools/personajes-animaciones.mjs).
-//   Traen rotaciones y la altura de la cadera; aquí se ajusta la cadera a la estatura de cada personaje.
+// Wellness Business Summit: personajes de Meshy (estilo boho-Tulum) rigueados en Mixamo y animaciones de Mixamo compartidas.
+// - modelos/personajes/<id>.glb: malla con esqueleto de Mixamo en pose T, sin animaciones (20k triángulos; en celular
+//   cel/<id>.glb, 8k y 512 px). Se hacen con tools/mixamo.mjs y tools/mixamo-personajes.sh (ver docs/mixamo/LEEME.md).
+// - modelos/personajes/animaciones.glb: 35 clips de Mixamo, solo huesos (tools/mixamo-animaciones.py y
+//   tools/personajes-animaciones.mjs ... directo). Como todos comparten el esqueleto de Mixamo en pose T, los giros
+//   se copian tal cual (directo) y solo la cadera se ajusta a la estatura. reorientar() queda para esqueletos distintos.
 // Como todos usan el mismo esqueleto (nombres Mixamo), más adelante se pueden sumar clips (juegos, dinámicas)
 // y mover los brazos con las manos en el visor (IK sobre mixamorig*Arm / ForeArm / Hand).
 import * as THREE from "three";
@@ -24,8 +26,8 @@ export const PERSONAJES = [
   { id: "hombre-corea", nombre: "Lino salvia", genero: "h" },
 ];
 export const BAILES = [
-  ["Baile1", "Alegre"], ["Baile2", "Ritmo"], ["Baile3", "Hip hop"], ["Baile4", "Jazz"], ["Baile5", "Shuffle"],
-  ["Baile6", "Divertido"], ["Baile7", "Loco"], ["Baile8", "Bajo"], ["Baile9", "Groove"],
+  ["Baile1", "Samba"], ["Baile2", "Salsa"], ["Baile3", "House"], ["Baile4", "Danza del vientre"], ["Baile5", "Charleston"],
+  ["Baile6", "Twist"], ["Baile7", "Hip hop"], ["Baile8", "Samba de calle"], ["Baile9", "Salsa suelta"],
 ];
 export const GESTOS = [
   ["Saludar", "👋", "Saludar"], ["Corazon", "🫶", "Corazón"], ["Festejar", "🙌", "Festejar"], ["Reverencia", "🙏", "Reverencia"],
@@ -46,7 +48,7 @@ const ALINEAR = new Set(["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"]);
 const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
 const cargador = new GLTFLoader().setDRACOLoader(draco);
 
-export function crearPersonajes({ ligero, sombras, alinear = ALINEAR }) {
+export function crearPersonajes({ ligero, sombras, alinear = null, directo = true }) {
   const base = new URL("../modelos/personajes/", import.meta.url).href;
   let clips = null, caderaClip = 0.824, fuente = null;
   const anims = cargador.loadAsync(base + "animaciones.glb").then((g) => {
@@ -65,7 +67,7 @@ export function crearPersonajes({ ligero, sombras, alinear = ALINEAR }) {
       // Los clips se hicieron con el esqueleto del chongo. Cada personaje trae sus huesos orientados distinto
       // (en pies y manos hasta 170°), así que se reorientan a este esqueleto; y la cadera se ajusta a su estatura.
       const destino = esqueleto(g.scene), k = cadera / caderaClip, propios = {};
-      for (const [n, c] of Object.entries(clips)) propios[n] = reorientar(c, fuente, destino, k, alinear);
+      for (const [n, c] of Object.entries(clips)) propios[n] = directo ? hombros(escalarCadera(c, k), destino) : reorientar(c, fuente, destino, k, alinear);
       return { escena: g.scene, clips: propios };
     }));
   }
@@ -138,6 +140,43 @@ function reorientar(clip, F, D, k, alinear) {
   }
   const pistas = Object.entries(salida).map(([n, v]) => new THREE.QuaternionKeyframeTrack(n + ".quaternion", T, v));
   return new THREE.AnimationClip(clip.name, clip.duration, [...pistas, ...posiciones]);
+}
+
+// Mismo esqueleto en reposo (Mixamo en pose T): los giros se copian tal cual y solo la cadera se ajusta a la estatura.
+// SUBIR: lo que se sube la cadera en clips cuya pose queda abajo del piso (Sentado en el piso de Mixamo deja las nalgas
+// 11 cm abajo de la raíz y se hundían en gradas y cojines).
+const SUBIR = { SentadoPiso: 0.1 };
+function escalarCadera(clip, k) {
+  const sube = SUBIR[clip.name] || 0;
+  const pistas = clip.tracks.map((t) => (t.name === HUESO_CADERA + ".position" ? new THREE.VectorKeyframeTrack(t.name, t.times, t.values.map((v, i) => v * k + (i % 3 === 1 ? sube : 0))) : t));
+  return new THREE.AnimationClip(clip.name, clip.duration, pistas);
+}
+
+// Hombros (12 dic 2026, César: "los hombros están muy para abajo"): las animaciones de Mixamo bajan la clavícula
+// ~15° respecto al reposo de nuestros personajes y los hombros se veían caídos y angostos. Se regresa la clavícula
+// hacia su reposo (CLAVICULA = cuánto) y el brazo se compensa para que quede en el mismo lugar del mundo.
+const CLAVICULA = 0.75;
+function hombros(clip, destino) {
+  const pistas = clip.tracks.slice();
+  for (const lado of ["Left", "Right"]) {
+    const nS = `mixamorig${lado}Shoulder`, nA = `mixamorig${lado}Arm`;
+    const iS = pistas.findIndex((t) => t.name === nS + ".quaternion"), iA = pistas.findIndex((t) => t.name === nA + ".quaternion");
+    const reposo = destino.local[nS];
+    if (iS < 0 || iA < 0 || !reposo) continue;
+    const tS = pistas[iS], tA = pistas[iA], vS = new Float32Array(tS.values.length), vA = new Float32Array(tA.values.length);
+    const leerS = tS.createInterpolant(), qS = new THREE.Quaternion(), qN = new THREE.Quaternion(), qA = new THREE.Quaternion(), d = new THREE.Quaternion();
+    for (let i = 0; i < tS.times.length; i++) {
+      qS.fromArray(tS.values, i * 4); qN.copy(qS).slerp(reposo, CLAVICULA); qN.toArray(vS, i * 4);
+    }
+    for (let i = 0; i < tA.times.length; i++) {
+      qS.fromArray(leerS.evaluate(tA.times[i])).normalize(); qN.copy(qS).slerp(reposo, CLAVICULA);
+      d.copy(qN).invert().multiply(qS);   // del hombro nuevo al viejo
+      qA.fromArray(tA.values, i * 4); d.multiply(qA).normalize().toArray(vA, i * 4);
+    }
+    pistas[iS] = new THREE.QuaternionKeyframeTrack(tS.name, tS.times, vS);
+    pistas[iA] = new THREE.QuaternionKeyframeTrack(tA.name, tA.times, vA);
+  }
+  return new THREE.AnimationClip(clip.name, clip.duration, pistas);
 }
 
 function animador(modelo, clips) {

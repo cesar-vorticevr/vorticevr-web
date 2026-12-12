@@ -5,6 +5,7 @@
 // La tarjeta se guarda con tu cuenta (/api/wellness/buzon/tarjeta) y una copia en el navegador (wcb-tarjeta).
 // El mundo se sigue cargando detrás; al terminar, la pantalla se va y sigue la de carga o el selector de personaje.
 import { api, sesion, SES } from "./buzon.js";
+import { campoPass } from "./ojo.js";
 
 const LLAVE = "wcb-bienvenida";   // { email, rol }: esta cuenta ya pasó la bienvenida en este navegador
 export const PERFILES = ["Visitante", "Founder o emprendedor", "Inversionista", "Marca wellness", "Hospitality", "Longevidad y biohacking", "Belleza", "Medios", "Otro"];
@@ -74,7 +75,7 @@ export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
         ${modo === "crear" ? `<label>Tu nombre<input name="name" autocomplete="name" required></label>
         <label>Nombre de usuario<input name="handle" autocomplete="username" placeholder="ej. ana_luz" pattern="[a-z0-9_-]{3,24}" required><small>De 3 a 24 letras o números, sin espacios ni acentos.</small></label>` : ""}
         <label>Correo<input name="email" type="email" autocomplete="email" value="${escH(correo)}" required></label>
-        <label>Contraseña<input name="password" type="password" autocomplete="${modo === "crear" ? "new-password" : "current-password"}" minlength="8" required>${modo === "crear" ? "<small>8 caracteres o más.</small>" : ""}</label>
+        <label>Contraseña${campoPass(`name="password" autocomplete="${modo === "crear" ? "new-password" : "current-password"}" minlength="8" required`)}${modo === "crear" ? "<small>8 caracteres o más.</small>" : ""}</label>
         <p class="bv-error" role="alert" hidden></p>
         <button class="bv-btn" type="submit">${modo === "crear" ? "Crear mi cuenta" : "Entrar"}</button>
         ${modo === "entrar" ? `<a class="bv-link" href="../cuenta/" target="_blank" rel="noopener">Olvidé mi contraseña</a>` : `<p class="bv-nota">Te mandaremos un código a tu correo para confirmarla. Al crearla aceptas los <a href="../terminos/" target="_blank" rel="noopener">términos</a> y el <a href="../privacidad/" target="_blank" rel="noopener">aviso de privacidad</a>.</p>`}

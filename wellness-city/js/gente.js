@@ -77,8 +77,8 @@ function balanceo(g, andando, t, fase) {
   const b = andando ? Math.abs(Math.sin(t * 9 + fase)) * 0.06 : 0;
   g.userData.cuerpo.position.y = 0.8 + b; g.userData.cabeza.position.y = 1.72 + b;
 }
-// Velocidad a la que los clips no resbalan los pies (m/s, a la estatura de 1.8 m)
-const PASO = { Caminar: 1.25, CaminarMujer: 1.2, Correr: 3.9 };
+// velocidad (m/s) a la que cada clip de Mixamo no resbala, medida con el pie apoyado (promedio de los personajes)
+const PASO = { Caminar: 1.05, CaminarMujer: 1.3, Correr: 3.9 };
 const caminar = (genero) => (genero === "m" ? "CaminarMujer" : "Caminar");
 const azar = (lista) => lista[Math.floor(Math.random() * lista.length)];
 

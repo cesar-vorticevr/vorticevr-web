@@ -1,3 +1,4 @@
+import { campoPass } from "./ojo.js";
 // Buzón del Wellness Business Summit (11 dic 2026, César; plan en docs/plan-social.md; servidor en vorticevr-web/_wellness/buzon.js).
 // Escribes a una marca o a los organizadores y te contestan aquí mismo. Los mensajes no se borran ni se editan; se pueden
 // reportar y se puede bloquear. Para escribir hace falta la cuenta de Vórtice VR (la misma sesión que vorticevr.mx: vvr-sesion).
@@ -49,7 +50,7 @@ export function crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarj
         ${modo === "crear" ? `<label>Tu nombre<input name="name" autocomplete="name" value="${esc(t?.nombre || "")}" required></label>
         <label>Nombre de usuario<input name="handle" autocomplete="username" placeholder="ej. ana_luz" pattern="[a-z0-9_-]{3,24}" required><small>De 3 a 24 letras o números, sin espacios ni acentos.</small></label>` : ""}
         <label>Correo<input name="email" type="email" autocomplete="email" value="${esc(correo || (t?.correo || ""))}" required></label>
-        <label>Contraseña<input name="password" type="password" autocomplete="${modo === "crear" ? "new-password" : "current-password"}" minlength="8" required></label>
+        <label>Contraseña${campoPass(`name="password" autocomplete="${modo === "crear" ? "new-password" : "current-password"}" minlength="8" required`)}</label>
         <p class="bz-error" hidden></p>
         <button class="btn" type="submit">${modo === "crear" ? "Crear mi cuenta" : "Entrar"}</button>
         ${modo === "entrar" ? `<a class="bz-link" href="../cuenta/" target="_blank" rel="noopener">Olvidé mi contraseña</a>` : `<p class="bz-nota">Te mandaremos un código a tu correo para confirmarlo.</p>`}
