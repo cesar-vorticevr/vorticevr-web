@@ -4,9 +4,9 @@
 // Si eres dueña de una marca o de la organización, arriba sale una pestaña por cada buzón que contestas.
 
 const API = new URL("../api/", location.href).href;
-const SES = "vvr-sesion";
-const sesion = () => { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.token ? s : null; } catch { return null; } };
-async function api(path, json, method) {
+export const SES = "vvr-sesion";
+export const sesion = () => { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.token ? s : null; } catch { return null; } };
+export async function api(path, json, method) {
   const s = sesion(), r = await fetch(API + path, { method: method || (json ? "POST" : "GET"), headers: { ...(s ? { Authorization: "Bearer " + s.token } : {}), ...(json ? { "Content-Type": "application/json" } : {}) }, body: json ? JSON.stringify(json) : undefined });
   let j = {}; try { j = await r.json(); } catch {}
   if (r.status === 401 && s && !/^(login|verify|register)$/.test(path)) localStorage.removeItem(SES);

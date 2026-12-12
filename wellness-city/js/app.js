@@ -19,6 +19,7 @@ import { crearLuz } from "./luz.js";
 import { crearMetricas } from "./metricas.js";
 import { crearBuzon } from "./buzon.js";
 import { crearChat } from "./chat.js";
+import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bienvenida.js";
 const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -616,7 +617,8 @@ function modal(html, clase = "") {
   $(".cerrar", m).onclick = cerrarModal;
   return $("#modal-caja");
 }
-function cerrarModal() { soltarVideos(); miPt = null; $("#modal").hidden = true; $("#modal-caja").innerHTML = ""; }
+var trasCerrar = null;   // algo que espera a que se cierre la ventana (la bienvenida después de la página de una marca)
+function cerrarModal() { soltarVideos(); miPt = null; $("#modal").hidden = true; $("#modal-caja").innerHTML = ""; if (trasCerrar) { const f = trasCerrar; trasCerrar = null; f(); } }
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") cerrarModal(); });
 
 // ---------- expresiones: bailes y gestos (moverte las termina) ----------
@@ -653,6 +655,12 @@ panelGestos.addEventListener("click", (e) => {
 });
 canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
 fotoBoton();
+// lo que pidió en la bienvenida: ir a la puerta de su local o escribir a los organizadores para pedir un espacio
+var trasPersonaje = null;
+function despuesRecepcion(r) {
+  if (r?.ir) { const m = MARCAS.find((x) => x.id === r.ir), d = m && puertaDe(m); if (d) transportar(d); }
+  else if (r?.pedir) buzon.escribirA("summit");
+}
 function elegirPersonaje(primera) {
   const caja = modal(`<h2>${primera ? "¿Con quién recorres el Summit?" : "Cambiar personaje"}</h2>
     <p class="suave">Elige tu personaje. Lo puedes cambiar cuando quieras en el botón de tu personaje, abajo a la derecha.</p>
@@ -660,7 +668,7 @@ function elegirPersonaje(primera) {
   caja.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => {
     localStorage.setItem(K.personaje, JSON.stringify(b.dataset.id));
     cerrarModal(); yo.vestir(b.dataset.id).then(() => { yo.expresar("Saludar"); fotoBoton(); });
-    if (primera && !tarjeta() && !localStorage.getItem("wcb-tarjeta-luego")) setTimeout(() => $("#modal").hidden && registroTarjeta(null, true), 1400);   // registro: tu tarjeta, una sola vez $("#expresar img").src = `modelos/personajes/fotos/${b.dataset.id}.jpg`;
+    if (primera && trasPersonaje) { const f = trasPersonaje; trasPersonaje = null; setTimeout(f, 1200); }   // registro: tu tarjeta, una sola vez $("#expresar img").src = `modelos/personajes/fotos/${b.dataset.id}.jpg`;
   }));
 }
 
@@ -790,39 +798,28 @@ function pintarTarjeta(caja, m, p = null, volver = () => contacto(m, p)) {
       <label class="interruptor"><input type="checkbox" id="k-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyos locales visite</label>
       <p class="nota"><button class="enlace" id="k-cambiar">Cambiar mi tarjeta</button></p></div>`;
   $("#k-permiso", z).onchange = (e) => {
-    localStorage.setItem("wcb-tarjeta", JSON.stringify({ ...t, permiso: e.target.checked, fecha: new Date().toISOString() }));
+    guardarTarjeta({ ...t, permiso: e.target.checked }).catch(() => {});
     if (e.target.checked) { mandarTarjeta(m, p); aviso(`Tu tarjeta le llegó a ${m.nombre}`); } else aviso("Ya no se comparte tu tarjeta en automático");
     pintarTarjeta(caja, m, p, volver);
   };
   $("#k-cambiar", z).onclick = () => registroTarjeta(volver);
 }
 // registro de tu tarjeta: una sola vez (después de elegir personaje), o desde Contacto si no la llenaste
-function registroTarjeta(alTerminar = null, primera = false) {
+function registroTarjeta(alTerminar = null) {
   const t = tarjeta();
   const caja = modal(`<div class="contacto registro">
-      <h2>${t ? "Tu tarjeta" : "Tu tarjeta de visitante"}</h2>
-      <p class="suave">La llenas una sola vez. Así las marcas que te interesen te pueden contactar después de tu visita.</p>
-      <form id="k-form" novalidate>
-        <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana López" value="${esc(t?.nombre || "")}"></label>
-        <label>Correo<input name="correo" type="email" autocomplete="email" placeholder="ana@correo.com" value="${esc(t?.correo || "")}"></label>
-        <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" placeholder="+52 55 1234 5678" value="${esc(t?.whatsapp || "")}"></label>
-        <label class="check"><input type="checkbox" name="auto"${!t || t.permiso ? " checked" : ""}> Acepto que las marcas cuyos locales visite en el Wellness Business Summit reciban mi tarjeta, según el aviso de privacidad. Lo puedo quitar cuando quiera en Mis datos o en Contacto.</label>
+      <h2>Tu tarjeta</h2>
+      <p class="suave">Es lo que reciben las marcas que te interesen para contactarte después de tu visita.</p>
+      <form id="k-form" class="bv-form tj" novalidate>${camposTarjeta(t, null)}
         <p class="error" id="k-error" role="alert"></p>
-        <div class="acciones"><button class="btn" type="submit">Guardar mi tarjeta</button>${primera ? `<button class="btn sec" type="button" id="k-luego">Ahora no</button>` : ""}</div>
-        <p class="nota">Demo: tu tarjeta se guarda solo en este navegador y los contactos de las marcas son de ejemplo.</p>
+        <div class="acciones"><button class="btn" type="submit">Guardar mi tarjeta</button></div>
       </form></div>`);
   const f = $("#k-form", caja), err = $("#k-error", caja);
-  const luego = $("#k-luego", caja); if (luego) luego.onclick = () => { localStorage.setItem("wcb-tarjeta-luego", "1"); cerrarModal(); };
   f.oninput = () => (err.textContent = "");
-  f.onsubmit = (e) => {
+  f.onsubmit = async (e) => {
     e.preventDefault();
-    const d = Object.fromEntries(new FormData(f));
-    const nombre = (d.nombre || "").trim(), correo = (d.correo || "").trim(), whatsapp = (d.whatsapp || "").trim();
-    if (!nombre) return (err.textContent = "Escribe tu nombre.");
-    if (!correo && !whatsapp) return (err.textContent = "Deja al menos tu correo o tu WhatsApp.");
-    if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return (err.textContent = "Revisa tu correo.");
-    if (whatsapp && whatsapp.replace(/\D/g, "").length < 10) return (err.textContent = "Revisa tu WhatsApp (10 dígitos o más).");
-    localStorage.setItem("wcb-tarjeta", JSON.stringify({ nombre, correo, whatsapp, permiso: !!d.auto, fecha: new Date().toISOString() }));
+    const r = leerTarjeta(f); if (r.error) return (err.textContent = r.error);
+    try { await guardarTarjeta({ ...t, ...r.t }); } catch (x) { return (err.textContent = x.message); }
     aviso("Tu tarjeta quedó guardada");
     if (alTerminar) alTerminar(); else cerrarModal();
   };
@@ -888,17 +885,17 @@ function misDatos() {
       <h2>Mis datos</h2>
       <div class="md-perfil"><span class="md-foto"><img src="modelos/personajes/fotos/${per.id}.jpg" alt=""></span><div><small>Tu personaje</small><b>${esc(per.nombre)}</b></div></div>
       ${t ? `<div class="tarjeta-marca"><div><small>Nombre</small><b>${esc(t.nombre)}</b></div><div><small>Correo</small><b>${esc(t.correo || "—")}</b></div>
-        <div><small>WhatsApp</small><b>${esc(t.whatsapp || "—")}</b></div><div><small>Mi tarjeta</small><b>${t.permiso ? "Se comparte con los locales que visito" : "No se comparte"}</b></div></div>
+        <div><small>WhatsApp</small><b>${esc(t.whatsapp || "—")}</b></div>${t.pais ? `<div><small>País</small><b>${esc(t.pais)}</b></div>` : ""}${t.empresa || t.cargo ? `<div><small>Empresa</small><b>${esc([t.cargo, t.empresa].filter(Boolean).join(" · "))}</b></div>` : ""}${t.perfil ? `<div><small>Perfil</small><b>${esc(t.perfil)}</b></div>` : ""}<div><small>Mi tarjeta</small><b>${t.permiso ? "Se comparte con los locales que visito" : "No se comparte"}</b></div></div>
         <label class="interruptor"><input type="checkbox" id="md-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyos locales visite</label>`
       : `<p class="suave">Todavía no llenas tu tarjeta. Con ella las marcas que visites te pueden contactar.</p>`}
       <h3>Marcas con mi tarjeta · ${marcas.length}</h3>
       <div class="md-marcas">${marcas.length ? marcas.map((m) => `<span class="chip" style="--c:${m.color}">${esc(m.nombre)}</span>`).join("") : `<span class="suave">Ninguna todavía.</span>`}</div>
       <div class="acciones"><button class="btn" id="md-editar">${t ? "Editar mis datos" : "Llenar mi tarjeta"}</button><button class="btn sec" id="md-personaje">Cambiar personaje</button></div>
-      <p class="nota">Demo: tus datos se guardan solo en este dispositivo.</p></div>`);
+      <p class="nota">Tu tarjeta se guarda con tu cuenta de Vórtice VR. Los contactos de las marcas son de ejemplo.</p></div>`);
   $("#md-editar", caja).onclick = () => registroTarjeta(misDatos);
   $("#md-personaje", caja).onclick = () => elegirPersonaje(false);
   const sw = $("#md-permiso", caja);
-  if (sw) sw.onchange = (e) => { localStorage.setItem("wcb-tarjeta", JSON.stringify({ ...t, permiso: e.target.checked, fecha: new Date().toISOString() })); aviso(e.target.checked ? "Tu tarjeta se comparte con los locales que visites" : "Ya no se comparte tu tarjeta en automático"); misDatos(); };
+  if (sw) sw.onchange = (e) => { guardarTarjeta({ ...t, permiso: e.target.checked }).catch(() => {}); aviso(e.target.checked ? "Tu tarjeta se comparte con los locales que visites" : "Ya no se comparte tu tarjeta en automático"); misDatos(); };
 }
 // salir de la isla, con confirmación: regresa a Vórtice VR
 function salirIsla() {
@@ -1126,6 +1123,10 @@ $("#ir").onclick = () => abrirIr();
 // buzón: escribir a las marcas y a los organizadores (js/buzon.js)
 const buzon = crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarjeta,
   alNuevo: (n) => notificar({ titulo: n > 1 ? `Tienes ${n} mensajes nuevos` : "Tienes un mensaje nuevo", texto: "En tu buzón del Wellness Business Summit", boton: "Ver", fn: () => buzon.abrir() }) });
+// bienvenida (js/bienvenida.js): visitante o marca, cuenta de Vórtice VR y tarjeta, antes de entrar. Con un enlace directo a una
+// marca (#marca=) primero se ve su página y la bienvenida sale al cerrarla. ?prueba&sinregistro se la salta.
+const recepcion = crearRecepcion({ metricas, MARCAS, dev: prueba && params.has("sinregistro") });
+if (/marca=/.test(location.hash)) trasCerrar = () => recepcion.iniciar(); else recepcion.iniciar();
 // chats en vivo: el de toda la isla y el de los auditorios (js/chat.js)
 var chatIsla = crearChat({ esc, aviso, metricas, entrar: (cb) => buzon.entrar(cb), uid: () => metricas.uid });
 chatIsla.sala(zona?.id === "auditorio" || zona?.id === "escenario");
@@ -1415,7 +1416,10 @@ requestAnimationFrame(cuadro);
     setTimeout(() => {
       clearInterval(giro); clearInterval(pinta);
       $("#cargando").classList.add("fuera");
-      if (!miPersonaje) setTimeout(() => $("#modal").hidden && elegirPersonaje(true), 900);
+      recepcion.hecho.then((r) => {
+        const sigue = () => despuesRecepcion(r);
+        if (!miPersonaje) setTimeout(() => { if ($("#modal").hidden) { trasPersonaje = sigue; elegirPersonaje(true); } else sigue(); }, 700); else setTimeout(sigue, 500);
+      });
     }, 350);
   });
 }

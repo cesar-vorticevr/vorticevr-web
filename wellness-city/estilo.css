@@ -792,3 +792,54 @@ input, textarea, select { font-size: max(16px, 1em); }
 .logo img { width: 34px; height: 34px; flex: none; }
 .logo small { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: .82rem; letter-spacing: .02em; text-transform: none; color: #8a6a32; }
 @media (max-width: 560px) { .logo { font-size: .68rem; } .logo img { width: 28px; height: 28px; } }
+
+/* Bienvenida (11 dic 2026, César): visitante o marca, cuenta de Vórtice VR y tarjeta antes de entrar. Verde selva, sello y oro. */
+.bv { position: fixed; inset: 0; z-index: 60; overflow-y: auto; display: grid; justify-items: center; align-items: start; padding: max(28px, env(safe-area-inset-top)) 16px 40px; background: radial-gradient(ellipse 80% 60% at 50% 30%, #2f4a3a 0%, #1f2e26 60%, #17231d 100%); color: #f4ecdf; transition: opacity .6s; }
+.bv.fuera { opacity: 0; pointer-events: none; }
+.bv-caja { width: min(560px, 100%); display: grid; gap: 14px; text-align: center; animation: bvEntra .6s ease both; }
+@keyframes bvEntra { from { opacity: 0; transform: translateY(10px); } }
+.bv-cab { display: grid; justify-items: center; gap: 2px; }
+.bv-cab img { width: 96px; height: 96px; margin-bottom: 8px; filter: drop-shadow(0 0 22px rgba(232, 204, 138, .35)); }
+.bv-cab b { font-family: Cinzel, serif; font-weight: 600; font-size: clamp(1.05rem, 4.4vw, 1.6rem); letter-spacing: .14em; text-transform: uppercase; color: #f1dfb4; }
+.bv-cab small, .bv-cab p { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.08rem; color: #e9dfcc; }
+.bv-cab p { margin-top: 14px; font-size: 1.25rem; line-height: 1.3; }
+.bv h2 { font-family: Cinzel, serif; font-weight: 600; font-size: 1.1rem; letter-spacing: .08em; color: #f1dfb4; margin-top: 4px; }
+.bv-texto, .bv-nota { color: #e3d8c4; line-height: 1.45; }
+.bv-nota { font-size: .86rem; color: #c9bea9; }
+.bv a { color: #e8cc8a; }
+.bv-ops { display: grid; gap: 12px; margin-top: 6px; }
+@media (min-width: 560px) { .bv-ops { grid-template-columns: 1fr 1fr; } .bv-ops:has(> :only-child) { grid-template-columns: 1fr; } }
+.bv-op { display: grid; gap: 6px; padding: 20px 18px; border-radius: 18px; text-align: left; color: #f4ecdf; background: rgba(255, 250, 240, .06); border: 1px solid rgba(232, 204, 138, .45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.03); transition: background .2s, border-color .2s, transform .2s; }
+.bv-op:hover, .bv-op:focus-visible { background: rgba(232, 204, 138, .14); border-color: #e8cc8a; transform: translateY(-2px); outline: none; }
+.bv-op b { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .06em; color: #f1dfb4; font-size: 1.02rem; }
+.bv-op span { font-size: .92rem; color: #e3d8c4; line-height: 1.4; }
+.bv-op[style*="--c"] { border-left: 4px solid var(--c); }
+.bv-pasos { display: flex; justify-content: center; gap: 8px; list-style: none; padding: 0; margin: 4px 0 0; }
+.bv-pasos li { width: 26px; height: 3px; border-radius: 2px; background: rgba(232, 204, 138, .25); }
+.bv-pasos li.on { background: #e8cc8a; }
+.bv-tabs { display: flex; justify-content: center; gap: 6px; }
+.bv-tabs button { padding: 8px 14px; border-radius: 999px; color: #e3d8c4; border: 1px solid rgba(232, 204, 138, .3); font-size: .9rem; }
+.bv-tabs button.on { background: #e8cc8a; color: #1f2e26; border-color: #e8cc8a; font-weight: 600; }
+.bv-form { display: grid; gap: 12px; text-align: left; padding: 18px; border-radius: 18px; background: #fffaf3; color: var(--tinta); }
+.bv-form label { display: grid; gap: 5px; font-size: .84rem; font-weight: 600; color: #5b4a3c; }
+.bv-form label small { font-weight: 400; color: var(--suave); }
+.bv-form input:not([type=checkbox]), .bv-form select { font: inherit; font-size: 16px; font-weight: 400; padding: 11px 12px; border-radius: 11px; border: 1px solid #ddd0bd; background: #fff; color: var(--tinta); width: 100%; }
+.bv-form input:focus, .bv-form select:focus { outline: 2px solid #c9a25a; outline-offset: 1px; }
+.bv-form .check { display: flex; gap: 9px; align-items: flex-start; font-weight: 400; line-height: 1.4; }
+.bv-form .check input { margin-top: 3px; accent-color: #9a7426; }
+.bv-form a { color: #8a6a32; }
+.tj-campos { display: grid; gap: 12px; }
+@media (min-width: 560px) { .tj-campos { grid-template-columns: 1fr 1fr; } .tj-campos .ancho { grid-column: 1 / -1; } }
+.bv-error { color: #a23b2a; font-size: .88rem; }
+.bv-btn { padding: 13px 18px; border-radius: 999px; background: linear-gradient(180deg, #ecd08f, #c9a25a); color: #1f2e26; font-family: Cinzel, serif; font-weight: 700; letter-spacing: .08em; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.bv-btn:disabled { opacity: .6; }
+.bv-btn.sec { background: none; color: #f1dfb4; border: 1px solid rgba(232, 204, 138, .55); box-shadow: none; }
+.bv-form .bv-nota { color: var(--suave); }
+.bv-link { justify-self: center; font-size: .88rem; }
+.bv-atras { justify-self: center; color: #c9bea9; font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
+.bv-quien { font-size: .88rem; color: #c9bea9; }
+.bv-quien button { color: #e8cc8a; text-decoration: underline; }
+.registro .tj-campos { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .bv-caja { animation: none; } }
+.bv-caja { margin-block: auto; }
+.tj-campos label > span small { font-weight: 400; color: var(--suave); margin-left: 4px; }
