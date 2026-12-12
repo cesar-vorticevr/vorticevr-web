@@ -129,6 +129,11 @@ export default {
   },
 };
 
+// Links cortos: nombre → ruta del sitio. Un nombre no puede ser una carpeta del sitio ni cambiar una vez impreso.
+const CORTOS = {
+  tabascoinn: "/recorridos/tabasco-inn/",
+};
+
 async function route(request, env, ctx) {
   const url = new URL(request.url);
   const root = env.ROOT_DOMAIN || ROOT_DEFAULT;
@@ -145,6 +150,9 @@ async function route(request, env, ctx) {
       if (url.pathname === "/" || url.pathname === "/index.html") return viewerPage(request, env, url);
       return assets(request, env, url);
     }
+    // links cortos de las páginas a la medida (vorticevr.mx/tabascoinn → el recorrido); 302 para poder cambiar el destino
+    const corto = CORTOS[url.pathname.replace(/^\/|\/$/g, "").toLowerCase()];
+    if (corto) return Response.redirect(url.origin + corto + url.search + url.hash, 302);
     const e = url.pathname.match(/^\/e\/([a-z0-9-]+)\/?$/);
     if (e) {
       if (!url.pathname.endsWith("/")) return Response.redirect(url.origin + url.pathname + "/" + url.search, 301);

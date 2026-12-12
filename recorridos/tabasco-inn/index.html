@@ -103,8 +103,23 @@
     #lugar { top: 22px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
   }
   /* ?limpio=1: sin botones ni textos (capturas, insertar en otra página) */
-  body.limpio #menu, body.limpio #abreMenu, body.limpio #ctrl, body.limpio #carrusel, body.limpio #toggleCar, body.limpio #vvr, body.limpio #pista, body.limpio #lugar { display: none !important; }
+  body.limpio #qrVentana, body.limpio #menu, body.limpio #abreMenu, body.limpio #ctrl, body.limpio #carrusel, body.limpio #toggleCar, body.limpio #vvr, body.limpio #pista, body.limpio #lugar { display: none !important; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  /* QR y link corto */
+  #qrVentana { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(10,14,16,.55); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  #qrVentana:not(.ver) { visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+  #qrVentana.ver { opacity: 1; pointer-events: auto; }
+  #qrVentana .caja { position: relative; width: min(380px, 100%); max-height: 100%; overflow: auto; background: #fff; border-radius: 20px; padding: 22px 22px 20px; text-align: center; color: #26323a; box-shadow: 0 30px 80px rgba(0,0,0,.4); transform: translateY(12px); transition: transform .25s; }
+  #qrVentana.ver .caja { transform: none; }
+  #qrVentana h2 { margin: 0 0 2px; font-size: 18px; }
+  #qrVentana p { margin: 0 0 12px; color: #6b7780; font-size: 13px; }
+  #qrVentana canvas { width: 100%; max-width: 260px; aspect-ratio: 1080 / 1350; border-radius: 12px; box-shadow: 0 0 0 1px #e6eaec; }
+  #qrVentana .link { display: flex; gap: 6px; margin: 14px 0 10px; }
+  #qrVentana .link input { flex: 1; min-width: 0; border: 1px solid #dfe5e8; border-radius: 10px; padding: 10px 12px; font: 600 15px inherit; color: #26323a; background: #f6f8f9; }
+  #qrVentana button.b { border: 0; border-radius: 10px; padding: 10px 14px; font: 600 14px inherit; cursor: pointer; background: #eef2f3; color: #26323a; }
+  #qrVentana .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #qrVentana button.b.prin { background: var(--verde2, #3f8a17); color: #fff; }
+  #qrVentana .cerrar { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f0f3f4; font-size: 20px; line-height: 1; cursor: pointer; color: #26323a; }
 </style>
 </head>
 <body>
@@ -126,6 +141,7 @@
   <a class="wa" id="wa" target="_blank" rel="noopener" aria-label="Reservar por WhatsApp" title="Reservar por WhatsApp"><svg viewBox="0 0 448 512" fill="#fff"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg></a>
   <button id="pc" aria-label="Pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button id="giro" aria-label="Girar sola" title="Girar sola"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg></button>
+  <button id="qrBtn" aria-label="QR y link corto" title="QR y link corto"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h3v3h-3zM18 18h2.5v2.5H18zM14 19.5h1.5M19.5 14v1.5" stroke-linecap="round"/></svg></button>
   <button id="compartir" aria-label="Compartir esta vista" title="Compartir esta vista"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.9l7.6-4.6M8.2 13.1l7.6 4.6"/></svg></button>
   <button id="vrBtn" aria-label="Ver en realidad virtual" title="Ver en realidad virtual"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 8h18v9h-6l-3-3-3 3H3z"/><circle cx="8" cy="12" r="1.3"/><circle cx="16" cy="12" r="1.3"/></svg></button>
 </div>
@@ -139,6 +155,16 @@
 
 <a id="vvr" href="https://vorticevr.mx/?utm_source=recorrido&utm_medium=credito&utm_campaign=tabasco-inn" target="_blank" rel="noopener"><img src="../../assets/icono.png" alt=""><span>POWERED BY <b>Vórtice VR</b></span></a>
 
+<div id="qrVentana" role="dialog" aria-modal="true" aria-labelledby="qrTit">
+  <div class="caja">
+    <button class="cerrar" id="qrCerrar" aria-label="Cerrar">×</button>
+    <h2 id="qrTit">Comparte el recorrido</h2>
+    <p>Para tu página, redes, folletos o la recepción</p>
+    <canvas id="qrLienzo" width="1080" height="1350"></canvas>
+    <div class="link"><input id="qrLink" readonly aria-label="Link corto"><button class="b" id="qrCopiar">Copiar</button></div>
+    <div class="acciones"><button class="b prin" id="qrBajar">Descargar QR</button><button class="b" id="qrCompartir">Compartir link</button></div>
+  </div>
+</div>
 <div id="pista" class="fuera">Arrastra para mirar alrededor<br>Toca las flechas para avanzar</div>
 
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
@@ -483,6 +509,57 @@ document.getElementById("compartir").onclick = async () => {
   const url = vistaURL(), titulo = `${T.titulo}${E[actual].z ? " · " + E[actual].z : ""}`;
   try { if (navigator.share) return await navigator.share({ title: titulo, url }); } catch { return; }
   try { await navigator.clipboard.writeText(url); avisar("Link copiado"); } catch { prompt("Copia el link:", url); }
+};
+// QR y link corto: el QR (para imprimir, PNG de 1080 × 1350 con el logo del hotel) y el link corto para copiar o compartir
+const LINK = T.corto || location.origin + location.pathname;
+const qrV = document.getElementById("qrVentana"), qrLienzo = document.getElementById("qrLienzo");
+document.getElementById("qrLink").value = LINK.replace(/^https?:\/\//, "");
+const cargarImg = src => new Promise((ok, mal) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = mal; i.src = src; });
+let qrListo = null;
+function dibujarQR() {
+  return qrListo ||= (async () => {
+    if (!window.qrcode) await new Promise((ok, mal) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"; sc.onload = ok; sc.onerror = mal; document.head.appendChild(sc); });
+    const [logo, vvr] = await Promise.all([cargarImg("logo.jpg"), cargarImg("../../assets/icono.png").catch(() => null)]);
+    const W = 1080, H = 1350, x = qrLienzo.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#3f8a17"; x.fillRect(0, 0, W, 14);
+    x.drawImage(logo, W / 2 - 150, 40, 300, 300);
+    x.textAlign = "center"; x.fillStyle = "#26323a"; x.font = "700 50px system-ui, 'Segoe UI', sans-serif";
+    x.fillText("Recorrido virtual 360°", W / 2, 390);
+    const qr = qrcode(0, "H"); qr.addData(LINK); qr.make();
+    const n = qr.getModuleCount(), lado = 640, c = Math.floor(lado / n), q = c * n, x0 = (W - q) / 2, y0 = 430;
+    x.fillStyle = "#1f2a30";
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) x.fillRect(x0 + k * c, y0 + r * c, c, c);
+    const s = q * 0.24, px = (W - s) / 2, py = y0 + (q - s) / 2;
+    x.fillStyle = "#fff"; x.beginPath(); x.roundRect(px - 12, py - 12, s + 24, s + 24, 18); x.fill();
+    x.drawImage(logo, px, py, s, s);
+    x.fillStyle = "#3f8a17"; x.font = "600 40px system-ui, 'Segoe UI', sans-serif";
+    x.fillText("Escanéame y recorre el hotel", W / 2, y0 + q + 80);
+    x.fillStyle = "#26323a"; x.font = "700 44px system-ui, 'Segoe UI', sans-serif";
+    x.fillText(LINK.replace(/^https?:\/\//, ""), W / 2, y0 + q + 145);
+    x.fillStyle = "#8a959b"; x.font = "600 24px system-ui, 'Segoe UI', sans-serif";
+    const pie = "POWERED BY VÓRTICE VR", ancho = x.measureText(pie).width;
+    if (vvr) x.drawImage(vvr, W / 2 - ancho / 2 - 44, H - 70, 32, 32);
+    x.fillText(pie, W / 2 + (vvr ? 20 : 0), H - 45);
+  })();
+}
+document.getElementById("qrBtn").onclick = () => { qrV.classList.add("ver"); dibujarQR().catch(() => avisar("No se pudo hacer el QR")); };
+const cerrarQR = () => qrV.classList.remove("ver");
+document.getElementById("qrCerrar").onclick = cerrarQR;
+qrV.addEventListener("click", e => { if (e.target === qrV) cerrarQR(); });
+addEventListener("keydown", e => { if (e.key === "Escape") cerrarQR(); });
+document.getElementById("qrCopiar").onclick = async () => {
+  try { await navigator.clipboard.writeText(LINK); } catch { const i = document.getElementById("qrLink"); i.select(); document.execCommand("copy"); }
+  const b = document.getElementById("qrCopiar"); b.textContent = "¡Copiado!"; setTimeout(() => b.textContent = "Copiar", 1600);
+};
+document.getElementById("qrCompartir").onclick = async () => {
+  const texto = `Recorre en 360° el ${T.titulo}: ${LINK}`;
+  try { if (navigator.share) return await navigator.share({ title: T.titulo, text: `Recorre en 360° el ${T.titulo}`, url: LINK }); } catch { return; }
+  open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
+};
+document.getElementById("qrBajar").onclick = async () => {
+  await dibujarQR();
+  qrLienzo.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "qr-recorrido-tabasco-inn.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, "image/png");
 };
 const pista = document.getElementById("pista");
 function avisar(t, ms = 1800) { pista.innerHTML = t; pista.classList.remove("fuera"); clearTimeout(avisar.t); avisar.t = setTimeout(() => pista.classList.add("fuera"), ms); }

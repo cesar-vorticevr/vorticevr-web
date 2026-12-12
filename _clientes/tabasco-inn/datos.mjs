@@ -33,6 +33,7 @@ const img = (id, h) => r1((((h - (byId[id]?.north_angle || 0)) % 360) + 360) % 3
 for (const g of menu) for (const it of g.items || [g]) it.h = img(it.id, it.h);
 const tour = {
   titulo: "Hotel Tabasco Inn",
+  corto: "https://vorticevr.mx/tabascoinn", // link corto (CORTOS en worker.js)
   inicio: { id: "44839731", h: img(44839731, 351.14), v: 4.72 },
   whatsapp: { tel: "529934740594", msg: "¡Bienvenido a Tabasco Inn! Disfruta este recorrido virtual por nuestras instalaciones. Si deseas reservar, escríbenos por WhatsApp." },
   menu, escenas,
