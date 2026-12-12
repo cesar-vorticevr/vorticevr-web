@@ -8,7 +8,7 @@
 // - Reportar (un mensaje o la conversación) y bloquear: el visitante bloquea a la marca y la marca al visitante; al buzón del
 //   Summit no se le bloquea (ellos sí pueden bloquear a alguien). Desbloquea solo quien bloqueó.
 // - El visitante no manda enlaces (los buzones sí). Límites por hora y por día.
-// Tablas: wc_hilos, wc_msgs, wc_reportes, wc_duenos.
+// Tablas: wc_hilos, wc_msgs, wc_reportes, wc_duenos y wc_tarjetas (la tarjeta de cada cuenta, ver más abajo).
 
 const MAX = 2000;
 const LIM = { msgHora: 60, nuevosDia: 15, reportesDia: 10 };
@@ -27,6 +27,7 @@ async function migrar(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS wc_msgs_hilo ON wc_msgs (hilo, id)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_reportes (id INTEGER PRIMARY KEY AUTOINCREMENT, hilo INTEGER NOT NULL, msg INTEGER, por INTEGER NOT NULL, lado TEXT, nota TEXT, at INTEGER, done INTEGER DEFAULT 0)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_duenos (buzon TEXT NOT NULL, user_id INTEGER NOT NULL, at INTEGER, PRIMARY KEY (buzon, user_id))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_tarjetas (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL, permiso INTEGER DEFAULT 0, rol TEXT, at INTEGER)"),
   ]);
   listo = true;
 }
@@ -106,6 +107,27 @@ export async function buzonApi(request, env, ctx, url, path, me, h) {
     // los buzones que contesto donde alguien ya escribió (en «Marcas» solo salen esas)
     const { results } = bz.length ? await env.DB.prepare(`SELECT DISTINCT buzon FROM wc_hilos WHERE last_at > 0 AND buzon IN (${bz.map(() => "?").join(",")})`).bind(...bz).all() : { results: [] };
     return json({ yo: { id: me.id, name: me.name || me.handle || "", handle: me.handle || null }, admin, buzones: bz, conHilos: results.map((x) => x.buzon) });
+  }
+  // la tarjeta (11 dic 2026, César: para entrar al Summit hay que estar registrado y completar los datos que se pueden compartir).
+  // Una por cuenta: nombre, correo, WhatsApp, país, empresa, cargo, perfil, el permiso de compartirla con las marcas y si entra
+  // como visitante o como marca. Solo la ve su dueño; a una marca le llega cuando el visitante dio el permiso.
+  if (sub === "/tarjeta" && M === "GET") {
+    const r = await env.DB.prepare("SELECT data, permiso, rol, at FROM wc_tarjetas WHERE user_id = ?").bind(me.id).first();
+    let t = null; if (r) { try { t = { ...JSON.parse(r.data), permiso: !!r.permiso, rol: r.rol, fecha: new Date(r.at).toISOString() }; } catch {} }
+    return json({ cuenta: { name: me.name || "", email: me.email }, tarjeta: t });
+  }
+  if (sub === "/tarjeta" && M === "POST") {
+    if (!(await limit(env, "wctar:" + me.id, 40, 3600e3))) return json({ error: "Demasiados cambios seguidos. Espera un rato." }, 429);
+    const b = await request.json().catch(() => ({}));
+    const txt = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+    const d = { nombre: txt(b.nombre, 80), correo: txt(b.correo, 120).toLowerCase(), whatsapp: txt(b.whatsapp, 24), pais: txt(b.pais, 60), empresa: txt(b.empresa, 80), cargo: txt(b.cargo, 80), perfil: txt(b.perfil, 40) };
+    if (!d.nombre) return json({ error: "Escribe tu nombre." }, 400);
+    if (!d.correo && !d.whatsapp) return json({ error: "Deja al menos tu correo o tu WhatsApp." }, 400);
+    if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) return json({ error: "Revisa tu correo." }, 400);
+    if (d.whatsapp && d.whatsapp.replace(/\D/g, "").length < 10) return json({ error: "Revisa tu WhatsApp (10 dígitos o más)." }, 400);
+    const rol = b.rol === "marca" ? "marca" : "visitante";
+    await env.DB.prepare("INSERT OR REPLACE INTO wc_tarjetas (user_id, data, permiso, rol, at) VALUES (?, ?, ?, ?, ?)").bind(me.id, JSON.stringify(d), b.permiso ? 1 : 0, rol, Date.now()).run();
+    return json({ ok: true, tarjeta: { ...d, permiso: !!b.permiso, rol } });
   }
   // cuántas conversaciones tienen algo nuevo: las mías y las de cada buzón que contesto
   if (sub === "/nuevos" && M === "GET") {
