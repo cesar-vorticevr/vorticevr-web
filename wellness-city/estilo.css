@@ -843,3 +843,17 @@ input, textarea, select { font-size: max(16px, 1em); }
 @media (prefers-reduced-motion: reduce) { .bv-caja { animation: none; } }
 .bv-caja { margin-block: auto; }
 .tj-campos label > span small { font-weight: 400; color: var(--suave); margin-left: 4px; }
+
+/* Verificación de edad del Summit (js/edad.js): encima de todo, como la bienvenida */
+.edad { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse 80% 60% at 50% 35%, #2f4a3a 0%, #1f2e26 60%, #17231d 100%); color: #f4ecdf; transition: opacity .5s; }
+.edad.fuera { opacity: 0; pointer-events: none; }
+.edad-caja { width: min(420px, 100%); display: grid; justify-items: center; gap: 4px; text-align: center; padding: 30px 24px; border-radius: 22px; border: 1px solid rgba(232, 204, 138, .45); background: rgba(255, 250, 240, .05); }
+.edad-caja img { width: 84px; height: 84px; margin-bottom: 6px; filter: drop-shadow(0 0 20px rgba(232, 204, 138, .35)); }
+.edad-caja b { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #f1dfb4; font-size: 1.05rem; }
+.edad-caja small { font-family: "Cormorant Garamond", serif; font-style: italic; color: #e9dfcc; font-size: 1rem; }
+.edad-caja h2 { margin-top: 18px; font-family: Cinzel, serif; font-weight: 600; font-size: 1.15rem; letter-spacing: .06em; color: #f1dfb4; }
+.edad-caja p { color: #e3d8c4; line-height: 1.45; margin: 4px 0 16px; }
+.edad-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.edad-btns button { padding: 12px 20px; border-radius: 999px; font-family: Cinzel, serif; font-weight: 700; letter-spacing: .06em; }
+.edad-btns [data-si] { background: linear-gradient(180deg, #ecd08f, #c9a25a); color: #1f2e26; }
+.edad-btns [data-no] { color: #f1dfb4; border: 1px solid rgba(232, 204, 138, .55); }
