@@ -857,3 +857,6 @@ input, textarea, select { font-size: max(16px, 1em); }
 .edad-btns button { padding: 12px 20px; border-radius: 999px; font-family: Cinzel, serif; font-weight: 700; letter-spacing: .06em; }
 .edad-btns [data-si] { background: linear-gradient(180deg, #ecd08f, #c9a25a); color: #1f2e26; }
 .edad-btns [data-no] { color: #f1dfb4; border: 1px solid rgba(232, 204, 138, .55); }
+
+/* Entrar en VR (12 dic 2026): solo sale si el navegador tiene visor; arriba a la izquierda, debajo del sello */
+.mirador.vr-btn { left: max(14px, env(safe-area-inset-left)); right: auto; transform: none; bottom: auto; top: calc(env(safe-area-inset-top) + 70px); z-index: 13; }

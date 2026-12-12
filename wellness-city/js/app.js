@@ -20,12 +20,14 @@ import { crearMetricas } from "./metricas.js";
 import { crearBuzon } from "./buzon.js";
 import { crearChat } from "./chat.js";
 import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bienvenida.js";
+import { crearVR } from "./vr.js";
 const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const params = new URLSearchParams(location.search);
 const tactil = matchMedia("(pointer: coarse)").matches;
+const visor = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);   // navegador de un visor de VR
 const prueba = params.has("prueba");
 const N_GENTE = Math.max(0, Math.min(60, +(params.get("gente") ?? 29)));   // 29 + tú = 30 personas
 const K = { silencio: "wcb-silencio", contactos: "wcb-contactos", arreglos: "wcb-arreglos", personaje: "wcb-personaje" };
@@ -36,7 +38,7 @@ const canvas = $("#escena");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, tactil ? 1.6 : 1.5));   // más no se nota y cuesta mucho
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-const sombras = !tactil;                       // en compu con sombras; en celular sin ellas por ahora (rendimiento)
+const sombras = !tactil && !visor;                       // en compu con sombras; en celular sin ellas por ahora (rendimiento)
 renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = THREE.PCFShadowMap;   // la suave costaba el doble y casi no se nota
 const scene = new THREE.Scene();
 const CIELO = "#f2e4dc", NIEBLA = [130, 420];
@@ -45,7 +47,7 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 440);
 const hemi = new THREE.HemisphereLight("#fff4ea", "#b3a389", 1.25); scene.add(hemi);
 const sol = new THREE.DirectionalLight("#ffe2c4", 1.7); scene.add(sol, sol.target);
 // reflejos del cielo en todo; en compu además sombra suave de contacto y ajuste de color (luz.js). ?sinluz para comparar
-const luz = crearLuz({ renderer, scene, camera, alta: !tactil && !params.has("sinluz") });
+const luz = crearLuz({ renderer, scene, camera, alta: !tactil && !visor && !params.has("sinluz") });
 renderer.info.autoReset = false;
 let HEMI_K = 0.3;
 if (sombras) {
@@ -55,7 +57,7 @@ if (sombras) {
 }
 
 const arreglos = leer(K.arreglos, {});
-const ligero = tactil || innerWidth < 760;     // celular: modelos de menos triángulos y texturas chicas
+const ligero = tactil || visor || innerWidth < 760;     // celular: modelos de menos triángulos y texturas chicas
 const mundo = crearMundo(scene, MARCAS, { sombras, arreglos, ligero });
 const silencio = leer(K.silencio, {});
 mundo.locales.forEach((L) => { L.silencio = !!silencio[L.m.id]; });
@@ -64,6 +66,16 @@ const yo = crearJugador(scene, mundo, { sombras, inicio: MUELLE.inicio, personaj
 const miPersonaje = leer(K.personaje, null);
 const vestido = yo.vestir(miPersonaje || PERSONAJES[0].id);
 const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
+// Modo VR (12 dic 2026, César): con el visor eres tu personaje, en primera persona (js/vr.js)
+const vr = crearVR({ renderer, scene, camera, yo, mundo, choca,
+  alEntrar: () => { cerrarModal(); panelGestos.hidden = true; aro.visible = false; viendo = null; activarAudio(); document.body.classList.add("en-vr"); },
+  alSalir: () => { document.body.classList.remove("en-vr"); cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.1; ajustar(); },
+});
+const btnVR = document.createElement("button"); btnVR.id = "entrar-vr"; btnVR.className = "btn mirador vr-btn"; btnVR.hidden = true; btnVR.textContent = "Entrar en VR";
+document.body.appendChild(btnVR);
+btnVR.onclick = () => { activarAudio(); vr.entrar().catch(() => aviso("No se pudo abrir el visor de VR")); };
+const mostrarVR = () => vr.revisar().then((si) => { btnVR.hidden = !si || !$("#cargando").classList.contains("fuera"); });   // ya cargado el mundo
+mostrarVR(); navigator.xr?.addEventListener?.("devicechange", mostrarVR);
 const reloj = crearReloj(params);
 const venados = crearVenados(scene, mundo, { cantidad: Math.max(0, Math.min(12, +(params.get("venados") ?? (tactil ? 4 : 6)))), ligero, sombras });
 const nParam = (n, def) => Math.max(0, Math.min(24, +(params.get(n) ?? def)));
@@ -1345,11 +1357,10 @@ function avesDelPanorama(dt) {
 // ---------- ciclo ----------
 let previo = performance.now();
 function cuadro(ahora) {
-  requestAnimationFrame(cuadro);
   const dt = Math.min(0.05, (ahora - previo) / 1000); previo = ahora;
   renderer.info.reset();
   const t = ahora / 1000;
-  const dir = $("#modal").hidden && !mirador ? direccion() : null;
+  const dir = vr.activo ? (mirador ? (vr.direccion(), null) : vr.direccion()) : $("#modal").hidden && !mirador ? direccion() : null;
   if (dir) aro.visible = false;
   yo.update(dt, dir, t);
   gente.bailarCon(yo.g.position, yo.bailando());
@@ -1384,13 +1395,13 @@ function cuadro(ahora) {
   if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z, yo.g.position.y));
   mundo.interior.alumbrar(zona?.L && !zona.L.gran ? zona.L : null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás
   revisarAsiento();
-  colocarCamara(dt);
+  if (vr.activo) { vr.colocar(dt); camera.getWorldPosition(mundo.cielo.position); ponerSol(yo.g.position); } else colocarCamara(dt);
   mundo.animar(t, dt, yo.g.position, camera);
   repartirAnimados(dt);
-  calidadAuto(dt);
+  if (!vr.activo) calidadAuto(dt);
   if (aro.visible) aro.rotation.z += dt * 2;
   sonidos(dt);
-  luz.render();
+  if (renderer.xr.isPresenting) renderer.render(scene, camera); else luz.render();
   if (medidor) {
     cuadros++; tMed += dt;
     if (tMed > 0.5) {
@@ -1400,7 +1411,7 @@ function cuadro(ahora) {
     }
   }
 }
-requestAnimationFrame(cuadro);
+renderer.setAnimationLoop(cuadro);
 // ---------- pantalla de entrada: no se quita hasta que llegan los modelos (así no se ven las figuras de bloques) ----------
 {
   const barra = $("#carga-barra"), frase = $("#carga-frase");
@@ -1415,7 +1426,7 @@ requestAnimationFrame(cuadro);
     barra.style.transform = "scaleX(1)";
     setTimeout(() => {
       clearInterval(giro); clearInterval(pinta);
-      $("#cargando").classList.add("fuera");
+      $("#cargando").classList.add("fuera"); mostrarVR();
       recepcion.hecho.then((r) => {
         const sigue = () => despuesRecepcion(r);
         if (!miPersonaje) setTimeout(() => { if ($("#modal").hidden) { trasPersonaje = sigue; elegirPersonaje(true); } else sigue(); }, 700); else setTimeout(sigue, 500);
@@ -1424,7 +1435,7 @@ requestAnimationFrame(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, chat: chatIsla, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, vr, mostrarVR, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, chat: chatIsla, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
 
 // Sin zoom en el celular (11 dic 2026, César: "a veces cuando avanzo en el celular me hace zoom"): Safari ignora
 // user-scalable=no, así que se frena el pellizco (dos dedos, p. ej. joystick + girar cámara) y el doble toque.
