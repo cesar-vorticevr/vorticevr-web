@@ -11,6 +11,7 @@
     ["explora/", "Explora", "Explore"],
     ["biblioteca/", "Biblioteca", "Library"],
     ["galerias/", "Galerías", "Galleries"],
+    ["recorridos/", "Recorridos", "Virtual tours"],
     ["realidad-virtual/", "Realidad virtual", "Virtual reality"],
   ];
   const EDU = [
@@ -70,8 +71,8 @@ header.vm .vm-sub a:hover{color:#f3ecff}header.vm .vm-sub a.on{color:#1a0d00;bac
 .vm-panel hr{border:0;border-top:1px solid rgba(210,184,255,.14);margin:6px 10px}
 .vm-panel a.vm-pcta{margin-top:6px;justify-content:center;background:linear-gradient(135deg,#ffd27f,#ff9f3a);color:#1a0d00}
 .vm-panel a.vm-pcta::after{content:none}
-@media (max-width:1180px){header.vm .vm-cta .l2,header.vm .vm-tag{display:none}}
-@media (max-width:1060px){header.vm .vm-links{display:none}header.vm .vm-burger{display:inline-flex}}
+@media (max-width:1280px){header.vm .vm-cta .l2,header.vm .vm-tag{display:none}}
+@media (max-width:1160px){header.vm .vm-links{display:none}header.vm .vm-burger{display:inline-flex}}
 @media (max-width:560px){header.vm .vm-bar{gap:8px;padding-inline:14px}header.vm .vm-brand img{height:26px}header.vm .vm-tag{display:none}header.vm .vm-acts{gap:6px}header.vm .vm-cta{padding:8px 12px;font-size:.68rem;letter-spacing:.06em}header.vm .vm-cta .l2{display:none}header.vm .vm-acct{padding:8px 12px;font-size:.68rem}header.vm .vm-acct.in{padding:4px}header.vm .vm-acct.in .nm{display:none}header.vm .vm-burger{width:36px;height:36px}header.vm .lang{min-width:38px!important;height:34px!important;padding-inline:6px!important}}
 @media (max-width:370px){header.vm .vm-acct:not(.in){display:none}}
 @media (prefers-reduced-motion:reduce){header.vm,header.vm .vm-ddp,.vm-panel,header.vm .vm-burger i::before,header.vm .vm-burger i::after{transition:none}}

@@ -424,6 +424,8 @@ header.top .brand{flex:none}
 .galx:hover{border-color:#ffd88a}
 .gx-ph{flex:none;width:230px;aspect-ratio:16/10;border-radius:14px;background:#120826 url(assets/galerias/galeria-espacio.webp) 50% 50%/cover;border:1px solid rgba(255,190,85,.45);box-shadow:0 14px 34px rgba(0,0,0,.55),0 0 40px rgba(255,190,85,.16);transition:transform .4s}
 .galx:hover .gx-ph{transform:scale(1.03)}
+.galx.rec{margin-top:16px}
+.galx.rec .gx-ph{background-image:url(recorridos/tabasco-inn/portada.jpg)}
 @media (max-width:640px){.gx-ph{width:100%}}
 .gx-tx{display:flex;flex-direction:column;gap:6px;min-width:0}
 .gx-k{font:600 .72rem "Sora",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#ffbe55}
@@ -464,7 +466,7 @@ header.top .brand{flex:none}
     <button class="lang mag" id="lang" type="button" aria-label="Ver en inglés" data-en-aria="Ver en español"><span data-en="ES">EN</span></button>
   </nav>
 </div></header>
-<script src="assets/navegacion.js?v=3"></script>
+<script src="assets/navegacion.js?v=4"></script>
 
 <main>
   <div class="hero" id="hero">
@@ -503,6 +505,7 @@ header.top .brand{flex:none}
     <div class="xempty reveal" id="xempty" hidden><b data-en="The first ones are coming">Muy pronto, las primeras</b><span id="xemptyT" data-en="Make an experience and, in My account, turn on «Show in Explore» so it appears here.">Crea una experiencia y, en Mi cuenta, activa «Mostrar en Explora» para que aparezca aquí.</span></div>
     <div class="xmore reveal"><a class="btn primary mag" href="explora/" data-en="See all in Explore →">Ver todas en Explora →</a><a class="btn sun mag" href="crear/" data-en="Create mine">Crear la mía</a></div>
     <a class="galx reveal" href="galerias/"><span class="gx-ph" aria-hidden="true"></span><span class="gx-tx"><span class="gx-k" data-en="Vórtice VR Galleries · Pro and Premium">Galerías Vórtice VR · Pro y Premium</span><b data-en="Mount your exhibition in 3D">Monta tu exposición en 3D</b><span class="gx-p" data-en="Your artworks at their real size in a museum, a classic room or a gallery in space. Several rooms, the exhibition text and a link to share it.">Tus obras a tamaño real en un museo, una sala clásica o una galería en el espacio. Varias salas, el texto de la exposición y un link para compartirla.</span><span class="gx-go" data-en="See the galleries →">Ver las galerías →</span></span></a>
+    <a class="galx rec reveal" href="recorridos/"><span class="gx-ph" aria-hidden="true"></span><span class="gx-tx"><span class="gx-k" data-en="Virtual tours · 360°">Recorridos virtuales · 360°</span><b data-en="Visit a place before you arrive">Visita un lugar antes de llegar</b><span class="gx-p" data-en="Hotels, event halls and restaurants you can walk through in 360° from your phone, computer or a VR headset. With your logo, your WhatsApp and a link to share.">Hoteles, salones y restaurantes que se recorren en 360° desde el celular, la computadora o un visor de realidad virtual. Con tu logo, tu WhatsApp y un link para compartir.</span><span class="gx-go" data-en="See the tours →">Ver los recorridos →</span></span></a>
   </div></section>
   <section id="pantalla"><div class="wrap">
     <div class="pmx">
@@ -655,7 +658,7 @@ header.top .brand{flex:none}
   </section>
 </main>
 
-<footer><div class="wrap"><img src="assets/logo-vorticevr-blanco.png" alt="Vórtice VR"><span>© Vórtice VR</span><nav class="explore" aria-label="Explora" data-en-aria="Explore"><a href="explora/" data-en="Community">Comunidad</a> · <a href="restaurantes/" data-en="Restaurants">Restaurantes</a> · <a href="eventos/" data-en="Events">Eventos</a> · <a href="escuelas/" data-en="Schools">Escuelas</a> · <a href="talleres/" data-en="Workshops">Talleres</a> · <a href="realidad-aumentada/" data-en="Augmented reality">Realidad aumentada</a> · <a href="filtros-para-la-cara/" data-en="Face filters">Filtros para la cara</a> · <a href="experiencias-inmersivas/" data-en="Immersive experiences">Experiencias inmersivas</a> · <a href="realidad-virtual/" data-en="Virtual reality">Realidad virtual</a> · <a href="educacion/" data-en="Education">Educación</a> · <a href="galerias/" data-en="Galleries">Galerías</a> · <a href="biblioteca/" data-en="Library">Biblioteca</a></nav><span class="legal"><a href="privacidad/" data-en="Privacy">Privacidad</a> · <a href="privacidad/#cookies">Cookies</a> · <a href="terminos/" data-en="Terms">Términos</a></span></div></footer>
+<footer><div class="wrap"><img src="assets/logo-vorticevr-blanco.png" alt="Vórtice VR"><span>© Vórtice VR</span><nav class="explore" aria-label="Explora" data-en-aria="Explore"><a href="explora/" data-en="Community">Comunidad</a> · <a href="restaurantes/" data-en="Restaurants">Restaurantes</a> · <a href="eventos/" data-en="Events">Eventos</a> · <a href="escuelas/" data-en="Schools">Escuelas</a> · <a href="talleres/" data-en="Workshops">Talleres</a> · <a href="realidad-aumentada/" data-en="Augmented reality">Realidad aumentada</a> · <a href="filtros-para-la-cara/" data-en="Face filters">Filtros para la cara</a> · <a href="experiencias-inmersivas/" data-en="Immersive experiences">Experiencias inmersivas</a> · <a href="realidad-virtual/" data-en="Virtual reality">Realidad virtual</a> · <a href="educacion/" data-en="Education">Educación</a> · <a href="galerias/" data-en="Galleries">Galerías</a> · <a href="recorridos/" data-en="Virtual tours">Recorridos virtuales</a> · <a href="biblioteca/" data-en="Library">Biblioteca</a></nav><span class="legal"><a href="privacidad/" data-en="Privacy">Privacidad</a> · <a href="privacidad/#cookies">Cookies</a> · <a href="terminos/" data-en="Terms">Términos</a></span></div></footer>
 
 <script>
 // ---- UI effects (no dependencies) ----
