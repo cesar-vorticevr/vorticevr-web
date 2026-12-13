@@ -130,6 +130,7 @@ export default {
 // Links cortos: nombre → ruta del sitio. Un nombre no puede ser una carpeta del sitio ni cambiar una vez impreso.
 const CORTOS = {
   tabascoinn: "/recorridos/tabasco-inn/",
+  holboxmagico: "/recorridos/holbox-magico/",
 };
 
 async function route(request, env, ctx) {
