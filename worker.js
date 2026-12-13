@@ -68,11 +68,8 @@ const PERSONALIZADAS = [
     ["Johara De Leija · Portal (tarjeta NFC)", "johara/"],
     ["OCV Tabasco · Realidad aumentada en la tarjeta", "ra/ocv-johara/"],
     ["Mi tarjeta digital", "tarjeta/"] ] },
-  { grupo: "Weedland", items: [
-    ["Weedland · Hacienda", "weedland/"],
-    ["Weedland · Isla", "weedland/isla/"],
-    ["Panel de marca · Hacienda", "weedland/marca/"],
-    ["Panel de marca · Isla", "weedland/isla/marca/"] ] },
+  { grupo: "Wellness Business Summit", items: [
+    ["Wellness Business Summit", "wbs/"] ] },
   { grupo: "Activaciones para expos", items: [
     ["Cabina mágica", "cabina-magica/"],
     ["Defensa planetaria", "defensa-planetaria/"] ] },

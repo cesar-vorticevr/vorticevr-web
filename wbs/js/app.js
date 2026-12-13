@@ -965,7 +965,7 @@ function contacto(m, p = null) {
 
 // ---------- micrositio 2D: todo lo de la marca sin moverte por el mundo (11 dic 2026, concepto aprobado por César) ----------
 // Se arma solo con lo que la marca ya sube para su local: video, catálogo, galería, agenda y contacto. Letra y botones grandes.
-// También se abre directo con un enlace: …/wellness-city/#marca=<id>
+// También se abre directo con un enlace: …/wbs/#marca=<id>
 const iniciales = (n) => n.split(/\s+/).filter((w) => w.length > 2 || /^[A-ZÁÉÍÓÚ]/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const medallon = (m, clase = "") => (m.logo ? `<span class="medallon ${clase}" style="--c:${m.color}"><img src="${esc(m.logo)}" alt=""></span>` : `<span class="medallon ${clase}" style="--c:${m.color}">${esc(iniciales(m.nombre))}</span>`);
 // fecha y hora de un evento de la marca: se guarda en hora de México y se muestra también en la de quien lo ve
@@ -1048,7 +1048,7 @@ function elementoMicro(caja, m, sec, sel, pts, cartel) {
   $(".mi-x", cu).onclick = () => micrositio(m, sec);
   caja.scrollTop = 0;
 }
-// enlace directo al micrositio (…/wellness-city/#marca=<id>): se abre encima de la pantalla de carga, sin esperar al mundo
+// enlace directo al micrositio (…/wbs/#marca=<id>): se abre encima de la pantalla de carga, sin esperar al mundo
 function abrirHash() { const id = (location.hash.match(/marca=([\w-]+)/) || [])[1], m = id && MARCAS.find((x) => x.id === id); if (m) micrositio(m); }
 addEventListener("hashchange", abrirHash); setTimeout(abrirHash, 0);
 const locales3D = (m) => mundo.locales?.find((L) => L.m === m) || null;

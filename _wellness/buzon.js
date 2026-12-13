@@ -1,4 +1,4 @@
-// Buzón del Wellness Business Summit (/wellness-city/; 11 dic 2026, César: "un buzón donde toda la gente y marca
+// Buzón del Wellness Business Summit (/wbs/; 11 dic 2026, César: "un buzón donde toda la gente y marca
 // pueda platicarnos por ahí y nosotros contestar por ahí también... no se pueden eliminar mensajes y se puede reportar o bloquear").
 // Plan en WEED/docs/plan-social.md. Mismo espíritu que los mensajes entre cuentas (_mensajes/api.js):
 // - Una conversación es entre UNA cuenta (el visitante) y UN buzón: el de una marca de la isla o el de los organizadores ("summit").
@@ -12,7 +12,7 @@
 
 const MAX = 2000;
 const LIM = { msgHora: 60, nuevosDia: 15, reportesDia: 10 };
-// los buzones que existen: el de los organizadores y las marcas de la isla (WEED/wellness-city/js/datos.js)
+// los buzones que existen: el de los organizadores y las marcas de la isla (WEED/wbs/js/datos.js)
 export const BUZONES = new Set(["summit", "bosque", "sal", "yoga", "aroma", "raiz", "pulso", "sueno", "miel", "agua", "barro", "hoja", "lino", "fruta", "eco", "paso", "brisa", "cacao", "hamaca", "copal", "tropico", "telar", "rueda", "huerto", "libro", "fibra", "semilla", "selva", "luna", "mar", "maiz"]);
 
 let listo = false;

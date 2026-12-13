@@ -2,69 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Wellness Business Summit · Vórtice VR</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Wellness Business Summit, powered by Vórtice VR: plaza con pantalla de eventos, locales de marcas, zona para convivir y pantallas de patrocinadores. Bloqueo (versión de prueba).">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css">
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
-</script>
+<title>Wellness Business Summit</title>
+<!-- (13 dic 2026) La plataforma ahora vive en /wbs/; aquí solo se redirige, con todo y ?… y #marca=… -->
+<script>location.replace("../wbs/" + location.search + location.hash);</script>
+<meta http-equiv="refresh" content="0; url=../wbs/">
 </head>
-<body>
-  <canvas id="escena" aria-label="Wellness Business Summit en 3D"></canvas>
-  <div id="cargando" class="cargando">
-    <img class="carga-sello" src="modelos/locales/texturas/wbs-sello.png" alt="" width="180" height="180">
-    <b>Wellness Business Summit</b><small>Powered by Vórtice VR</small>
-    <div class="carga-pista"><i id="carga-barra"></i><span aria-hidden="true"></span></div>
-    <p id="carga-frase" class="carga-frase">Despertando al árbol de la vida…</p>
-  </div>
-
-  <header class="barra">
-    <button id="logo" class="logo" aria-label="Wellness Business Summit · Powered by Vórtice VR"><img src="modelos/locales/texturas/wbs-sello.png" alt="" width="34" height="34"><span class="logo-txt">Wellness Business Summit<small>Powered by Vórtice VR</small></span><i class="destellos" aria-hidden="true"><i></i><i></i><i></i></i></button>
-    <div class="barra-der">
-      <div id="zona" class="zona" aria-live="polite">Entrada</div>
-      <button id="reloj" class="reloj" title="Elegir país: cambia la hora y el cielo" aria-label="Hora del Summit. Toca para elegir otro país"></button>
-    </div>
-  </header>
-
-  <div id="local-barra" class="local-barra" hidden>
-    <span id="lb-medallon" class="medallon"></span>
-    <div class="lb-marca"><b id="lb-nombre"></b><small id="lb-giro"></small></div>
-    <div class="lb-botones">
-      <button id="lb-2d" class="lb-btn lb-oro">Página de la marca</button>
-      <button id="lb-sonido" class="lb-son" aria-label="Silenciar el local"></button>
-    </div>
-  </div>
-
-  <button id="sentarse" class="btn mirador sentarse" hidden>Sentarse a ver</button>
-  <button id="preguntar" class="btn mirador btn-aurora" hidden>Preguntar a Aurora</button>
-  <button id="enfocar" class="btn mirador enfocar" hidden>Pantalla centrada</button>
-  <nav id="pisos" class="pisos" hidden aria-label="Elevador del pabellón">
-    <button class="pisos-abrir" aria-expanded="false" aria-label="Elevador: cambiar de piso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></svg><span id="pisos-actual"></span></button>
-    <small>Elevador</small>
-    <button data-piso="2">Terraza</button>
-    <button data-piso="1">Piso 2</button>
-    <button data-piso="0">Planta baja</button>
-  </nav>
-  <div id="stick" class="stick" aria-hidden="true"><i></i></div>
-  <button id="chat-btn" class="ir chat-btn" aria-label="Chat en vivo del Summit" title="Chat"></button>
-  <button id="buzon" class="ir buzon-btn" aria-label="Buzón: mensajes con las marcas y los organizadores" title="Buzón"></button>
-  <button id="ir" class="ir" aria-label="Ir a otro lugar del Summit" title="Ir a…">🧭<small>Ir a</small></button>
-  <button id="expresar" class="expresar" aria-label="Gestos y personaje"><img alt=""></button>
-  <div id="gestos" class="gestos" hidden></div>
-  <p class="ayuda">Arrastra para girar · toca el suelo para caminar · <span class="solo-compu">WASD o flechas · Shift corre</span></p>
-  <p id="medidor" class="medidor" hidden></p>
-  <div id="destello" class="destello" aria-hidden="true"></div>
-  <div id="avisos" class="avisos" aria-live="polite"></div>
-  <div id="modal" class="modal" hidden role="dialog" aria-modal="true"><div id="modal-caja" class="modal-caja"></div></div>
-
-  <script type="module" src="js/app.js"></script>
-  <script src="js/edad.js"></script>
+<body style="background:#16261d;color:#e9dcb4;font-family:Georgia,serif;text-align:center;padding-top:30vh">
+<p>El Wellness Business Summit ahora está en <a style="color:#d8b65a" href="../wbs/">vorticevr.mx/wbs</a>.</p>
 </body>
 </html>
