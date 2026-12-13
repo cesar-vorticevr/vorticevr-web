@@ -250,7 +250,7 @@ function rangeFromBuffer(request, baseHeaders, buf) {
 // ---------- 360 tours: images from R2 ----------
 // Cube faces and thumbnails of a virtual tour (made with tools/procesar-recorrido.mjs) live in R2 as
 // recorridos/<name>/<scene>/<mini|level/face>.jpg (served at /recorridos/<name>/p/…), behind Cloudflare's cache. Not in R2 (local tests) → the site's assets.
-const EDITADAS_V = 2; // subirlo al volver a editar fotos, para que la caché no siga dando las anteriores
+const EDITADAS_V = 3; // subirlo al volver a editar fotos, para que la caché no siga dando las anteriores
 async function recorridoImg(request, env, ctx, url, slug, rest, editada) {
   const cache = caches.default, ck = new Request(url.origin + url.pathname + (editada ? "?ed=" + EDITADAS_V : ""));
   const hit = await cache.match(ck);
