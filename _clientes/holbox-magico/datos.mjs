@@ -31,6 +31,7 @@ const tour = {
   titulo: "Holbox Mágico",
   sub: "Beach club en Holbox, Quintana Roo",
   logo: "logo.jpg", color: "#e0157a",
+  corto: "https://vorticevr.mx/holboxmagico", // link corto (CORTOS en worker.js)
   fotos: "p/",
   realce: { brillo: 1.04, contraste: 0.3, saturacion: 1.12, negro: 0.03 },
   inicio: { id: "45840153", h: 0, v: -5 },
