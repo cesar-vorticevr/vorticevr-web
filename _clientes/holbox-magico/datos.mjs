@@ -4,17 +4,10 @@ const mapa = JSON.parse(fs.readFileSync("mapa.json", "utf8"));
 const ok = new Set(Object.keys(mapa).map(Number));
 // GoThru no trae menú en este recorrido: nombres propuestos por Vórtice VR (h = ángulo de la foto, 0 = centro)
 const MENU = [
-  ["Llegada", 45840153, 0, -5],
-  ["Palapas", 45840156, 0, -8],
-  ["Hamacas", 45840162, 0, -10],
-  ["Camas balinesas", 45840165, 0, -10],
-  ["Cabaña", 45840170, 0, -8],
-  ["Playa", 45840172, 0, -5],
-  ["En el mar", [["El agua", 45840175, 0, -10], ["Mar adentro", 45840177, 0, -10]]],
-  ["Camastros", 45840184, 0, -8],
+  ["Playa", [["Llegada", 45840153, 0, -5], ["Playa", 45840172, 0, -5], ["Camastros", 45840184, 0, -8], ["Hamacas", 45840162, 0, -10], ["Letrero", 45840220, 0, -5]]],
+  ["Palapas", [["Palapas", 45840156, 0, -8], ["Camas balinesas", 45840165, 0, -10], ["Cabaña", 45840170, 0, -8], ["Palapa frente al mar", 45840216, 0, -8]]],
   ["Restaurante", 45840189, 0, -8],
-  ["Palapa frente al mar", 45840216, 0, -8],
-  ["Letrero", 45840220, 0, -5],
+  ["En el mar", [["El agua", 45840175, 0, -10], ["Mar adentro", 45840177, 0, -10]]],
 ];
 const lugares = [];
 const menu = MENU.map(g => Array.isArray(g[1])
