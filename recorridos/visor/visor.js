@@ -28,7 +28,7 @@ export async function iniciar({ base = "./" } = {}) {
   const Q = new URLSearchParams(location.search);
   const LIMPIO = Q.has("limpio");
   const T = await (await fetch(base + "tour.json")).json();
-  const E = T.escenas, P = base + "p/";
+  const E = T.escenas, P = base + (T.fotos || "p/"); // tour.fotos = "e/": las editadas
   const LOGO = base + (T.logo || "logo.jpg");
   const movil = matchMedia("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
