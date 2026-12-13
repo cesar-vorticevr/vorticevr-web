@@ -143,7 +143,7 @@ body.rv-limpio .rv-sup, body.rv-limpio .rv-dock, body.rv-limpio #rv-destinos, bo
 .rv-centro > :not(.rv-sello) { opacity: 0; transform: translateY(10px); transition: opacity .7s .25s, transform .7s .25s; }
 .rv-entrada.lista .rv-sello, .rv-entrada.lista .rv-centro > * { opacity: 1; transform: none; }
 
-#rv-hMas { width: min(440px, calc(100vw - 28px)); margin-left: calc(min(440px, 100vw - 28px) / -2); }
+@media (min-width: 761px) { #rv-hMas { width: min(440px, calc(100vw - 28px)); margin-left: calc(min(440px, 100vw - 28px) / -2); } }
 .rv-chips { flex-wrap: wrap; }
 .rv-tarjetas { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
 .rv-pie { justify-content: center; margin: 4px auto 0; background: none; border: 0; backdrop-filter: none; width: max-content; }
