@@ -164,6 +164,20 @@ function enRecorrido(si) {
   document.body.classList.toggle("en-mirador", si);
   if (!si) cam.pitch = 0.1;
 }
+// la cámara no se mete en las lámparas capullo de pie (13 dic 2026: en las galerías quedaba dentro del tejido dorado): si cae
+// encima de una, sube por arriba de la lámpara (acercarla escondía a tu personaje)
+let obstCam = null, alzaCam = 0;
+function sobreLamparas(c) {
+  if (!obstCam?.length) obstCam = mundo.capullos?.obstaculos?.() || [];
+  let meta = 0;
+  for (const o of obstCam) {
+    const dd = (c.x - o.x) ** 2 + (c.z - o.z) ** 2, rr = o.r + 0.55;
+    if (dd > rr * rr || c.y > o.y1 + 0.45 || c.y < o.y0 - 0.5) continue;
+    meta = Math.max(meta, o.y1 + 0.45 - c.y);
+  }
+  alzaCam += (meta - alzaCam) * 0.25;   // suave, sin saltos
+  c.y += alzaCam;
+}
 // ---------- sentarse a ver una pantalla (auditorio y escenario chico) ----------
 // Caminas a la grada o cojín más cercano, te sientas y la cámara se pone detrás de ti con la pantalla centrada. Moverte te levanta.
 let viendo = null, visitaPalomas = 12;
@@ -317,8 +331,9 @@ function colocarCamara(dt) {
   // si un muro tapa, la cámara se acerca
   rayCam.set(objetivo, dirCam); rayCam.far = cam.distAhora;
   const hit = rayCam.intersectObjects(mundo.muros, false)[0];
-  const d = hit ? Math.max(0.9, hit.distance - 0.3) : cam.distAhora;
+  let d = hit ? Math.max(0.9, hit.distance - 0.3) : cam.distAhora;
   camera.position.copy(objetivo).addScaledVector(dirCam, d);
+  sobreLamparas(camera.position);
   camera.lookAt(objetivo.x - dirCam.x * 3, objetivo.y + 0.05, objetivo.z - dirCam.z * 3);   // mira un poco adelante de ti
   yo.g.visible = d > 1.1;
   // la sombra sigue al personaje (así alcanza con un mapa de sombras chico)
@@ -1399,7 +1414,8 @@ function revisarSalienteGran() {
 }
 
 // Bailar y saludar solos (13 dic 2026, César: "vamos a quitar la opción de gestos... pero sí se activan cuando deben"):
-// - en una pista con DJ o una terraza en fiesta, si te quedas quieto 5 s bailas (y los de cerca llegan a bailar contigo);
+// - en una pista con DJ o una terraza en fiesta, si te quedas quieto 1 s bailas (y los de cerca llegan a bailar contigo);
+//   al caminar dejas de bailar y, quieto otra vez dentro del aro, vuelves a bailar (13 dic 2026, César);
 // - si llevas 5 s quieto y alguien está a menos de 5 m, lo saludas (a cada persona una sola vez y no más de una vez cada 25 s);
 //   si esa persona está parada, te regresa el saludo.
 const posRecorte = new THREE.Vector3();
@@ -1411,8 +1427,8 @@ function conducta(dt, dir) {
   const libre = !dir && !yo.camino.length && !yo.andando && !viendo && !mirador && !elevando && !yo.vuelo && !yo.llevado && !recorrido.activo && !!yo.anim && !milagro.levita && !vr.activo;
   if (!libre || yo.expresion) { quietoT = 0; return; }
   quietoT += dt;
+  if (enMusica) { if (quietoT >= 1) { quietoT = 0; bailar("bailar"); } return; }
   if (quietoT < 5) return;
-  if (enMusica) { quietoT = 0; bailar("bailar"); return; }
   if (performance.now() - ultimoSaludo < 25000) return;
   const p = yo.g.position; let quien = null, dm = 5;
   for (const b of gente.bots) {

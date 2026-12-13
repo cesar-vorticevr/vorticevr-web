@@ -311,12 +311,14 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
   function bailarCon(yo, si) {
     if (si && !centro) {
       centro = { x: yo.x, z: yo.z };
-      const cerca = bots.filter((b) => b.anim && Math.hypot(b.g.position.x - yo.x, b.g.position.z - yo.z) < 12)
+      // los que bailan fijos en la pista se quedan en su lugar (13 dic 2026: si se los llevaba al círculo, al parar no tenían a dónde
+      // volver y buscaban un centro que ya no existía: el mundo se congelaba)
+      const cerca = bots.filter((b) => b.anim && !b.fijo && !b.contempla && Math.hypot(b.g.position.x - yo.x, b.g.position.z - yo.z) < 12)
         .sort((a, b) => Math.hypot(a.g.position.x - yo.x, a.g.position.z - yo.z) - Math.hypot(b.g.position.x - yo.x, b.g.position.z - yo.z)).slice(0, 7);
       const a0 = Math.random() * Math.PI * 2;
       cerca.forEach((b, i) => {
         const a = a0 + (i / cerca.length) * Math.PI * 2, r = 2.4 + Math.random() * 0.6;
-        b.baile = { x: yo.x + Math.cos(a) * r, z: yo.z + Math.sin(a) * r, clip: azar(BAILES)[0], llego: false };
+        b.baile = { x: yo.x + Math.cos(a) * r, z: yo.z + Math.sin(a) * r, clip: azar(BAILES)[0], llego: false, cx: yo.x, cz: yo.z };
         b.camino = [{ x: b.baile.x, z: b.baile.z }]; b.espera = Math.random() * 0.6;
       });
     } else if (!si && centro) {
@@ -328,7 +330,7 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
   // Pistas con DJ (13 dic 2026, César): unos cuantos visitantes bailan siempre en cada una, viendo al centro
   function ponerFijo(b) {
     const f = b.fijo; b.g.position.set(f.x, mundo.altura(f.x, f.z), f.z); b.camino = []; b.espera = 0; b.contempla = false;
-    b.baile = { x: f.x, z: f.z, clip: f.clip, llego: true }; girarHacia(b.g, f.cx - f.x, f.cz - f.z, 1); b.anim?.poner(f.clip, { fundido: 0.4 });
+    b.baile = { x: f.x, z: f.z, clip: f.clip, llego: true, cx: f.cx, cz: f.cz }; girarHacia(b.g, f.cx - f.x, f.cz - f.z, 1); b.anim?.poner(f.clip, { fundido: 0.4 });
   }
   function fijarPista(P, n) {
     bots.filter((b) => !b.fijo).slice(-n).forEach((b, i) => {
@@ -370,7 +372,7 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
         if (b.espera > 0) { b.espera -= d0; balanceo(b.g, false, t, b.fase); continue; }
         if (b.baile && b.baile.llego) continue;
         if (!b.camino.length) {
-          if (b.baile) { b.baile.llego = true; girarHacia(b.g, centro.x - p.x, centro.z - p.z, 1); b.anim.poner(b.baile.clip, { fundido: 0.4 }); continue; }
+          if (b.baile) { b.baile.llego = true; girarHacia(b.g, b.baile.cx - p.x, b.baile.cz - p.z, 1); b.anim.poner(b.baile.clip, { fundido: 0.4 }); continue; }
           b.camino = ruta(p, mundo.lugarAlAzar(), mundo);
         }
         const q = b.camino[0], d = Math.hypot(q.x - p.x, q.z - p.z);

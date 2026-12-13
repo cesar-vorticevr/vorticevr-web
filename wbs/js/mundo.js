@@ -553,10 +553,29 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const matLaja = new THREE.MeshStandardMaterial({ map: foto("laja"), roughness: 0.85 });
   const matSascab = new THREE.MeshStandardMaterial({ map: foto("sascab"), roughness: 0.95 });
   const TAM = { laja: 4.5, sascab: 3, pasto: 1.6, arena: 4 };   // metros que cubre cada foto
-  // el pasto se mezcla consigo mismo a otra escala para que no se note la repetición, y se baja de tono
-  const PASTO_GLSL = "(mix(texture2D(map, vMapUv), texture2D(map, vMapUv * 0.23 + 0.37), 0.45) * vec4(0.86, 0.9, 0.78, 1.0))";
-  const matPasto = new THREE.MeshStandardMaterial({ map: foto("pasto"), roughness: 1 });
-  matPasto.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= " + PASTO_GLSL + ";"); };
+  // el pasto se mezcla consigo mismo a otra escala para que no se note la repetición. (13 dic 2026, César: que se vea mejor; de
+  // lejos la foto se promediaba en un verde limón parejo, como pasto sintético) Se baja la saturación a un verde de jardín y se le
+  // ponen manchas grandes de tono con ruido en coordenadas del mundo (la uv del pasto es metros / TAM.pasto): zonas más oscuras y
+  // frescas, otras un poco secas, y matas de 2–4 m. Refleja menos el cielo (de lejos lo blanqueaba).
+  const PASTO_FN = `
+float pzH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float pzN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(pzH(i), pzH(i + vec2(1.0, 0.0)), f.x), mix(pzH(i + vec2(0.0, 1.0)), pzH(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec4 pasto(sampler2D m, vec2 uv) {
+  vec4 a = texture2D(m, uv);
+  vec3 c = mix(a.rgb, texture2D(m, uv * 0.23 + 0.37).rgb, 0.45);
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, 0.62);                                         // menos saturado
+  float n = pzN(uv * 0.11) * 0.6 + pzN(uv * 0.33 + 7.1) * 0.4;      // manchas de ~15 m y ~5 m
+  float m2 = pzN(uv * 0.9 + 3.3);                                    // matas de 2 m
+  vec3 t = mix(vec3(0.56, 0.70, 0.42), vec3(0.70, 0.72, 0.44), smoothstep(0.58, 0.9, n));   // fresco → un poco seco
+  t *= mix(0.80, 1.04, smoothstep(0.15, 0.7, n)) * mix(0.9, 1.05, m2);
+  return vec4(c * t, a.a);
+}
+`;
+  const PASTO_GLSL = "pasto(map, vMapUv)";
+  const matPasto = new THREE.MeshStandardMaterial({ map: foto("pasto"), roughness: 1, envMapIntensity: 0.45 });
+  matPasto.onBeforeCompile = (sh) => { sh.fragmentShader = PASTO_FN + sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= " + PASTO_GLSL + ";"); };
 
   // agua con ondas que se mueven y destellos de luz (sin textura: se calcula en el sombreador con la posición en el mundo)
   const tiempoAgua = { value: 0 };
@@ -1977,12 +1996,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2)); geo.setAttribute("arena", new THREE.BufferAttribute(are, 1));
     geo.setIndex(idx); geo.computeVertexNormals();
     // pasto y arena con foto, mezclados por el atributo "arena"; la arena mojada se oscurece con el color del vértice
-    const matSuelo = new THREE.MeshStandardMaterial({ map: matPasto.map, vertexColors: true, roughness: 0.95 });
+    const matSuelo = new THREE.MeshStandardMaterial({ map: matPasto.map, vertexColors: true, roughness: 0.95, envMapIntensity: 0.55 });
     const mapArena = foto("arena");
     matSuelo.onBeforeCompile = (sh) => {
       sh.uniforms.mapArena = { value: mapArena }; sh.uniforms.escalaArena = { value: TAM.pasto / TAM.arena };
       sh.vertexShader = "attribute float arena;\nvarying float vArena;\n" + sh.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\nvArena = arena;");
-      sh.fragmentShader = "uniform sampler2D mapArena;\nuniform float escalaArena;\nvarying float vArena;\n" + sh.fragmentShader.replace("#include <map_fragment>",
+      sh.fragmentShader = PASTO_FN + "uniform sampler2D mapArena;\nuniform float escalaArena;\nvarying float vArena;\n" + sh.fragmentShader.replace("#include <map_fragment>",
         "diffuseColor *= mix(" + PASTO_GLSL + ", texture2D(mapArena, vMapUv * escalaArena), smoothstep(0.0, 1.0, vArena));");
     };
     const m = new THREE.Mesh(geo, matSuelo);
@@ -2519,6 +2538,41 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
 
   }
 
+  // patrocinadores en las pistas con DJ (13 dic 2026, César: "deben de haber algunos patrocinadores ahí también"), afuera del aro y
+  // de cara al centro: dos pantallas 16:9 que rotan cada 12 s a los lados de la cabina (no suenan: en la pista manda la música) y
+  // cuatro estelas de caliza con una vertical 9:16 por cada cara del lado de tierra, sin tapar la entrada de «Ir a».
+  {
+    const lista = [...marcas.filter((m) => m.gran), ...marcas.filter((m) => m.pro && !m.gran)];
+    let n = 0;
+    for (const Pq of PISTAS) {
+      const o = Math.atan2(Pq.z, Pq.x), cara = (P, x, z) => { P.position.set(x, altura(x, z), z); P.rotation.y = Math.atan2(Pq.x - x, Pq.z - z); scene.add(P); };
+      const W = 4.2, H = (W * 9) / 16, Y0 = 1.2;
+      [0.75, -0.75].forEach((da) => {
+        const x = Pq.x + Math.cos(o + da) * (Pq.r + 3.2), z = Pq.z + Math.sin(o + da) * (Pq.r + 3.2), P = new THREE.Group(); cara(P, x, z);
+        caja(W + 0.8, Y0, 0.9, matMuro, 0, Y0 / 2, 0, { padre: P, tam: 1.6 });
+        caja(W + 0.6, H + 0.6, 0.45, matMuro, 0, Y0 + H / 2, 0, { padre: P, solido: false, tam: 1.6 });
+        caja(W + 1.0, 0.14, 1.0, matMuro, 0, Y0 + H + 0.37, 0, { padre: P, solido: false, muro: false, tam: 1.6 });
+        [1, -1].forEach((v) => caja(W + 0.22, 0.06, 0.07, matOro, 0, Y0 + H / 2 + v * (H / 2 + 0.11), 0.24, { padre: P, solido: false, muro: false }));
+        [1, -1].forEach((v) => caja(0.06, H + 0.28, 0.07, matOro, v * (W / 2 + 0.11), Y0 + H / 2, 0.24, { padre: P, solido: false, muro: false }));
+        caja(W + 0.85, 0.05, 0.95, matOro, 0, Y0 + 0.02, 0, { padre: P, solido: false, muro: false });
+        placa("PATROCINADOR OFICIAL", P, 0, Y0 * 0.5, 0.46, 3, { color: "#9a7426", peso: 600, tam: 80 });
+        firma(P, Y0 + H / 2 + 0.1, -0.24, 2, 3);
+        const k = n++, patro = { i: 130 + k, silencio: false, patrocinio: true, get m() { return lista[(Math.floor(Date.now() / 12000) + k * 2 + 1) % lista.length]; } };
+        pantalla(P, W, 0, Y0 + H / 2, 0.24, { L: patro, variante: k % 2 ? 1 : 3, nombre: "Pantalla de patrocinadores", nota: 130 + k, exterior: true });
+      });
+      const vw = 1.2, vh = (vw * 16) / 9;
+      [Math.PI + 0.55, Math.PI - 0.55, 1.9, -1.9].forEach((da, j) => {
+        const x = Pq.x + Math.cos(o + da) * (Pq.r + 2.6), z = Pq.z + Math.sin(o + da) * (Pq.r + 2.6), P = new THREE.Group(); cara(P, x, z);
+        caja(vw + 0.45, vh + 1.15, 0.4, matMuro, 0, (vh + 1.15) / 2, 0, { padre: P, solido: false, tam: 1.6 });
+        caja(vw + 0.65, 0.13, 0.52, matMuro, 0, vh + 1.21, 0, { padre: P, solido: false, muro: false, tam: 1.6 });
+        caja(vw + 0.57, 0.05, 0.56, matOro, 0, vh + 1.12, 0, { padre: P, solido: false, muro: false });
+        [1, -1].forEach((c) => { const im = marcas.indexOf(lista[(n * 2 + j * 3 + (c > 0 ? 0 : 1)) % lista.length]); anuncio(atVert, im, vw, vh, matTotem, P, 0, 0.8 + vh / 2, c * 0.205, c > 0 ? 0 : Math.PI);
+          [-1, 1].forEach((v) => caja(0.05, vh + 0.1, 0.03, matOro, v * (vw / 2 + 0.05), 0.8 + vh / 2, c * 0.21, { padre: P, solido: false, muro: false })); });
+        solidoInv(P, vw + 0.45, 0.4, 0, 0);
+      });
+    }
+  }
+
   // la agenda en el pasto del paseo, entre los puentes (11 dic 2026, César): monolitos de caliza de cara a los locales
   AGENDA_PASEO.forEach((gr) => {
     const a = gr * RAD, x = Math.cos(a) * AGENDA_R, z = Math.sin(a) * AGENDA_R, P = new THREE.Group();
@@ -2948,5 +3002,5 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     ];
   })();
 
-  return { agenda, trepables, asientoCerca, grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
+  return { capullos, agenda, trepables, asientoCerca, grandes, GRAN, GAL, cuerpos, interior, mirador, destinos, arbol, piezasListas: Promise.all([piezasListas, ...cargasFachada]), cielo, pintarCielo, nubes, mar, fondoMar, matAgua: mat(C.agua), faroles, evento, suelo, altura, asiento, asientoPara, solidos, muros, clic, locales, pantallas, zonaDe, pasos, lugarAlAzar, animar, rearreglar, pintarPantalla, construir };
 }

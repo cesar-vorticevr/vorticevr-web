@@ -70,5 +70,7 @@ export function crearCapullos(scene, { matMuro, uLuz, sombras = false, ligero = 
     const n = uLuz.value;
     matLuz.emissiveIntensity = 0.3 + n * 2.6; matFibra.emissiveIntensity = n * 0.55; matPetalo.emissiveIntensity = n * 0.25;
   }
-  return { poner, armar, actualizar };
+  // las de pie (cuenco de caliza ~1.1 m): la cámara no se mete en ellas (13 dic 2026: en las galerías se quedaba adentro del tejido)
+  const obstaculos = () => lista.baja.map((m) => { const e = m.elements, h = Math.hypot(e[0], e[1], e[2]); return { x: e[12], z: e[14], y0: e[13], y1: e[13] + 1.15 * h, r: 0.3 * h }; });
+  return { poner, armar, actualizar, obstaculos };
 }
