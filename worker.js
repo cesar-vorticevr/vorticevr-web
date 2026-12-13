@@ -57,6 +57,7 @@ const ADMIN_SLUGS = new Set(["ejemplo"]); // only an admin can take these (the h
 // public file so the clients' links are not listed anywhere. A new one = one line in its group (path relative to the domain).
 const PERSONALIZADAS = [
   { grupo: "Clientes y proyectos a la medida", items: [
+    ["Holbox Mágico · Recorrido virtual 360", "recorridos/holbox-magico/"],
     ["Blunt Wrap · Portal de sabores", "ra/blunt-wrap/"],
     ["Blunt Wrap · Rose Cones", "ra/blunt-wrap/rose/"],
     ["Blunt Wrap · Strawberry Kiwi", "ra/blunt-wrap/strawberry-kiwi/"],
