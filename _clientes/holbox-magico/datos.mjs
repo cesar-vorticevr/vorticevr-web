@@ -27,11 +27,13 @@ for (const p of ps) {
   if (!ok.has(p.id)) continue;
   escenas[p.id] = { n: r1(p.north_angle), z: zona[p.id] || "", l: p.links.filter(l => ok.has(l.id)).map(l => [String(l.id), r1(((l.angle + p.north_angle) % 360 + 360) % 360)]) };
 }
+const geo = ps.filter(p => p.latlong), prom = k => +(geo.reduce((a, p) => a + p.latlong[k], 0) / geo.length).toFixed(6);
 const tour = {
   titulo: "Holbox Mágico",
   sub: "Beach club en Holbox, Quintana Roo",
   logo: "logo.jpg", color: "#e0157a",
   corto: "https://vorticevr.mx/holboxmagico", // link corto (CORTOS en worker.js)
+  mapa: { lat: prom("lat"), lng: prom("lng"), place: "ChIJ4ZwUNQCNTY8R1L23n7x9ZGA" }, // Ver en Google Maps: la ficha del negocio (Place ID de GoThru) o el centro de las fotos
   fotos: "p/",
   realce: { brillo: 1.04, contraste: 0.3, saturacion: 1.12, negro: 0.03 },
   inicio: { id: "45840153", h: 0, v: -5 },
