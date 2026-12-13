@@ -148,3 +148,7 @@ body.rv-limpio .rv-sup, body.rv-limpio .rv-dock, body.rv-limpio #rv-destinos, bo
 .rv-tarjetas { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
 .rv-pie { justify-content: center; margin: 4px auto 0; background: none; border: 0; backdrop-filter: none; width: max-content; }
 @media (max-width: 760px) { .rv-chips { flex-wrap: nowrap; } .rv-tarjetas { grid-template-columns: repeat(2, 1fr); } }
+
+/* la hoja de Lugares no cambia de tamaño ni de lugar al elegir una categoría (César) */
+#rv-hLugares { height: min(640px, calc(100vh - 120px - env(safe-area-inset-bottom))); }
+@media (max-width: 760px) { #rv-hLugares { height: 78vh; } }

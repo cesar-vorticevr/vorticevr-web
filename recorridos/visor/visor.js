@@ -344,7 +344,7 @@ export async function iniciar({ base = "./" } = {}) {
     if (opts.v != null) pitch = opts.v;
     actual = id;
     ponerPortales(id);
-    if (viejo && !opts.corte) remolino(opts.x ?? innerWidth / 2, opts.y ?? innerHeight * 0.7);
+    // sin destellos al cambiar de escena (César, 12 de diciembre de 2026: no le gustaron)
     // un paso corto: el lugar de antes se acerca un poco y se desvanece mientras el nuevo llega (sin zoom: no marea)
     const t0 = performance.now(), dur = viejo && !opts.corte ? 950 : 0;
     const dir = opts.rumbo != null && !quieto ? opts.rumbo * RAD : null;
