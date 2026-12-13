@@ -88,7 +88,7 @@ export function crearLuz({ renderer, scene, camera, alta }) {
     cielo(hor, medio, alto, dirSol, colSol, dt) {
       tEnv += dt;
       const cambio = Math.abs(hor.r - previo.hor.r) + Math.abs(hor.g - previo.hor.g) + Math.abs(hor.b - previo.hor.b) + previo.sol.distanceTo(dirSol);
-      if (tEnv < (renderer.xr.isPresenting ? 20 : 1) || cambio < 0.02) return;   // en VR casi no (cada rehecho cuesta un cuadro)
+      if (tEnv < (renderer.xr.isPresenting ? 90 : 1) || cambio < 0.02) return;   // en VR casi nunca (cada rehecho cuesta un cuadro y en el visor se notaba)
       tEnv = 0; previo.hor.copy(hor); previo.sol.copy(dirSol);
       uCielo.hor.value.copy(hor); uCielo.medio.value.copy(medio); uCielo.alto.value.copy(alto);
       uCielo.dirSol.value.copy(dirSol).normalize(); uCielo.colSol.value.copy(colSol);

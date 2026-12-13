@@ -9,7 +9,7 @@ import * as THREE from "three";
 export function crearRecorte({ ligero = false } = {}) {
   const K = ligero ? 0.03 : 0.022, MIN = ligero ? 26 : 34, PASO2 = 9;
   const grupos = [], vistos = new WeakSet(), v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  let tris = 0;
+  let tris = 0, f2 = 1;   // f2: factor de distancia al cuadrado (en VR se dibuja más cerca: cada cosa cuesta dos veces)
   function registrar(im) {
     vistos.add(im);
     if (im.userData.dinamico || im.count < 6) return;
@@ -42,7 +42,7 @@ export function crearRecorte({ ligero = false } = {}) {
       let j = 0, jl = 0; const AL = G.lj && G.lj.instanceMatrix.array;
       for (let i = 0; i < G.n; i++) {
         const dx = G.pos[i * 3] - p.x, dy = G.pos[i * 3 + 1] - p.y, dz = G.pos[i * 3 + 2] - p.z, d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > G.lim2[i]) continue;
+        if (d2 > G.lim2[i] * f2) continue;
         if (AL && d2 > G.cerca2) { for (let k = 0; k < 16; k++) AL[jl * 16 + k] = G.matsL[i * 16 + k]; jl++; continue; }
         if (j !== i || G.im.count !== G.n) { for (let k = 0; k < 16; k++) A[j * 16 + k] = G.mats[i * 16 + k]; if (C) { C[j * 3] = G.cols[i * 3]; C[j * 3 + 1] = G.cols[i * 3 + 1]; C[j * 3 + 2] = G.cols[i * 3 + 2]; } }
         j++;
@@ -72,9 +72,10 @@ export function crearRecorte({ ligero = false } = {}) {
     for (let i = piezas.length - 1; i >= 0; i--) {
       const P = piezas[i]; if (!P.o.parent) { piezas[i] = piezas[piezas.length - 1]; piezas.pop(); continue; }
       cs.copy(P.o.geometry.boundingSphere.center).applyMatrix4(P.o.matrixWorld);
-      const lejos = cs.distanceToSquared(p) > P.lim2;
+      const lejos = cs.distanceToSquared(p) > P.lim2 * f2;
       if (lejos) { P.o.layers.set(5); ocultas++; } else P.o.layers.set(0);
     }
   }
-  return { buscar: (scene) => { buscar(scene); buscarPiezas(scene); }, update: (p) => { update(p); updatePiezas(p); }, get piezas() { return piezas.length; }, get ocultas() { return ocultas; }, get grupos() { return grupos.length; }, get total() { return tris; }, get dibujados() { return dibujados; } };
+  const escala = (f) => { if (f * f === f2) return; f2 = f * f; px = 1e9; grupos.forEach((G) => { G.x = 1e9; }); };
+  return { escala, buscar: (scene) => { buscar(scene); buscarPiezas(scene); }, update: (p) => { update(p); updatePiezas(p); }, get piezas() { return piezas.length; }, get ocultas() { return ocultas; }, get grupos() { return grupos.length; }, get total() { return tris; }, get dibujados() { return dibujados; } };
 }

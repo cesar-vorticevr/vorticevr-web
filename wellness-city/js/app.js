@@ -90,8 +90,8 @@ const vr = crearVR({ renderer, scene, camera, yo, mundo, choca, marcas: MARCAS,
     solicitar: (m, p) => { metricas.clic("solicitar", m.id); return mandarTarjeta(m, p); },
     clic: (t, id) => metricas.clic(t, id),
   },
-  alEntrar: () => { cerrarModal(); panelGestos.hidden = true; aro.visible = false; viendo = null; activarAudio(); document.body.classList.add("en-vr"); distancias(); },
-  alSalir: () => { document.body.classList.remove("en-vr"); distancias(); cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.1; ajustar(); },
+  alEntrar: () => { cerrarModal(); panelGestos.hidden = true; aro.visible = false; viendo = null; activarAudio(); document.body.classList.add("en-vr"); distancias(); recorte.escala(0.6); },
+  alSalir: () => { document.body.classList.remove("en-vr"); distancias(); recorte.escala(1); cam.yaw = yo.g.rotation.y + Math.PI; cam.pitch = 0.1; ajustar(); },
 });
 const btnVR = document.createElement("button"); btnVR.id = "entrar-vr"; btnVR.className = "btn mirador vr-btn"; btnVR.hidden = true; btnVR.textContent = "Entrar en VR";
 document.body.appendChild(btnVR);
@@ -1516,7 +1516,11 @@ renderer.setAnimationLoop(cuadro);
   THREE.DefaultLoadingManager.onProgress = (u, l, t) => { listos = l; pedidos = Math.max(pedidos, t); };
   const pinta = setInterval(() => { const meta = pedidos ? Math.min(0.95, listos / pedidos) : 0.1; avance += (meta - avance) * 0.2; barra.style.transform = `scaleX(${avance.toFixed(3)})`; }, 100);
   const todo = Promise.all([vestido, mundo.arbol.listo, mundo.piezasListas, venados.listo, fauna.listo, mapaches.listo, palomas.listo, ...PERSONAJES.map((p) => personajes.cargar(p.id)), personajes.cargar("anfitriona")].map((p) => Promise.resolve(p).catch(() => null)));
-  Promise.race([todo, new Promise((r) => setTimeout(r, 30000))]).then(() => {
+  // con todo cargado se preparan de una vez los sombreadores de toda la escena (también lo que está lejos o escondido), bajo la
+  // pantalla de carga: si no, cada material nuevo se compila al verlo por primera vez y el cuadro se traba (en el visor de VR
+  // esos tirones se veían como parpadeos en blanco; 13 dic 2026)
+  const compilar = () => Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
+  Promise.race([todo, new Promise((r) => setTimeout(r, 30000))]).then(compilar).then(() => {
     barra.style.transform = "scaleX(1)";
     setTimeout(() => {
       clearInterval(giro); clearInterval(pinta);

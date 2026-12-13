@@ -20,7 +20,7 @@ import { XRControllerModelFactory } from "three/addons/webxr/XRControllerModelFa
 import { XRHandModelFactory } from "three/addons/webxr/XRHandModelFactory.js";
 import { dibujarProducto } from "./mundo.js";
 
-const GIRO = Math.PI / 6, ALCANCE = 30, OJOS = 1.62, ESCALA_VR = 0.85;
+const GIRO = Math.PI / 6, ALCANCE = 30, OJOS = 1.62, ESCALA_VR = 0.75;
 const PW = 1280, PH = 800, PANEL_W = 0.96, PANEL_H = PANEL_W * PH / PW;
 const ORO = "#c9a25a", TINTA = "#2f2721", CREMA = "#fffaf1";
 
@@ -61,12 +61,13 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
   };
   vr.entrar = async () => {
     if (sesion || !navigator.xr) return;
-    sesion = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking", "layers"] }).catch((e) => { sesion = null; throw e; });
+    sesion = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"] }).catch((e) => { sesion = null; throw e; });
     sesion.addEventListener("end", salio);
     try { renderer.xr.setFoveation(1); } catch {}
     // un poco menos de resolución que la nativa del visor: dibuja dos veces (un ojo cada una) y si no llega a 72 cuadros parpadea
     renderer.xr.setFramebufferScaleFactor(ESCALA_VR);
     await renderer.xr.setSession(sesion);
+    try { sesion.updateTargetFrameRate?.(72).catch(() => {}); } catch {}   // 72 por segundo: el mínimo del Quest, el que más aguanta
     vr.activo = true; giro = yo.g.rotation.y + Math.PI; alto = null; tCalibra = 0.6; cabezaAntes = false; menu.cerrar();
     yo.g.visible = false;
     alEntrar?.();
