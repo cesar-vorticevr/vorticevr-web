@@ -33,9 +33,12 @@ const img = (id, h) => r1((((h - (byId[id]?.north_angle || 0)) % 360) + 360) % 3
 for (const g of menu) for (const it of g.items || [g]) it.h = img(it.id, it.h);
 const tour = {
   titulo: "Hotel Tabasco Inn",
+  sub: "Recorre sus habitaciones, salones, restaurante y terraza", // texto de la entrada
+  logo: "logo.jpg", color: "#3f8a17", // color del QR para imprimir
   corto: "https://vorticevr.mx/tabascoinn", // link corto (CORTOS en worker.js)
   inicio: { id: "44839731", h: img(44839731, 351.14), v: 4.72 },
-  whatsapp: { tel: "529934740594", msg: "¡Bienvenido a Tabasco Inn! Disfruta este recorrido virtual por nuestras instalaciones. Si deseas reservar, escríbenos por WhatsApp." },
+  whatsapp: { tel: "529934740594", msg: "¡Bienvenido a Tabasco Inn! Disfruta este recorrido virtual por nuestras instalaciones. Si deseas reservar, escríbenos por WhatsApp.", boton: "Reservar", reservar: "Hola, vi el recorrido virtual del hotel y quiero información para reservar." },
+  guia: ["Exterior", "Recepción", "Junior Suite", "Gran Salón 1", "Restaurante", "Lungo cafetería", "Terraza"], // recorrido guiado
   menu, escenas,
 };
 fs.mkdirSync(process.argv[2], { recursive: true });
