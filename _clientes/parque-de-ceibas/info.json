@@ -1,0 +1,104 @@
+{
+ "codigo": "F1hK1xj6Fc",
+ "link": "https://tourmkr.com/F1hK1xj6Fc",
+ "fuente": "editor de GoThru (el link público dice Not Subscribed)",
+ "user": 43627,
+ "tour": 639117,
+ "mod": 3412359,
+ "carpeta": "12715034464263841448",
+ "titulo": "Fraccionamiento Parque de Ceibas",
+ "inicio": {
+  "id": "44874122",
+  "h": 310.62,
+  "v": -16.41
+ },
+ "menu": [
+  {
+   "g": "Exterior",
+   "items": [
+    {
+     "n": "Exterior",
+     "id": "44874136",
+     "h": 322.75,
+     "v": 9.61
+    },
+    {
+     "n": "Alberca",
+     "id": "44874138",
+     "h": 12.07,
+     "v": -21.94
+    }
+   ]
+  },
+  {
+   "g": "Planta baja",
+   "items": [
+    {
+     "n": "Estudio",
+     "id": "44874139",
+     "h": 357.97,
+     "v": -40.75
+    },
+    {
+     "n": "Sala",
+     "id": "44874124",
+     "h": 270.03,
+     "v": -28.15
+    },
+    {
+     "n": "Comedor",
+     "id": "44874126",
+     "h": 42.04,
+     "v": -29.89
+    },
+    {
+     "n": "Cocina",
+     "id": "44874127",
+     "h": 180.53,
+     "v": -24.97
+    },
+    {
+     "n": "Cuarto de lavado",
+     "id": "44874092",
+     "h": 324.98,
+     "v": -29.13
+    }
+   ]
+  },
+  {
+   "g": "Planta alta",
+   "items": [
+    {
+     "n": "Recámara principal",
+     "id": "44874114",
+     "h": 283.06,
+     "v": -14.79
+    },
+    {
+     "n": "Recámara 1",
+     "id": "44874104",
+     "h": 7.83,
+     "v": -11.26
+    },
+    {
+     "n": "Recámara 2",
+     "id": "44874099",
+     "h": 12.3,
+     "v": -14.37
+    }
+   ]
+  }
+ ],
+ "whatsapp": {
+  "tel": "529931210818",
+  "msg": "¡Bienvenidos a la casa de sus sueños! Abre el chat para agendar una cita...",
+  "boton": "Agendar cita"
+ },
+ "links": [
+  {
+   "n": "Ubicación en Google Maps",
+   "u": "https://maps.app.goo.gl/GEzZbyhr1kTDpj496"
+  }
+ ],
+ "logo": "https://img.gothru.org/43627/12715034464263841448/overlay/assets/20250319182254.CqljDw.jpg"
+}

@@ -22,6 +22,13 @@ const base = path.resolve(carpeta), lista = [];
 const archivo = path.join(os.tmpdir(), `subir-${nombre}.json`);
 fs.writeFileSync(archivo, JSON.stringify(lista));
 console.log(lista.length, "archivos →", `recorridos/${nombre}/`);
-const r = spawnSync("npx", ["-y", "wrangler@4", "r2", "bulk", "put", "vorticevr-ar", "--remote", "--filename", archivo,
-  "--content-type", "image/jpeg", "--concurrency", "20", "--force"], { stdio: "inherit", shell: true });
+// R2 a veces responde 502 a media subida: se reintenta hasta 3 veces (subir de nuevo lo mismo no daña nada)
+let r;
+for (let i = 1; i <= 3; i++) {
+  r = spawnSync("npx", ["-y", "wrangler@4", "r2", "bulk", "put", "vorticevr-ar", "--remote", "--filename", archivo,
+    "--content-type", "image/jpeg", "--concurrency", "20", "--force"], { stdio: "inherit", shell: true });
+  if (r.status === 0) break;
+  console.error(`Falló la subida (intento ${i} de 3)`);
+}
+if (r.status !== 0) console.error("NO SE SUBIÓ COMPLETO");
 process.exit(r.status ?? 1);

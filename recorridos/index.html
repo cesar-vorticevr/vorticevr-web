@@ -24,7 +24,9 @@
 </script>
 <style>
 /* "Recorridos virtuales": los recorridos 360 de Vórtice VR (cada uno vive en /recorridos/<nombre>/) y la invitación a pedir uno.
-   Tarjeta nueva = un <a class="tour"> en #lista con su portada (1200 × 630, /recorridos/<nombre>/portada.jpg). */
+   La lista sale de GET /api/recorridos (RECORRIDOS en worker.js): las tarjetas escritas aquí son para los buscadores y se
+   reemplazan al cargar. Con sesión de admin salen también los privados, con el botón Hacer público / privado.
+   Recorrido nuevo = una línea en RECORRIDOS (y su portada de 1200 × 630, /recorridos/<nombre>/portada.jpg). */
 :root{--void:#05020b;--line:rgba(210,184,255,.16);--line2:rgba(210,184,255,.38);--vortex:#8b3fd6;--lav:#d2b8ff;--ink:#f4eeff;--mute:#b3a4d2;--sun:#ffbe55;
   --fd:"Sora",system-ui,sans-serif;--fb:"IBM Plex Sans",system-ui,sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
@@ -72,6 +74,13 @@ h2{font:700 clamp(1.8rem,4vw,2.6rem)/1.08 var(--fd);margin:0 0 10px}
 .tour .by{color:var(--mute);font-size:.92rem}
 .tour .tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
 .tour .tags span{font-size:.76rem;color:var(--lav);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+/* solo con sesión de admin: el estado y el botón público / privado */
+.tour.priv{opacity:.72;border-style:dashed}
+.tour .est{position:absolute;right:14px;top:14px;font:700 .66rem var(--fd);letter-spacing:.12em;border-radius:999px;padding:6px 11px;background:rgba(5,2,11,.8);backdrop-filter:blur(4px)}
+.tour .est.si{color:#7dffb0}.tour .est.no{color:#ff9a9a}
+.tour .tog{all:unset;cursor:pointer;display:inline-block;margin:12px 0 0 12px;font:600 .72rem var(--fd);letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:7px 13px;border:1px solid var(--line2);color:var(--ink);background:rgba(20,9,40,.7)}
+.tour .tog:hover{border-color:var(--sun);color:var(--sun)}
+.tour .tog[disabled]{opacity:.5;cursor:wait}
 .tour .go{display:inline-block;margin-top:10px;font:600 .74rem var(--fd);letter-spacing:.16em;text-transform:uppercase;color:var(--sun)}
 .pronto{display:grid;place-items:center;text-align:center;border:1px dashed var(--line2);border-radius:20px;padding:30px 24px;color:var(--mute);min-height:240px}
 .pronto b{display:block;color:var(--ink);font:600 1.15rem var(--fd);margin-bottom:6px}
@@ -168,6 +177,41 @@ footer img{height:24px}
 const ph=document.querySelector(".hero>.ph");
 const vuelta=()=>ph.style.setProperty("--vuelta",-4.5*ph.offsetHeight+"px");
 vuelta(); addEventListener("resize",vuelta);
+// la lista de recorridos (y, con sesión de admin, el botón público / privado en cada uno)
+(async()=>{
+  const lista=document.getElementById("lista"), pronto=lista.querySelector(".pronto");
+  let ses=null; try{ses=JSON.parse(localStorage.getItem("vvr-sesion")||"null")}catch(e){}
+  const H=ses&&ses.token?{Authorization:"Bearer "+ses.token}:{};
+  let d; try{ d=await (await fetch("/api/recorridos",{headers:H,cache:"no-store"})).json(); }catch(e){ return; }
+  if(!d||!Array.isArray(d.recorridos)) return;
+  const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+  lista.querySelectorAll("a.tour").forEach(a=>a.remove());
+  for(const r of d.recorridos){
+    const a=document.createElement("a"); a.className="tour rv in"+(r.publico?"":" priv"); a.href=r.s+"/";
+    a.innerHTML=`<div class="ph"><img src="${r.s}/portada.jpg" alt="${esc(r.alt)}" loading="lazy"><span class="b360">360° · ${r.n} ESCENAS</span>${d.admin?`<span class="est ${r.publico?"si":"no"}">${r.publico?"PÚBLICO":"PRIVADO"}</span>`:""}<span class="logo" style="background-image:url(${r.s}/logo.jpg)"></span></div>
+      <div class="tx"><h3>${esc(r.t)}</h3><div class="by">${esc(r.by)}</div>
+      ${r.tags.length?`<div class="tags">${r.tags.map(t=>`<span>${esc(t)}</span>`).join("")}</div>`:""}
+      <span class="go">Entrar al recorrido →</span>${d.admin?`<button class="tog">${r.publico?"Hacer privado":"Hacer público"}</button><button class="tog emb">Copiar código para incrustar</button>`:""}</div>`;
+    const e=a.querySelector(".emb");
+    if(e) e.onclick=async ev=>{
+      ev.preventDefault(); ev.stopPropagation();
+      const code=`<iframe src="https://vorticevr.mx/recorridos/${r.s}/" width="100%" height="600" style="border:0;border-radius:12px" allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking" allowfullscreen loading="lazy" title="${esc(r.t)} · Recorrido virtual 360"></iframe>`;
+      try{ await navigator.clipboard.writeText(code); e.textContent="✓ Copiado"; }catch(_){ prompt("Copia este código:",code); }
+      setTimeout(()=>e.textContent="Copiar código para incrustar",2200);
+    };
+    const b=a.querySelector(".tog:not(.emb)");
+    if(b) b.onclick=async ev=>{
+      ev.preventDefault(); ev.stopPropagation(); b.disabled=true;
+      try{
+        const j=await (await fetch("/api/recorridos/"+r.s,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify({publico:!r.publico})})).json();
+        if(j.ok){ r.publico=j.publico; a.classList.toggle("priv",!r.publico); const e=a.querySelector(".est"); e.className="est "+(r.publico?"si":"no"); e.textContent=r.publico?"PÚBLICO":"PRIVADO"; b.textContent=r.publico?"Hacer privado":"Hacer público"; }
+        else alert(j.error||"No se pudo cambiar.");
+      }catch(e){ alert("No se pudo cambiar. Revisa tu conexión."); }
+      b.disabled=false;
+    };
+    lista.insertBefore(a,pronto);
+  }
+})();
 const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }),{threshold:.12});
 document.querySelectorAll(".rv").forEach(el=>io.observe(el));
 </script>

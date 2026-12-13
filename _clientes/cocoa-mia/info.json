@@ -1,0 +1,47 @@
+{
+ "codigo": "F1qkskYzQd",
+ "link": "https://tourmkr.com/F1qkskYzQd",
+ "fuente": "editor de GoThru (el link público dice Not Subscribed)",
+ "user": 43627,
+ "tour": 625304,
+ "mod": 3398913,
+ "carpeta": "6657627234432509175",
+ "titulo": "Cocoa Mía",
+ "inicio": {
+  "id": "44651112",
+  "h": 0,
+  "v": 0
+ },
+ "menu": [
+  {
+   "n": "Exterior",
+   "id": "44651112",
+   "h": 0.49,
+   "v": -2.91
+  },
+  {
+   "g": "Interior",
+   "items": [
+    {
+     "n": "Planta baja",
+     "id": "44651111",
+     "h": 345.01,
+     "v": -10.48
+    },
+    {
+     "n": "Planta alta",
+     "id": "44651116",
+     "h": 356.16,
+     "v": -12.36
+    }
+   ]
+  }
+ ],
+ "whatsapp": {
+  "tel": "529934861002",
+  "msg": "¡Bienvenido a Cocoa Mía!\n¿Te gustaría reservar este espacio para un evento?",
+  "boton": "Reservar"
+ },
+ "links": [],
+ "logo": "https://img.gothru.org/43627/6657627234432509175/overlay/assets/20250216225806.P1TXyO.jpg"
+}
