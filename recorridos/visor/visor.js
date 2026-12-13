@@ -520,7 +520,8 @@ export async function iniciar({ base = "./" } = {}) {
     if (on) { addEventListener("deviceorientation", orientacion); parar(); } else removeEventListener("deviceorientation", orientacion);
     return on;
   }
-  if (puedeGiro) { $("rv-bMover").hidden = false; $("rv-op").hidden = false; }
+  // el giroscopio empieza apagado (César: con el dedo es más fácil); se prende con Mover en la barra
+  if (puedeGiro) $("rv-bMover").hidden = false;
   $("rv-bMover").onclick = async () => { const on = await encenderGiro(!giro.on); avisar(on ? "Mueve el celular para mirar alrededor" : "Arrastra con el dedo para mirar", 2200); };
 
   // giro automático: se detiene al tocar y vuelve a los 45 s sin tocar
