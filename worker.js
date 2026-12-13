@@ -60,6 +60,7 @@ const ADMIN_SLUGS = new Set(["ejemplo"]); // only an admin can take these (the h
 const PERSONALIZADAS = [
   { grupo: "Clientes y proyectos a la medida", items: [
     ["Holbox Mágico · Recorrido virtual 360", "recorridos/holbox-magico/"],
+    ["Casa Luhá · Recorrido virtual 360", "recorridos/casa-luha/"],
     ["Blunt Wrap · Portal de sabores", "ra/blunt-wrap/"],
     ["Blunt Wrap · Rose Cones", "ra/blunt-wrap/rose/"],
     ["Blunt Wrap · Strawberry Kiwi", "ra/blunt-wrap/strawberry-kiwi/"],
@@ -131,6 +132,7 @@ export default {
 const CORTOS = {
   tabascoinn: "/recorridos/tabasco-inn/",
   holboxmagico: "/recorridos/holbox-magico/",
+  casaluha: "/recorridos/casa-luha/",
 };
 
 async function route(request, env, ctx) {

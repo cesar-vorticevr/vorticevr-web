@@ -31,6 +31,7 @@ for (const p of ps) {
 }
 const img = (id, h) => r1((((h - (byId[id]?.north_angle || 0)) % 360) + 360) % 360);
 for (const g of menu) for (const it of g.items || [g]) it.h = img(it.id, it.h);
+const geo = ps.filter(p => p.latlong), prom = k => +(geo.reduce((a, p) => a + p.latlong[k], 0) / geo.length).toFixed(6);
 const tour = {
   titulo: "Hotel Tabasco Inn",
   sub: "Recorre sus habitaciones, salones, restaurante y terraza", // texto de la entrada
@@ -38,6 +39,7 @@ const tour = {
   corto: "https://vorticevr.mx/tabascoinn", // link corto (CORTOS en worker.js)
   inicio: { id: "44839731", h: img(44839731, 351.14), v: 4.72 },
   whatsapp: { tel: "529934740594", msg: "¡Bienvenido a Tabasco Inn! Disfruta este recorrido virtual por nuestras instalaciones. Si deseas reservar, escríbenos por WhatsApp.", boton: "Reservar", reservar: "Hola, vi el recorrido virtual del hotel y quiero información para reservar." },
+  mapa: { lat: prom("lat"), lng: prom("lng"), place: "ChIJW5k9KT3Y7YURc_16rJF90Eg" }, // Ver en Google Maps: la ficha del negocio (Place ID de GoThru) o el centro de las fotos
   fotos: "e/", // el visor nuevo usa las fotos editadas (sin personas ni la cámara), en R2 recorridos/tabasco-inn/editadas/
   realce: { brillo: 1.06, contraste: 0.35, saturacion: 1.2, negro: 0.04 }, // color de las fotos en el visor (?realce=0 lo apaga)
   guia: ["Exterior", "Recepción", "Junior Suite", "Gran Salón 1", "Restaurante", "Lungo cafetería", "Terraza"], // recorrido guiado
