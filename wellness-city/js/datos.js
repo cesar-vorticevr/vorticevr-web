@@ -10,6 +10,14 @@ export const EVENTOS = [
   { h: 20.5, titulo: "Concierto bajo las estrellas", lugar: "Auditorio", marca: "luna" },
 ];
 
+// Fiestas con DJ en las terrazas de las marcas (13 dic 2026, César: "en algunas terrazas puedan programar al DJ para que haga fiesta").
+// De EJEMPLO. horas: [desde, hasta) en hora de México, todos los días. playlist: archivos de audio de la marca (MP3 con licencia
+// para uso público), [{ url, dur }]; sin ella suena la mezcla del Summit (js/musica.js). ?fiesta las prende todas para probar.
+export const FIESTAS = [
+  { marca: "bosque", dj: "DJ Niebla", horas: [[12, 15], [19, 23]], playlist: null },
+  { marca: "miel", dj: "DJ Colmena", horas: [[16, 19], [21, 24]], playlist: null },
+];
+
 export const ARREGLOS = {
   tienda: { nombre: "Tienda", izq: "vitrina", der: "galeria", desc: "Vitrina de productos y galería de imágenes" },
   videos: { nombre: "Vitrina y videos", izq: "vitrina", der: "videos", desc: "Vitrina de productos y una pared de videos" },

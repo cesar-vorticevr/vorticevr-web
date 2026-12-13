@@ -2,13 +2,11 @@
 // Modelo de Meshy con esqueleto y animaciones hechas en Blender (tools/venado-rig.py): Quieto, Caminar, Trotar, Pastar, Echarse, Echado.
 // En celular se usa modelos/cel/venado.glb (7k triángulos, texturas de 512 px). Si no carga, simplemente no hay venados.
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { nuevoCargador } from "./cargador.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 import { mover } from "./gente.js";
 
-const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
-const cargador = new GLTFLoader().setDRACOLoader(draco);
+const cargador = nuevoCargador();   // Draco y texturas KTX2 (cargador.js)
 const VEL = { Caminar: 0.75, Trotar: 2.3 };          // m/s
 const RITMO = { Caminar: 1.3, Trotar: 1.5 };         // velocidad del clip para que no resbalen las patas
 const azar = (a, b) => a + Math.random() * (b - a);

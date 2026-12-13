@@ -3,13 +3,11 @@
 // y se apartan si te acercas) y tortugas marinas verdes que nadan cerca de la playa y el muelle y a veces suben a respirar.
 // Modelos de Meshy con esqueleto hecho en Blender (tools/flamenco-rig.py, tools/tortuga-rig.py). En celular, modelos/cel/.
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { nuevoCargador } from "./cargador.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 import { COSTA, MAR, altura, orilla } from "./mundo.js";
 
-const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
-const cargador = new GLTFLoader().setDRACOLoader(draco);
+const cargador = nuevoCargador();   // Draco y texturas KTX2 (cargador.js)
 const azar = (a, b) => a + Math.random() * (b - a);
 const difAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SUR = Math.PI / 2;

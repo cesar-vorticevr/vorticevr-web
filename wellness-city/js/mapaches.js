@@ -5,13 +5,11 @@
 // Modelo de Meshy con esqueleto y animaciones de tools/mapache-rig.py: Quieto, Caminar, Correr, Olfatear, Pararse (de 4 a 2 patas,
 // una vez), Parado (en 2 patas), Trepar y Jugar. Para trepar se gira el animal entero 90° con la panza hacia el tronco.
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { nuevoCargador } from "./cargador.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 import { mover, choca } from "./gente.js";
 
-const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
-const cargador = new GLTFLoader().setDRACOLoader(draco);
+const cargador = nuevoCargador();   // Draco y texturas KTX2 (cargador.js)
 const VEL = { Caminar: 0.55, Correr: 2.7, Trepar: 0.55 };           // m/s
 const RITMO = { Caminar: 1.0, Correr: 1.0, Trepar: 1.0 };            // velocidad del clip para que no resbalen las patas
 const azar = (a, b) => a + Math.random() * (b - a);

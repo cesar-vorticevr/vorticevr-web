@@ -37,7 +37,7 @@ export function textos(e, tz = tuZona()) {
   return { ...e, vivo: e.t <= ahora && ahora < e.t + DURA,
     diaMx: dMx === hoyMx ? "Hoy" : dMx === mananaMx ? "Mañana" : cap(diaCorto(d, TZ_MX)), diaLargo: cap(dMx),
     horaMx: hora(d, TZ_MX), tuHora: mismaHora(tz) ? null : `${hora(d, tz)}${dia(d, tz) !== dMx ? ` del ${diaCorto(d, tz)}` : ""}`, tuCiudad: ciudad(tz),
-    lugarTxt: escenario ? "Auditorio y escenario chico" : e.lugar, transmite: escenario };
+    lugarTxt: escenario ? "Auditorio WBS y Escenario Wellness" : e.lugar, transmite: escenario };
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 

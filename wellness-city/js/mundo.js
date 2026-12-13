@@ -9,8 +9,7 @@
 //            muelle de llegada y las pantallas de patrocinadores; al este, el escenario chico con cojines. Jardines hasta la orilla (COSTA).
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { nuevoCargador } from "./cargador.js";
 import { ARREGLOS } from "./datos.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
@@ -70,7 +69,7 @@ function luzLocal(mt, det = null) {
 // medio ancho de afuera) a cada altura (fracción del alto). Arriba cierra en 0.76.
 const HUECO_ARCO = [[0, 0.721], [0.08, 0.726], [0.21, 0.721], [0.29, 0.716], [0.33, 0.709], [0.38, 0.695], [0.42, 0.679], [0.46, 0.659],
   [0.5, 0.633], [0.54, 0.598], [0.58, 0.562], [0.63, 0.51], [0.67, 0.453], [0.71, 0.392], [0.75, 0.283], [0.76, 0]];
-const cargador = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/"));
+const cargador = nuevoCargador();   // Draco y texturas KTX2 (cargador.js)
 export const R = { isla: 20, agua: 30, paseo: 58, frente: 66, seto: 90 };
 const RAD = Math.PI / 180;
 // Lámparas de Meshy (9 dic 2026, las 4 del concepto aprobado por César, docs/meshy/mundo-wc/lamparas/): a vaina, b nido, c raíces,
@@ -434,6 +433,14 @@ export const GAL = { paso: 6 * RAD, ancho: 9 * RAD, rIn: 61.0, rOut: 74.4, alto:
   centros: [[-90 * RAD, "Galería del norte"], [0, "Galería del oriente"], [180 * RAD, "Galería del poniente"]] };
 // los pabellones Pro con terraza (pabellonTerraza): 3 a cada lado de la entrada sur y uno en cada hueco del norte, entre galerías.
 // deck: la terraza en metros del local (x a cada lado, z de atrás al frente); esc: la escalinata (x del costado, z de abajo a arriba).
+// Pistas con DJ (13 dic 2026, César: "espacios con un DJ para que siempre haya música"; js/musica.js): el Beach Club en la playa,
+// a la izquierda del muelle, y el Jardín del sonido en el claro del poniente, junto al mar. r: el aro de luz que marca el límite.
+// llegar: dónde te deja «Ir a» (desde el centro de la pista). playlist: archivos de audio; sin ella suena la mezcla del Summit.
+export const PISTAS = [
+  { id: "beach", nombre: "Beach Club", x: -30, z: 127, r: 9, llegar: [9, -5.5], dj: "hombre-corea", playlist: null },
+  { id: "sonido", nombre: "Jardín del sonido", x: -101, z: 0, r: 8, llegar: [0, 10.5], dj: "mujer-nigeria", playlist: null },
+];
+const enPista = (x, z, m = 0) => PISTAS.some((P) => Math.hypot(x - P.x, z - P.z) < P.r + m);
 export const TERR = { angulos: [42.5, 58.5, 74.5, 105.5, 121.5, 137.5, -45, -135].map((g) => g * RAD), y: 6.0, deck: { x: 6.5, z0: -3.9, z1: 4.4 }, esc: { x0: 6.7, x1: 8.5, z0: 6.4, z1: -1.5 } };   // y 6.0: arriba de lo que asoma del local (se veían rayas)
 GAL.angulos = GAL.centros.flatMap(([c]) => [-1, 1].flatMap((s) => [0, 1, 2].map((i) => c + s * (GAL.paso + (i + 0.5) * GAL.ancho))));
 function lugares() {
@@ -502,6 +509,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function pantalla(padre, ancho, x, y, z, datos) {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 288;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    // (13 dic 2026) sin mipmaps: se suben hasta 12 veces por segundo y cada vez se rehacían (25 % más memoria y tiempo)
+    tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, (ancho * 9) / 16), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     m.position.set(x, y, z); padre.add(m);
     const pt = { mesh: m, cv, g: cv.getContext("2d"), tex, ...datos };
@@ -690,8 +699,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   function plantas(padre, lista, { sombra = true } = {}) {
     const porTipo = {}; lista.forEach((p) => (porTipo[p.tipo] ||= []).push(p));
     Object.entries(porTipo).forEach(([tipo, items]) => {
-      cargasFachada.push(cargador.loadAsync(new URL(`../modelos/${ligero ? "cel/" : ""}plantas/${PLANTAS[tipo]}.glb`, import.meta.url).href).then((gltf) => {
+      const url = (s) => new URL(`../modelos/${ligero ? "cel/" : ""}plantas/${PLANTAS[tipo]}${s}.glb`, import.meta.url).href;
+      // (13 dic 2026) la pachira trae versión lejana (~2 mil triángulos contra 24 mil): rendimiento.js cambia de una a otra por distancia
+      const lejos = tipo === "pachira" ? cargador.loadAsync(url("-lejos")).catch(() => null) : Promise.resolve(null);
+      cargasFachada.push(Promise.all([cargador.loadAsync(url("")), lejos]).then(([gltf, gLejos]) => {
         gltf.scene.updateMatrixWorld(true);
+        const deLejos = {}; if (gLejos) { gLejos.scene.updateMatrixWorld(true); gLejos.scene.traverse((o) => { if (o.isMesh) deLejos[o.name] = o; }); }
         const vers = {};
         gltf.scene.traverse((o) => { if (o.isMesh) { const l = (o.name.match(/_([a-z])(?:[._]d+)?$/) || [, "a"])[1]; (vers[l] ||= []).push(o); } });
         const letras = Object.keys(vers).sort(), porVer = {};
@@ -709,6 +722,14 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
               im.setMatrixAt(k, m4);
             });
             im.castShadow = sombras && sombra; im.receiveShadow = sombras; im.computeBoundingSphere(); padre.add(im);
+            const ol = deLejos[o.name];
+            if (ol) {
+              const lj = new THREE.InstancedMesh(ol.geometry, ol.material, ps.length); lj.count = 0; lj.userData.dinamico = true;
+              if (ol.material.metalnessMap) ol.material.metalness = 0;
+              ps.forEach((p, k) => { m4.compose(v.set(p.x, p.y || 0, p.z), q.setFromEuler(e.set(0, p.ry ?? k * 2.4, 0)), sc.setScalar(p.e || 1)).multiply(ajuste).multiply(ol.matrixWorld); lj.setMatrixAt(k, m4); });
+              lj.castShadow = false; lj.receiveShadow = sombras; lj.count = ps.length; lj.computeBoundingSphere(); lj.count = 0; padre.add(lj);   // la esfera con todas (con count 0 saldría vacía)
+              im.userData.lejos = lj;
+            }
           });
         });
       }).catch(() => {}));
@@ -771,6 +792,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const geoLuz = new THREE.PlaneGeometry(wL - 0.06, dL - 0.06).rotateX(-Math.PI / 2);
     const im = instanciar(geoLuz, matLuzP, luces, false);
     im.renderOrder = 2; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(luces.length * 3), 3);
+    im.userData.dinamico = true;   // rendimiento.js: no recortar (color por índice)
     Object.assign(luzPuente, { n: luces.length, NT, paso, val: new Float32Array(luces.length), im, base: -1 });
   }
   // enciende la losa que pisa cada quien (tú y los cuerpos que andan cerca de los puentes)
@@ -843,7 +865,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const tierra = new THREE.ShapeGeometry(cap(largo - 0.22, W - 0.22), 14); { const u = tierra.attributes.uv, q = tierra.attributes.position; for (let k = 0; k < u.count; k++) u.setXY(k, q.getX(k) / 0.9, q.getY(k) / 0.9); }
     tierra.rotateX(-Math.PI / 2).translate(0, 0.64, 0);   // encima de la tapa del cuerpo (que llega a 0.62)
     const pts = cap(largo - 0.06, W - 0.06).getSpacedPoints(80).map((q) => new THREE.Vector3(q.x, 0.63, -q.y));
-    const filete = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.03, 6, true);
+    const filete = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 72, 0.03, 4, true);   // (13 dic 2026) antes 120 × 6: 1,440 triángulos por jardinera
     const r2 = { cuerpo, tierra, filete }; geoJard.set(largo, r2); return r2;
   }
   function jardinera(g, x, z, largo, ry) {
@@ -2341,7 +2363,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     const spotCentro = spotG.localToWorld(new THREE.Vector3(0, 0, -5));
     const spotCojines = cojines.map((c) => spotG.localToWorld(new THREE.Vector3(c.x, 0, c.z)));
     const spotMira = spotG.localToWorld(new THREE.Vector3(0, E.py, -7.25)), spotNormal = spotG.localToWorld(new THREE.Vector3(0, E.py, -6.25)).sub(spotMira).normalize();
-    const ls = spotG.localToWorld(new THREE.Vector3(0, E.py + (E.pw * 9) / 32 + E.pw * 0.27 + 1.6, -7.6)); letrero("🎶  Escenario chico", ls.x, ls.y, ls.z, 6);
+    const ls = spotG.localToWorld(new THREE.Vector3(0, E.py + (E.pw * 9) / 32 + E.pw * 0.27 + 1.6, -7.6)); letrero("Escenario Wellness", ls.x, ls.y, ls.z, 6);
     return { spotG, sp, pantSpot, spotCentro, spotCojines, spotMira, spotNormal };
   }
 
@@ -2548,6 +2570,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if (Math.abs(x) < 10 || Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1 + 9 || (Math.abs(x) < AUD.r1 + 4 && z < AUD.z)) continue;
       if (Math.hypot(x - sp.x, z - sp.z) < 15 || (z > 86 && z < 112 && Math.abs(x) < 66)) continue;
       if (JARDINES.some((j) => Math.hypot(x - j.r * Math.cos(j.a), z - j.r * Math.sin(j.a)) < j.rj + 2.5)) continue;
+      if (enPista(x, z, 6)) continue;
       const cerca = r > arena - 9, tira = rnd(), tipo = cerca ? (tira < 0.55 ? "uva" : "palma") : tira < 0.22 ? "ceiba" : tira < 0.85 ? "palma" : "uva";
       const e = tipo === "ceiba" ? 0.8 + rnd() * 0.5 : 0.75 + rnd() * 0.5, y = altura(x, z);
       m4.compose(v.set(x, y - 0.05, z), q.setFromEuler(eu.set(tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0, rnd() * 6.28, tipo === "palma" ? (rnd() - 0.5) * 0.25 : 0)), s.set(e, e, e));
@@ -2566,6 +2589,7 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       if (z > 88 && z < 112 && Math.abs(x) > 14 && Math.abs(x) < 66) continue;
       if (Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1 + 6 || Math.hypot(x - sp.x, z - sp.z) < 15) continue;
       if (JARDINES.some((j) => Math.hypot(x - j.r * Math.cos(j.a), z - j.r * Math.sin(j.a)) < j.rj + 4)) continue;
+      if (enPista(x, z, 5)) continue;
       if (PENDONES.some(([px, pz]) => Math.hypot(x - px, z - pz) < 4) || enPlaya.some((p) => Math.hypot(x - p.x, z - p.z) < 5.5)) continue;
       enPlaya.push({ x, z });
       palmas.poner(x, altura(x, z), z, { ry: -a + (rnd() - 0.5) * 0.6, variante: rnd() < 0.5 ? 1 : 2 });
@@ -2593,11 +2617,12 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
       const p = enAng(100, i * 15 * RAD);
       if (Math.hypot(p.x - AUD.x, p.z - AUD.z) < AUD.r1 + 6 || Math.abs(p.x) < 8 || Math.hypot(p.x - sp.x, p.z - sp.z) < 12) continue;
       if (JARDINES.some((j) => Math.abs(difAng(j.a, i * 15 * RAD)) < 8 * RAD)) continue;   // no frente a un gran pabellón
+      if (enPista(p.x, p.z, 3)) continue;
       con("b", 3.2)(p);
     }
     // de noche: el tejido y el oro de la lámpara brillan (luzLampara), un halo donde va la luz y un charco de luz en el piso
     const n = pos.length, halo = new Float32Array(n * 3), m4 = new THREE.Matrix4();
-    const charco = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texBrillo("#ffb866"), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }), n);
+    const charco = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texBrillo("#ffb866"), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }), n); charco.userData.dinamico = true;
     pos.forEach((p, k) => {
       p.y = p.y ?? altura(p.x, p.z); p.ry = Math.atan2(p.x, p.z);
       if (p.t === "b") pon(`lampara-${p.t}`, scene, p.x, p.y, p.z, { h: p.h, ry: p.ry });
@@ -2705,6 +2730,8 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   });
   const grupos = new Map(), fijos = [];
   scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.userData.est) fijos.push(o); });
+  // una pieza por material para toda la isla (13 dic 2026: se probó partir por cuadros de 60 y 120 m; bajan los triángulos pero suben
+  // los dibujos, y en tarjetas integradas pesan más los dibujos)
   fijos.forEach((o) => { const k = o.material.uuid + (o.userData.muro ? "|m" : ""); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(o); });
   for (const [k, lista] of grupos) {
     let geos = lista.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld));
@@ -2738,9 +2765,10 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
     if (r < R.isla + 0.5) return { id: "isla", nombre: "Árbol de la vida" };
     if (r < R.agua) return { id: "puente", nombre: z < 0 ? "Puente de las ramas" : "Puente de las raíces" };
     if (r < R.seto) return { id: "anillo", nombre: z < 0 ? "Paseo de las ramas" : "Paseo de las raíces" };
-    if (Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1 + 4 || (Math.abs(x) < AUD.r1 && z < AUD.z)) return { id: "auditorio", nombre: "Auditorio" };
-    if (Math.hypot(x - spotCentro.x, z - spotCentro.z) < 14) return { id: "escenario", nombre: "Escenario chico" };
+    if (Math.hypot(x - AUD.x, z - AUD.z) < AUD.r1 + 4 || (Math.abs(x) < AUD.r1 && z < AUD.z)) return { id: "auditorio", nombre: "Auditorio WBS" };
+    if (Math.hypot(x - spotCentro.x, z - spotCentro.z) < 14) return { id: "escenario", nombre: "Escenario Wellness" };
     if (enMuelle(x, z)) return { id: "muelle", nombre: "Muelle" };
+    for (const P of PISTAS) if (Math.hypot(x - P.x, z - P.z) < P.r) return { id: "pista", nombre: P.nombre, pista: P };
     if (z > 90 && z < 110 && Math.abs(x) > 16 && Math.abs(x) < 64) return { id: "patrocinios", nombre: "Patrocinadores" };
     if (z > 0 && r > COSTA(a) - PLAYA(a) - 3) return { id: "playa", nombre: r > COSTA(a) ? "En el agua" : "Playa" };
     return { id: "jardin", nombre: "Jardines" };
@@ -2907,15 +2935,16 @@ export function crearMundo(scene, marcas, { sombras = false, arreglos = {}, lige
   const destinos = (() => {
     const d = (icono, nombre, x, z, tx, tz, extra = {}) => ({ icono, nombre, x, z, yaw: Math.atan2(-(tx - x), -(tz - z)), ...extra });
     const spotVer = spotG.localToWorld(new THREE.Vector3(0, 0, 7));
+    // 13 dic 2026 (César): sin bienvenida ni muelle; las galerías son un solo lugar (te deja en una al azar, en medio); los grandes
+    // pabellones van en Marcas; el auditorio es el principal y brilla
+    const galerias = GAL.centros.map(([c, nombre]) => { const p = enAng(54, c), q = enAng(80, c); return d("", nombre, p.x, p.z, q.x, q.z); });
     return [
-      d("", "Llegada · Bienvenida", MUELLE.inicio.x, MUELLE.inicio.z, 0, 0),
-      ...GAL.centros.map(([c, nombre]) => { const p = enAng(54, c), q = enAng(80, c); return d("", `${nombre} · 6 marcas`, p.x, p.z, q.x, q.z); }),
+      d("", "Auditorio WBS · Escenario principal", AUD.x + 4.5, AUD.z + AUD.r1 + 2.5, AUD.x, AUD.fondo, { estrella: true }),
+      d("", "Escenario Wellness", spotVer.x, spotVer.z, spotMira.x, spotMira.z),
+      ...PISTAS.map((P) => d("", `${P.nombre} · Música todo el día`, P.x + P.llegar[0], P.z + P.llegar[1], P.x, P.z)),
+      { ...galerias[0], nombre: "Galerías · Locales de las marcas", opciones: galerias },
       d("", "Árbol de la vida", 0, R.isla - 3, 0, 0),
       d("", "Mirador del árbol", mirador.destino.x, mirador.destino.z, mirador.destino.x * 4, mirador.destino.z * 4, { y: mirador.destino.y }),
-      d("", "Auditorio · escenario principal", AUD.x + 4.5, AUD.z + AUD.r1 + 2.5, AUD.x, AUD.fondo),
-      d("", "Escenario chico", spotVer.x, spotVer.z, spotMira.x, spotMira.z),
-      ...grandes.map((G) => { const p = G.aMundo(0, 19); return d("", `${G.m.nombre} · gran pabellón`, p.x, p.z, G.x, G.z, { y: 0, gran: G }); }),
-      d("", "Muelle · otras islas", MUELLE.pabellon.x, MUELLE.pabellon.z, 0, 400, { aviso: "Desde este muelle saldrán los viajes a otras islas de Vórtice VR. ¡Muy pronto!" }),
     ];
   })();
 

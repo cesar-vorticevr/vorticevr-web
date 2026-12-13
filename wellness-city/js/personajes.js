@@ -7,8 +7,7 @@
 // Como todos usan el mismo esqueleto (nombres Mixamo), más adelante se pueden sumar clips (juegos, dinámicas)
 // y mover los brazos con las manos en el visor (IK sobre mixamorig*Arm / ForeArm / Hand).
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { nuevoCargador } from "./cargador.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 
 export const PERSONAJES = [
@@ -45,8 +44,7 @@ for (const l of ["Left", "Right"]) Object.assign(HIJO, {
 // Solo brazos y piernas: alinear la clavícula o la espalda hacía que encogieran los hombros.
 const ALINEAR = new Set(["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"]);
 
-const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
-const cargador = new GLTFLoader().setDRACOLoader(draco);
+const cargador = nuevoCargador();   // Draco y texturas KTX2 (cargador.js)
 
 export function crearPersonajes({ ligero, sombras, alinear = null, directo = true }) {
   const base = new URL("../modelos/personajes/", import.meta.url).href;

@@ -1,7 +1,11 @@
 // Wellness Business Summit (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
-import { MARCAS, ARREGLOS, EVENTOS } from "./datos.js";
-import { crearMundo, dibujarProducto, dibujarCartel, texTexto, texCartel, MUELLE, enSalienteGran } from "./mundo.js";
+import { MARCAS, ARREGLOS, EVENTOS, FIESTAS } from "./datos.js";
+import { crearMusica } from "./musica.js";
+import { crearReflectores } from "./reflectores.js";
+import { crearRecorte } from "./rendimiento.js";
+import { prepararCargador } from "./cargador.js";
+import { crearMundo, dibujarProducto, dibujarCartel, texTexto, texCartel, MUELLE, enSalienteGran, PISTAS } from "./mundo.js";
 import { crearJugador, crearVisitantes, crearAnfitrionas, crearBienvenida, choca } from "./gente.js";
 import { MIRADOR, enSaliente, avanceSaliente, dirSaliente } from "./mirador.js";
 import { crearPersonajes, PERSONAJES, BAILES, GESTOS } from "./personajes.js";
@@ -11,7 +15,7 @@ import { crearMapaches } from "./mapaches.js";
 import { agendaSummit, textos, instanteMx, pintarAgenda, paginasAgenda, tuZona, mismaHora, TZ_MX } from "./agenda.js";
 import { crearPalomas } from "./palomas.js";
 import { crearRecorrido } from "./recorrido.js";
-import { crearReloj, crearCiclo, textoHora } from "./ciclo.js";
+import { crearReloj, crearCiclo, textoHora, horaEn, PAISES } from "./ciclo.js";
 import { crearMariposas } from "./mariposas.js";
 import { crearColibries } from "./colibries.js";
 import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
@@ -36,6 +40,7 @@ const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 // ---------- escena ----------
 const canvas = $("#escena");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+prepararCargador(renderer);   // texturas KTX2 de los modelos: el formato que sirve a esta tarjeta de video
 renderer.setPixelRatio(Math.min(devicePixelRatio, tactil ? 1.6 : 1.5));   // más no se nota y cuesta mucho
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const sombras = !tactil && !visor;                       // en compu con sombras; en celular sin ellas por ahora (rendimiento)
@@ -52,7 +57,7 @@ renderer.info.autoReset = false;
 let HEMI_K = 0.3;
 if (sombras) {
   sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
-  Object.assign(sol.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 10, far: 200 });
+  Object.assign(sol.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 30, far: 150 });   // (13 dic 2026) antes ±60: menos cosas en la sombra y más nítida
   sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.03;
 }
 
@@ -66,6 +71,14 @@ const yo = crearJugador(scene, mundo, { sombras, inicio: MUELLE.inicio, personaj
 const miPersonaje = leer(K.personaje, null);
 const vestido = yo.vestir(miPersonaje || PERSONAJES[0].id);
 const gente = crearVisitantes(scene, mundo, N_GENTE, { sombras, personajes });
+// pistas con DJ y fiestas en las terrazas (js/musica.js); unos visitantes bailan siempre en cada pista
+const musica = crearMusica({ scene, mundo, personajes, sombras, ligero, fiestas: FIESTAS, audio: () => audio, salida: () => salidaResto(), forzar: params.has("fiesta") });
+PISTAS.forEach((P) => gente.fijarPista(P, Math.min(tactil ? 3 : 5, Math.floor(N_GENTE / 6))));
+// reflectores de noche detrás del auditorio (js/reflectores.js)
+const reflectores = crearReflectores(scene, { ligero });
+// recorte por distancia de plantas, cojines y lámparas (js/rendimiento.js): busca cada 4 s las que van llegando
+const recorte = crearRecorte({ ligero });
+setInterval(() => recorte.buscar(scene), 4000);
 // Modo VR (12 dic 2026, César): con el visor eres tu personaje, en primera persona (js/vr.js)
 const vr = crearVR({ renderer, scene, camera, yo, mundo, choca, marcas: MARCAS,
   acciones: {
@@ -104,9 +117,20 @@ const milagro = crearMilagro({
   alEmpezar: () => sonarMilagro(),
   alTerminar: () => {},
 });
-// la hora de la isla (México), arriba
+// la hora de arriba: la del país que elijas (México de inicio). Al tocarla eliges otro país y cambian la hora y el cielo.
 const relojEl = $("#reloj"); let relojTxt = "";
-function pintarReloj() { const txt = `🕐 ${textoHora(ciclo.hora)} · México`; if (txt !== relojTxt) relojEl.textContent = relojTxt = txt; }
+function pintarReloj() { const txt = `${textoHora(ciclo.hora)} · ${reloj.pais.split(" · ").pop()}`; if (txt !== relojTxt) relojEl.textContent = relojTxt = txt; }
+function elegirPais() {
+  const caja = modal(`<div class="ir-lujo"><small>Wellness Business Summit</small><h2>¿Desde qué país nos visitas?</h2><i class="ir-filete"></i>
+      <p class="suave">El cielo, el sol y la noche del Summit siguen la hora del país que elijas.</p>
+      <div class="paises">${PAISES.map(([n, z]) => `<button data-pais="${n}" class="${n === reloj.pais ? "activo" : ""}"><b>${n}</b><small>${textoHora(horaEn(z))}</small></button>`).join("")}</div></div>`, "modal-ir");
+  caja.querySelectorAll("[data-pais]").forEach((b) => (b.onclick = () => {
+    reloj.pais = b.dataset.pais; metricas.clic("pais_hora", null);
+    cerrarModal(); const f = document.querySelector("#destello"); f.classList.remove("on", "dorado"); void f.offsetWidth; f.classList.add("on", "dorado");
+    aviso(`Hora de ${reloj.pais}: ${textoHora(ciclo.hora)}`);
+  }));
+}
+relojEl.onclick = () => { activarAudio(); elegirPais(); };
 // en el milagro las mariposas te elevan al sol del árbol y vuelas por la isla; 10 s antes de terminar bajas despacio
 // (primero llegan las mariposas y te rodean; luego levitas poco a poco; arriba brillas; al final bajas despacio)
 let avisoMariposas = false;
@@ -449,7 +473,7 @@ function sonidos(dt) {
   if (vgPt) mejor = vgMudo ? null : vgSonido();
   else if (miPt) mejor = miMudo ? null : miPt;
   else if (pagina) mejor = null;   // video seleccionado en la página de la marca: solo ese   // video en grande (11 dic 2026, César): solo ese, o nada
-  else if (!mejor) for (const pt of [...mundo.pantallas, ...salasPt]) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
+  else if (!mejor && !musica.aqui.dentro) for (const pt of [...mundo.pantallas, ...salasPt]) { const s = puedeSonar(pt, p); if (s < puntos) { puntos = s; mejor = pt; } }
   // un poco de "pegajosidad" para que no brinque entre dos pantallas parecidas
   if (audioActivo && mejor !== audioActivo && !elegida && !foco) { const s0 = puedeSonar(audioActivo, p); if (s0 < Infinity && s0 < puntos * 1.25) mejor = audioActivo; }
   if (mejor !== audioActivo) {
@@ -665,12 +689,10 @@ function bailar(clip) {
 // el botón lleva la foto de tu personaje en un aro de oro
 function fotoBoton() { const id = yo.personaje?.id || leer(K.personaje, null) || PERSONAJES[0].id; $("#expresar img").src = `modelos/personajes/fotos/${id}.jpg`; }
 const panelGestos = $("#gestos");
+// 13 dic 2026 (César): ya no se eligen gestos; tu personaje baila solo en las pistas con DJ y saluda solo a quien se le acerca
 panelGestos.innerHTML = `
-  <small class="g-titulo">Gestos</small>
-  <div class="g-fila">${GESTOS.filter(([c]) => ["Saludar", "Corazon", "Reverencia", "Festejar", "Encogerse"].includes(c)).map(([c, , t]) => `<button data-clip="${c}">${t}</button>`).join("")}<button data-clip="bailar">Bailar</button></div>
   <div class="g-cuenta"><button class="g-personaje" data-personaje>Cambiar personaje</button><button class="g-personaje" data-datos>Mis datos</button></div>
-  <button class="g-salir" data-salir>Salir del Summit</button>
-  <p class="nota">Muévete para terminar el gesto o el baile<span class="solo-compu"> · Shift para correr</span></p>`;
+  <button class="g-salir" data-salir>Salir del Summit</button>`;
 $("#expresar").onclick = () => { panelGestos.hidden = !panelGestos.hidden; activarAudio(); };
 panelGestos.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -682,6 +704,25 @@ panelGestos.addEventListener("click", (e) => {
 });
 canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
 fotoBoton();
+// Los 4 botones (chat, buzón, ir a y tu personaje) son puntos blancos (13 dic 2026, César: "son muy grandes y distraen"). Al tocar
+// uno crecen todos y se quedan 30 s; si estás usando algo (una ventana, el chat, tu menú) siguen grandes hasta que lo cierres.
+const HUD = "#chat-btn, #buzon, #ir, #expresar";
+let hudHasta = 0;
+const hudEnUso = () => !$("#modal").hidden || !panelGestos.hidden || $(".chat-panel")?.hidden === false;
+function hudAbrir() { hudHasta = performance.now() + 30000; document.body.classList.remove("hud-mini"); }
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.(HUD)) return;
+  if (document.body.classList.contains("hud-mini")) { e.stopImmediatePropagation(); e.preventDefault(); activarAudio(); }   // el primer toque solo los agranda
+  hudAbrir();
+}, true);
+setInterval(() => { if (hudEnUso()) hudHasta = performance.now() + 30000; else if (performance.now() > hudHasta) document.body.classList.add("hud-mini"); }, 1000);
+document.body.classList.add("hud-mini");
+// El logo (13 dic 2026, César: "muy estorboso"): solo el sello; el nombre sale 5 s como comercial, con destellos, al tocarlo y de vez en cuando
+const logoEl = $("#logo");
+function anuncioLogo(ms = 5000) { logoEl.classList.remove("abierto"); void logoEl.offsetWidth; logoEl.classList.add("abierto"); clearTimeout(anuncioLogo.t); anuncioLogo.t = setTimeout(() => logoEl.classList.remove("abierto"), ms); }
+logoEl.onclick = () => { anuncioLogo(); metricas.clic("logo"); };
+setTimeout(() => anuncioLogo(6000), 9000);
+setInterval(() => { if (!document.hidden) anuncioLogo(); }, 180000);
 // lo que pidió en la bienvenida: ir a la puerta de su local o escribir a los organizadores para pedir un espacio
 var trasPersonaje = null;
 function despuesRecepcion(r) {
@@ -793,7 +834,6 @@ function mandarTarjeta(m, p = null) {
   if (!lista.some((c) => c.marca === m.id)) { lista.push({ marca: m.id, producto: p?.id || null, nombre: t.nombre, correo: t.correo, whatsapp: t.whatsapp, permiso: t.fecha, fecha: new Date().toISOString() }); localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id); }
   return true;
 }
-const yaTiene = (m) => leer(K.contactos, []).some((c) => c.marca === m.id);
 // los datos de la marca y sus botones para escribirle directo (en el demo los contactos son de ejemplo: avisan en vez de abrir)
 function htmlContacto(m) {
   const c = m.contacto;
@@ -817,19 +857,8 @@ function pintarTarjeta(caja, m, p = null, volver = () => contacto(m, p)) {
     $("#k-llenar", z).onclick = () => registroTarjeta(volver);
     return;
   }
-  if (t.permiso) mandarTarjeta(m, p);
-  const tiene = yaTiene(m);
-  z.innerHTML = `<div class="k-enviada">
-      <b>${tiene ? `${esc(m.nombre)} ya tiene tu tarjeta` : `${esc(m.nombre)} todavía no tiene tu tarjeta`}</b>
-      <span>${esc(t.nombre)} · ${esc(t.correo || t.whatsapp)}${tiene ? " · te puede contactar" : ""}</span>
-      <label class="interruptor"><input type="checkbox" id="k-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyos locales visite</label>
-      <p class="nota"><button class="enlace" id="k-cambiar">Cambiar mi tarjeta</button></p></div>`;
-  $("#k-permiso", z).onchange = (e) => {
-    guardarTarjeta({ ...t, permiso: e.target.checked }).catch(() => {});
-    if (e.target.checked) { mandarTarjeta(m, p); aviso(`Tu tarjeta le llegó a ${m.nombre}`); } else aviso("Ya no se comparte tu tarjeta en automático");
-    pintarTarjeta(caja, m, p, volver);
-  };
-  $("#k-cambiar", z).onclick = () => registroTarjeta(volver);
+  if (t.permiso) mandarTarjeta(m, p);   // sin avisar ni interruptor (13 dic 2026, César: va en los términos)
+  z.innerHTML = "";
 }
 // registro de tu tarjeta: una sola vez (después de elegir personaje), o desde Contacto si no la llenaste
 function registroTarjeta(alTerminar = null) {
@@ -892,10 +921,10 @@ function verAgenda(diaSel = null) {
   const col = (titulo, lista) => `<section class="agd-col"><h4>${titulo}</h4>${lista.length ? `<ol class="agd-linea">${lista.map(item).join("")}</ol>` : '<p class="vacio">Nada este día.</p>'}</section>`;
   const caja = modal(`<div class="agd">
       <header class="agd-top"><small>Wellness Business Summit</small><h2>Agenda</h2>
-        <p>Hora de México${otra ? ` · también en tu hora (${esc(tz.split("/").pop().replace(/_/g, " "))})` : ""} · lo del auditorio se ve igual en el escenario chico</p></header>
+        <p>Hora de México${otra ? ` · también en tu hora (${esc(tz.split("/").pop().replace(/_/g, " "))})` : ""} · lo del Auditorio WBS se ve igual en el Escenario Wellness</p></header>
       <div class="agd-dest">${destacados.map(tarjeta).join("")}</div>
       <nav class="agd-dias"><button data-dia="mis" class="agd-mis${verMios ? " activo" : ""}">Mis eventos<small>${mios.length} agendados</small></button>${dias.map((d) => `<button data-dia="${esc(d.dia)}" class="${d === dSel ? "activo" : ""}">${esc(d.corto)}<small>${d.ev.length} eventos</small></button>`).join("")}</nav>
-      ${verMios ? (mios.length ? `<ol class="agd-linea agd-solo">${mios.map((e) => item({ ...e, horaMx: `${e.diaMx} · ${e.horaMx}` })).join("")}</ol>` : '<p class="vacio">Todavía no agendas eventos. Toca «Agendar» en uno y te avisamos arriba 10 minutos antes y cuando empiece.</p>') : dSel ? `<div class="agd-cols">${col("Auditorio y escenario chico", dSel.ev.filter((e) => e.transmite))}${col("En los locales", dSel.ev.filter((e) => !e.transmite))}</div>` : '<p class="vacio">No hay eventos en los próximos días.</p>'}
+      ${verMios ? (mios.length ? `<ol class="agd-linea agd-solo">${mios.map((e) => item({ ...e, horaMx: `${e.diaMx} · ${e.horaMx}` })).join("")}</ol>` : '<p class="vacio">Todavía no agendas eventos. Toca «Agendar» en uno y te avisamos arriba 10 minutos antes y cuando empiece.</p>') : dSel ? `<div class="agd-cols">${col("Auditorio WBS y Escenario Wellness", dSel.ev.filter((e) => e.transmite))}${col("En los locales", dSel.ev.filter((e) => !e.transmite))}</div>` : '<p class="vacio">No hay eventos en los próximos días.</p>'}
       <p class="nota">Demo: eventos de ejemplo. En la versión real los sube el organizador y cada marca desde su portal.</p></div>`, "completo agenda-modal");
   $$("[data-dia]", caja).forEach((b) => (b.onclick = () => { verAgenda(b.dataset.dia); const n = $(".agd-dias"); n && n.scrollIntoView({ block: "start" }); }));
   $$("[data-ir-ev]", caja).forEach((b) => (b.onclick = () => irAEvento(todos[+b.dataset.irEv])));
@@ -904,25 +933,20 @@ function verAgenda(diaSel = null) {
 // "en 2 h 15 min", "en 25 min", "mañana"
 function falta(ms) { const min = Math.max(1, Math.round(ms / 60000)); if (min < 60) return `en ${min} min`; const h = Math.floor(min / 60), r = min % 60; return h < 24 ? `en ${h} h${r ? ` ${r} min` : ""}` : `en ${Math.round(h / 24)} ${Math.round(h / 24) === 1 ? "día" : "días"}`; }
 
-// Mis datos (11 dic 2026, César): tu personaje, tu tarjeta, el permiso y las marcas que ya la tienen; desde aquí se edita
+// Mis datos (11 dic 2026, César): tu personaje y tu tarjeta; desde aquí se edita. (13 dic 2026, César) Sin cuántas marcas la tienen
+// ni interruptor para dejar de compartirla: eso va en los términos y condiciones y sacaba de la experiencia.
 function misDatos() {
   const t = tarjeta(), per = PERSONAJES.find((p) => p.id === (yo.personaje?.id || leer(K.personaje, null))) || PERSONAJES[0];
-  const marcas = leer(K.contactos, []).map((c) => MARCAS.find((m) => m.id === c.marca)).filter(Boolean);
   const caja = modal(`<div class="contacto mis-datos">
       <h2>Mis datos</h2>
       <div class="md-perfil"><span class="md-foto"><img src="modelos/personajes/fotos/${per.id}.jpg" alt=""></span><div><small>Tu personaje</small><b>${esc(per.nombre)}</b></div></div>
       ${t ? `<div class="tarjeta-marca"><div><small>Nombre</small><b>${esc(t.nombre)}</b></div><div><small>Correo</small><b>${esc(t.correo || "—")}</b></div>
-        <div><small>WhatsApp</small><b>${esc(t.whatsapp || "—")}</b></div>${t.pais ? `<div><small>País</small><b>${esc(t.pais)}</b></div>` : ""}${t.empresa || t.cargo ? `<div><small>Empresa</small><b>${esc([t.cargo, t.empresa].filter(Boolean).join(" · "))}</b></div>` : ""}${t.perfil ? `<div><small>Perfil</small><b>${esc(t.perfil)}</b></div>` : ""}<div><small>Mi tarjeta</small><b>${t.permiso ? "Se comparte con los locales que visito" : "No se comparte"}</b></div></div>
-        <label class="interruptor"><input type="checkbox" id="md-permiso"${t.permiso ? " checked" : ""}><i></i>Compartir mi tarjeta con las marcas cuyos locales visite</label>`
+        <div><small>WhatsApp</small><b>${esc(t.whatsapp || "—")}</b></div>${t.pais ? `<div><small>País</small><b>${esc(t.pais)}</b></div>` : ""}${t.empresa || t.cargo ? `<div><small>Empresa</small><b>${esc([t.cargo, t.empresa].filter(Boolean).join(" · "))}</b></div>` : ""}${t.perfil ? `<div><small>Perfil</small><b>${esc(t.perfil)}</b></div>` : ""}</div>`
       : `<p class="suave">Todavía no llenas tu tarjeta. Con ella las marcas que visites te pueden contactar.</p>`}
-      <h3>Marcas con mi tarjeta · ${marcas.length}</h3>
-      <div class="md-marcas">${marcas.length ? marcas.map((m) => `<span class="chip" style="--c:${m.color}">${esc(m.nombre)}</span>`).join("") : `<span class="suave">Ninguna todavía.</span>`}</div>
       <div class="acciones"><button class="btn" id="md-editar">${t ? "Editar mis datos" : "Llenar mi tarjeta"}</button><button class="btn sec" id="md-personaje">Cambiar personaje</button></div>
       <p class="nota">Tu tarjeta se guarda con tu cuenta de Vórtice VR. Los contactos de las marcas son de ejemplo.</p></div>`);
   $("#md-editar", caja).onclick = () => registroTarjeta(misDatos);
   $("#md-personaje", caja).onclick = () => elegirPersonaje(false);
-  const sw = $("#md-permiso", caja);
-  if (sw) sw.onchange = (e) => { guardarTarjeta({ ...t, permiso: e.target.checked }).catch(() => {}); aviso(e.target.checked ? "Tu tarjeta se comparte con los locales que visites" : "Ya no se comparte tu tarjeta en automático"); misDatos(); };
 }
 // salir de la isla, con confirmación: regresa a Vórtice VR
 function salirIsla() {
@@ -1106,12 +1130,14 @@ function calidadAuto(dt) {
   tLento = fps < 32 && !document.hidden ? tLento + 2 : 0;
   const pr = renderer.getPixelRatio();
   if (tLento >= 6 && luz.aligerar()) { tLento = 0; return; }
-  if (tLento >= 6 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); luz.tam(innerWidth, innerHeight); tLento = 0; }
+  // (13 dic 2026) en tarjetas integradas a resolución 1 seguía a 30 cps: puede bajar hasta 0.8 (la interfaz es HTML, no se ve borrosa)
+  if (tLento >= 6 && pr > 0.8) { renderer.setPixelRatio(Math.max(0.8, pr - (pr > 1 ? 0.25 : 0.1))); luz.tam(innerWidth, innerHeight); tLento = 0; }
 }
 
 // ---------- bienvenida: Aurora, la anfitriona de la llegada, y el botón «🧭 Ir a» para transportarte ----------
 const bienvenida = crearBienvenida(scene, mundo, { sombras, personajes, texCartel, reloj, eventos: EVENTOS, milagro: () => milagro, pos: { x: 2.4, z: MUELLE.z0 + 2 }, mira: MUELLE.inicio });
 function transportar(d) {
+  if (d.opciones) d = { ...d.opciones[Math.floor(Math.random() * d.opciones.length)] };   // las galerías: una al azar
   cerrarModal(); panelGestos.hidden = true;
   if (recorrido.activo) return;
   const f = $("#destello"); f.classList.remove("on", "dorado"); void f.offsetWidth; f.classList.add("on");
@@ -1122,7 +1148,9 @@ function transportar(d) {
     if (d.aviso) aviso(d.aviso, 4600); else aviso(d.nombre);
   }, 380);
 }
-const botonesDestino = () => `<div class="destinos">${mundo.destinos.map((d, i) => { const [t, sub] = d.nombre.split(" · "); return `<button data-ir="${i}"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</button>`; }).join("")}</div>`;
+const botonesDestino = () => `<div class="destinos">${mundo.destinos.map((d, i) => { const [t, sub] = d.nombre.split(" · "); return `<button data-ir="${i}"${d.estrella ? ' class="estrella"' : ""}><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</button>`; }).join("")}</div>`;
+// las marcas en orden de importancia (13 dic 2026, César): grandes pabellones (brillan), luego las destacadas y luego las demás
+const rangoMarca = (m) => (m.gran ? 0 : m.pro ? 1 : 2);
 function conDestinos(caja) { caja.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => transportar(mundo.destinos[+b.dataset.ir]))); return caja; }
 // Ir a (11 dic 2026, César: "en las marcas debe de salir marcas para navegar en todas ellas"): lugares y, en otra pestaña,
 // todas las marcas con buscador; al tocar una te lleva a la puerta de su local, mirándola
@@ -1135,11 +1163,11 @@ function puertaDe(m) {
 function abrirIr(pestana = "lugares", q = "") {
   activarAudio();
   const conLugar = MARCAS.filter((m) => puertaDe(m)), t = q.trim().toLowerCase();
-  const lista = conLugar.filter((m) => !t || `${m.nombre} ${m.giro}`.toLowerCase().includes(t));
+  const lista = conLugar.filter((m) => !t || `${m.nombre} ${m.giro}`.toLowerCase().includes(t)).sort((a, b) => rangoMarca(a) - rangoMarca(b));
   const caja = modal(`<div class="ir-lujo"><small>Wellness Business Summit</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>
       <nav class="ir-tabs"><button data-tab="lugares" class="${pestana === "lugares" ? "activo" : ""}">Lugares</button><button data-tab="marcas" class="${pestana === "marcas" ? "activo" : ""}">Marcas · ${conLugar.length}</button></nav>
       ${pestana === "lugares" ? botonesDestino() : `<input id="ir-buscar" type="search" placeholder="Busca una marca o lo que vende" aria-label="Buscar marca" value="${esc(q)}">
-        <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}">${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>`}
+        <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}"${m.gran ? ' class="top"' : m.pro ? ' class="pro"' : ""}>${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>`}
     </div>`, "modal-ir");
   conDestinos(caja);
   $$("[data-tab]", caja).forEach((b) => (b.onclick = () => abrirIr(b.dataset.tab)));
@@ -1159,14 +1187,16 @@ var chatIsla = crearChat({ esc, aviso, metricas, entrar: (cb) => buzon.entrar(cb
 chatIsla.sala(zona?.id === "auditorio" || zona?.id === "escenario");
 
 const PREGUNTAS = [
-  ["¿Qué es este lugar?", () => `<p>Estás en el <b>Wellness Business Summit</b>, powered by <b>Vórtice VR</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el auditorio; al este, el escenario chico; y afuera, cuatro grandes pabellones de tres pisos.</p>`],
+  ["¿Qué es este lugar?", () => `<p>Estás en el <b>Wellness Business Summit</b>, powered by <b>Vórtice VR</b>: marcas del mundo del bienestar, charlas, música y encuentros, para visitarse desde el celular, la compu o un visor.</p><p>Al centro está el árbol de la vida; alrededor, los locales de las marcas; al norte, el Auditorio WBS; al este, el Escenario Wellness; afuera, cuatro grandes pabellones de tres pisos; y en la playa y el poniente, dos pistas con DJ y música todo el día.</p>`],
   ["¿Para qué son los botones?", () => `<ul class="anf-botones">
-    <li><b>Ir a</b>: te lleva al árbol, a los escenarios, a los grandes pabellones, al muelle o directo a la puerta de cualquier marca.</li>
-    <li>En un <b>gran pabellón</b>, los botones de la derecha te llevan de piso en piso por el <b>elevador</b> de vidrio de la esquina, o subes por la escalinata; en la terraza hay una saliente para lanzarte y las palomas te bajan.</li>
-    <li>El botón de <b>tu personaje</b>, abajo a la derecha: gestos (saludar, corazón, reverencia…), cambiar de personaje, tus datos y salir del Summit.</li>
-    <li>Arriba ves <b>en qué zona estás</b> y la <b>hora de México</b>; el Summit cambia de día a noche con la hora real.</li>
+    <li>Los <b>puntos blancos</b> de abajo a la derecha son tus botones (chat, buzón, Ir a y tu personaje): tócalos y se abren.</li>
+    <li><b>Ir a</b>: te lleva al Auditorio WBS, al Escenario Wellness, a las pistas con DJ, a las galerías, al árbol o directo a la puerta de cualquier marca.</li>
+    <li>En las <b>pistas con DJ</b> (Beach Club y Jardín del sonido) siempre hay música: el aro de luz del piso marca la pista y, si te quedas quieto adentro, tu personaje baila.</li>
+    <li>En un <b>gran pabellón</b>, el botón del <b>elevador</b> (arriba a la derecha) te lleva de piso en piso por el <b>elevador</b> de vidrio de la esquina, o subes por la escalinata; en la terraza hay una saliente para lanzarte y las palomas te bajan.</li>
+    <li>El botón de <b>tu personaje</b>: cambiar de personaje, tus datos y salir del Summit. Tu personaje saluda solo a quien se le acerca.</li>
+    <li>Arriba ves <b>en qué zona estás</b> y la <b>hora</b>; tócala para elegir tu país: el Summit cambia de día a noche con la hora real de ahí.</li>
     <li>En el árbol, sube por la rampa al <b>mirador</b>: ahí puedes <b>sentarte a ver el panorama</b> o saltar desde la saliente y las palomas te bajan.</li>
-    <li>En el auditorio y el escenario chico, <b>Sentarse a ver</b>.</li>
+    <li>En el Auditorio WBS y el Escenario Wellness, <b>Sentarse a ver</b>.</li>
     <li>Dentro de un local: <b>Página de la marca</b> (catálogo, videos, galería, eventos y contacto en una página, sin moverte). Lo que toques en el local (un producto, una foto o una pantalla) se abre ahí mismo.</li></ul>`],
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
   ["¿Qué hay hoy?", () => htmlHoy()],
@@ -1307,11 +1337,20 @@ function pintarPisos() {
   if (btnPisos.hidden === ver) btnPisos.hidden = !ver;
   if (!ver) return;
   const pulsa = !elevando && enPozo();
-  if (pulsa && !btnPisos.classList.contains("pulsa")) aviso("Elevador: elige a qué piso", 2600);
+  if (pulsa && !btnPisos.classList.contains("pulsa")) { aviso("Elevador: elige a qué piso", 2600); abrirPisos(true); }
   btnPisos.classList.toggle("pulsa", pulsa);
+  const nom = L.piso < 0 ? "Elevador" : mundo.GRAN.nombres[L.piso]; if (pisosActual.textContent !== nom) pisosActual.textContent = nom;
   btnPisos.querySelectorAll("[data-piso]").forEach((b) => { const act = +b.dataset.piso === L.piso; b.classList.toggle("activo", act); b.setAttribute("aria-current", act ? "true" : "false"); b.disabled = !!elevando; });
 }
-btnPisos.querySelectorAll("[data-piso]").forEach((b) => (b.onclick = () => irAPiso(+b.dataset.piso)));
+btnPisos.querySelectorAll("[data-piso]").forEach((b) => (b.onclick = () => { abrirPisos(false); irAPiso(+b.dataset.piso); }));
+// compacto (13 dic 2026, César: en el celular ocupaba mucho): un botón con tu piso; al tocarlo o al pisar el elevador se abren los pisos
+// y se vuelven a cerrar solos a los 8 s
+const pisosActual = $("#pisos-actual"), pisosAbrir = btnPisos.querySelector(".pisos-abrir");
+function abrirPisos(si) {
+  btnPisos.classList.toggle("abierto", si); pisosAbrir.setAttribute("aria-expanded", si ? "true" : "false");
+  clearTimeout(abrirPisos.t); if (si) abrirPisos.t = setTimeout(() => abrirPisos(false), 8000);
+}
+pisosAbrir.onclick = () => abrirPisos(!btnPisos.classList.contains("abierto"));
 function irAPiso(n) {
   const L = dondePisos(); if (!L || elevando || recorrido.activo) return;
   if (n === L.piso) return aviso(`Ya estás en ${mundo.GRAN.nombres[n].toLowerCase()}`);
@@ -1356,6 +1395,38 @@ function revisarSalienteGran() {
     const d = { x: -s.G.cos, z: s.G.sin };   // hacia afuera del costado izquierdo
     if (!recorrido.saltar(d, aterrizajeGran(s.G))) return;
     mirador = { libre: 4 }; cam.yaw = Math.atan2(d.x, d.z) + Math.PI + 0.75; cam.pitch = 0.55; enRecorrido(true);
+  }
+}
+
+// Bailar y saludar solos (13 dic 2026, César: "vamos a quitar la opción de gestos... pero sí se activan cuando deben"):
+// - en una pista con DJ o una terraza en fiesta, si te quedas quieto 5 s bailas (y los de cerca llegan a bailar contigo);
+// - si llevas 5 s quieto y alguien está a menos de 5 m, lo saludas (a cada persona una sola vez y no más de una vez cada 25 s);
+//   si esa persona está parada, te regresa el saludo.
+const posRecorte = new THREE.Vector3();
+let quietoT = 0, ultimoSaludo = -1e9;
+const saludadas = new WeakSet();
+function conducta(dt, dir) {
+  const enMusica = musica.aqui.dentro;
+  if (yo.bailando() && !enMusica) { clearTimeout(tBaile); yo.expresion = null; yo.anim?.poner("Quieto", { fundido: 0.5 }); }   // se acabó la fiesta
+  const libre = !dir && !yo.camino.length && !yo.andando && !viendo && !mirador && !elevando && !yo.vuelo && !yo.llevado && !recorrido.activo && !!yo.anim && !milagro.levita && !vr.activo;
+  if (!libre || yo.expresion) { quietoT = 0; return; }
+  quietoT += dt;
+  if (quietoT < 5) return;
+  if (enMusica) { quietoT = 0; bailar("bailar"); return; }
+  if (performance.now() - ultimoSaludo < 25000) return;
+  const p = yo.g.position; let quien = null, dm = 5;
+  for (const b of gente.bots) {
+    if (!b.anim || saludadas.has(b) || !b.g.visible) continue;
+    const q = b.g.position, d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d < dm && Math.abs(q.y - p.y) < 1.5) { dm = d; quien = b; }
+  }
+  if (!quien) return;
+  saludadas.add(quien); ultimoSaludo = performance.now(); quietoT = 0;
+  const q = quien.g.position; yo.g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+  yo.expresar("Saludar");
+  if (!quien.camino.length && !quien.baile && !quien.contempla && quien.anim.nombre !== "SentadoPiso") {
+    quien.g.rotation.y = Math.atan2(p.x - q.x, p.z - q.z); quien.espera = Math.max(quien.espera, 2.8);
+    setTimeout(() => quien.anim.poner("Saludar", { fundido: 0.3, alTerminar: () => quien.anim.poner("Quieto", { fundido: 0.4 }) }), 450);
   }
 }
 
@@ -1408,6 +1479,10 @@ function cuadro(ahora) {
   avesDelPanorama(dt);
   if (mirador && !recorrido.activo) enRecorrido(false);
   if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z, yo.g.position.y));
+  musica.update(dt, t, yo.g.position, zona, reloj.mexico(), ciclo.E.noche, !!vgPt || !!miPt || paginaAbierta());
+  reflectores.update(dt, t, ciclo.E.noche);
+  camera.getWorldPosition(posRecorte); recorte.update(posRecorte);
+  conducta(dt, dir);
   mundo.interior.alumbrar(zona?.L && !zona.L.gran ? zona.L : null, dt);   // luz cálida y haz del tragaluz solo en el local donde estás
   revisarAsiento();
   if (vr.activo) { vr.colocar(dt); camera.getWorldPosition(mundo.cielo.position); ponerSol(yo.g.position); } else colocarCamara(dt);
@@ -1416,7 +1491,11 @@ function cuadro(ahora) {
   if (!vr.activo) calidadAuto(dt);
   if (aro.visible) aro.rotation.z += dt * 2;
   sonidos(dt);
+  // (13 dic 2026) las posiciones de los ~5 mil objetos se calculan una vez por cuadro: con la sombra de contacto la escena se
+  // dibuja dos veces y three las recalculaba en cada pase (~2 ms cada vez)
+  scene.matrixWorldAutoUpdate = true; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;
   if (renderer.xr.isPresenting) renderer.render(scene, camera); else luz.render();
+  scene.matrixWorldAutoUpdate = true;
   if (medidor) {
     cuadros++; tMed += dt;
     if (tMed > 0.5) {
@@ -1450,7 +1529,7 @@ renderer.setAnimationLoop(cuadro);
   });
 }
 setTimeout(() => $(".ayuda").classList.add("fuera"), 9000);   // la ayuda se va sola para no tapar los letreros
-if (prueba) window.__wc = { mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, vr, mostrarVR, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, chat: chatIsla, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
+if (prueba) window.__wc = { recorte, musica, reflectores, get audio() { return audio; }, mapaches, metricas, bienvenida, transportar, ciclo, milagro, colibries, reloj, mundo, yo, cam, gente, anfitrionas, venados, fauna, palomas, recorrido, personajes, luz, renderer, vr, mostrarVR, hemiK: (k) => (HEMI_K = k), contacto, verProducto, catalogo, micrositio, chat: chatIsla, editorArreglo, verCartel, get audioActivo() { return audioActivo; } };
 
 // Sin zoom en el celular (11 dic 2026, César: "a veces cuando avanzo en el celular me hace zoom"): Safari ignora
 // user-scalable=no, así que se frena el pellizco (dos dedos, p. ej. joystick + girar cámara) y el doble toque.

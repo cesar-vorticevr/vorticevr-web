@@ -17,12 +17,12 @@ function tejido(rx, ry, yc, n, giro, grueso, seg = 22) {
       const t = i / seg, th = 0.08 + t * (Math.PI - 0.16), f = f0 + sentido * giro * t, r = rx * Math.sin(th) * (1 + 0.06 * Math.sin(th * 3));
       pts.push(new THREE.Vector3(r * Math.cos(f), yc + ry * Math.cos(th), r * Math.sin(f)));
     }
-    partes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg * 2, grueso, 4, false));
+    partes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, grueso, 3, false));   // (13 dic 2026) antes seg * 2 y 4 lados: 7 mil triángulos por lámpara
   }
-  [0.35, -0.2].forEach((c) => { const th = Math.acos(c), g = new THREE.TorusGeometry(rx * Math.sin(th) * 1.02, grueso * 1.3, 4, 40).rotateX(Math.PI / 2).translate(0, yc + ry * c, 0); partes.push(g); });
+  [0.35, -0.2].forEach((c) => { const th = Math.acos(c), g = new THREE.TorusGeometry(rx * Math.sin(th) * 1.02, grueso * 1.3, 3, 28).rotateX(Math.PI / 2).translate(0, yc + ry * c, 0); partes.push(g); });
   return mergeGeometries(partes.map((g) => { g.deleteAttribute("uv"); return g.index ? g.toNonIndexed() : g; }));
 }
-const centro = (r, ry, yc) => new THREE.SphereGeometry(r, 20, 14).scale(1, ry / r, 1).translate(0, yc, 0);
+const centro = (r, ry, yc) => new THREE.SphereGeometry(r, 14, 10).scale(1, ry / r, 1).translate(0, yc, 0);
 
 export function crearCapullos(scene, { matMuro, uLuz, sombras = false, ligero = false }) {
   const n = ligero ? 6 : 9;

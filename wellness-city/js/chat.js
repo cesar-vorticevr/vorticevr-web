@@ -17,7 +17,7 @@ async function api(path, json) {
 }
 export const ICONO_CHAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5.5 19v-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 9.5h8M8 12.3h5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
 const NOMBRES = { isla: "Summit", auditorio: "Auditorios" };
-const SUB = { isla: "Todos los que están en el Summit", auditorio: "Auditorio y escenario chico: la misma plática" };
+const SUB = { isla: "Todos los que están en el Summit", auditorio: "Auditorio WBS y Escenario Wellness: la misma plática" };
 
 export function crearChat({ esc, aviso, entrar, metricas, uid }) {
   const boton = document.getElementById("chat-btn"), num = document.createElement("i");

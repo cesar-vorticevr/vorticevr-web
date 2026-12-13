@@ -34,7 +34,7 @@ export function crearMariposas(scene, { yo, gente, ligero, camara }) {
   const gI = gD.clone(); gI.scale(-1, 1, 1);
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, toneMapped: false, opacity: 0 });
   mat.color.setRGB(1.5, 1.35, 1.2);   // un poco encendidas
-  const alaD = new THREE.InstancedMesh(gD, mat, N), alaI = new THREE.InstancedMesh(gI, mat, N);
+  const alaD = new THREE.InstancedMesh(gD, mat, N), alaI = new THREE.InstancedMesh(gI, mat, N); alaD.userData.dinamico = alaI.userData.dinamico = true;
   alaD.frustumCulled = alaI.frustumCulled = false; scene.add(alaD, alaI);
 
   // brillo alrededor de cada mariposa
@@ -46,7 +46,7 @@ export function crearMariposas(scene, { yo, gente, ligero, camara }) {
   const nP = 1 + bots.length;
   const matP = new THREE.MeshBasicMaterial({ map: texBrillo("#ffc27a"), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const gP = new THREE.PlaneGeometry(1, 1); gP.rotateX(-Math.PI / 2);
-  const pisos = new THREE.InstancedMesh(gP, matP, nP); pisos.frustumCulled = false; pisos.renderOrder = 1; scene.add(pisos);
+  const pisos = new THREE.InstancedMesh(gP, matP, nP); pisos.userData.dinamico = true; pisos.frustumCulled = false; pisos.renderOrder = 1; scene.add(pisos);
 
   // aura dorada que te envuelve arriba, en el milagro
   const matAura = new THREE.SpriteMaterial({ map: texBrillo("#ffd27a"), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });

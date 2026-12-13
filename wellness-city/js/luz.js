@@ -8,7 +8,6 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 
 const COLOR = {
@@ -16,7 +15,11 @@ const COLOR = {
   vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader: `uniform sampler2D tDiffuse; uniform float contraste, saturacion, vineta, calido; varying vec2 vUv;
     void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
+      // (13 dic 2026) también hace lo del OutputPass (tono ACES y sRGB, que three pone al dibujar a la pantalla): un pase menos
+      gl_FragColor = texture2D(tDiffuse, vUv);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      vec4 c = gl_FragColor;
       vec3 col = (c.rgb - 0.5) * contraste + 0.5;
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(l), col, saturacion);
@@ -74,8 +77,7 @@ export function crearLuz({ renderer, scene, camera, alta }) {
       scene.traverse((o) => { const m = o.material; if (o.isSprite || (m && !Array.isArray(m) && m.transparent && m.depthWrite === false)) o.visible = false; });
     };
     composer.addPass(gtao);
-    composer.addPass(new OutputPass());
-    composer.addPass(new ShaderPass(COLOR));
+    composer.addPass(new ShaderPass(COLOR));   // con el tono y el sRGB adentro (antes OutputPass aparte)
   }
 
   const ajustes = { uCielo, gtao, rehacer: () => { tEnv = 99; previo.hor.setRGB(-1, 0, 0); } };

@@ -4,14 +4,12 @@
 // Son dos modelos de la misma paloma de Meshy (tools/paloma-rig.py): "paloma" (en el piso, alas cerradas) y "paloma-vuelo"
 // (alas abiertas); al despegar se cambia uno por otro. En celular, modelos/cel/.
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { nuevoCargador } from "./cargador.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 import { R, altura } from "./mundo.js";
 import { choca } from "./gente.js";
 
-const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
-const cargador = new GLTFLoader().setDRACOLoader(draco);
+const cargador = nuevoCargador();   // Draco y texturas KTX2 (cargador.js)
 const azar = (a, b) => a + Math.random() * (b - a);
 const difAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const VE = 50, SOMBRA = 18;           // se dibujan a menos de 50 m; con sombra, a menos de 18 m

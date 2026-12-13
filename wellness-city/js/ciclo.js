@@ -6,19 +6,38 @@ import * as THREE from "three";
 import { texBrillo } from "./mundo.js";
 
 const ZONA = "America/Mexico_City";
-const formato = new Intl.DateTimeFormat("en-US", { timeZone: ZONA, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" });
-export function horaMexico(fecha = new Date()) {
-  const p = Object.fromEntries(formato.formatToParts(fecha).map((x) => [x.type, x.value]));
+const formatos = new Map();
+export function horaEn(zona, fecha = new Date()) {
+  if (!formatos.has(zona)) formatos.set(zona, new Intl.DateTimeFormat("en-US", { timeZone: zona, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }));
+  const p = Object.fromEntries(formatos.get(zona).formatToParts(fecha).map((x) => [x.type, x.value]));
   return (+p.hour % 24) + +p.minute / 60 + +p.second / 3600;
 }
+export const horaMexico = (fecha = new Date()) => horaEn(ZONA, fecha);
+// Elegir país (13 dic 2026, César): al tocar la hora de arriba eliges otro país y el cielo, el sol y el milagro de las 4:20 siguen
+// su hora. La agenda y las fiestas siguen en hora de México (mexico()). Se recuerda en wcb-pais-hora.
+export const PAISES = [
+  ["México", "America/Mexico_City"], ["Cancún", "America/Cancun"], ["Tijuana", "America/Tijuana"], ["Guatemala", "America/Guatemala"],
+  ["Costa Rica", "America/Costa_Rica"], ["Panamá", "America/Panama"], ["Colombia", "America/Bogota"], ["Perú", "America/Lima"],
+  ["República Dominicana", "America/Santo_Domingo"], ["Chile", "America/Santiago"], ["Argentina", "America/Argentina/Buenos_Aires"], ["Brasil", "America/Sao_Paulo"],
+  ["Estados Unidos · Nueva York", "America/New_York"], ["Estados Unidos · Los Ángeles", "America/Los_Angeles"], ["Canadá · Toronto", "America/Toronto"],
+  ["España", "Europe/Madrid"], ["Portugal", "Europe/Lisbon"], ["Reino Unido", "Europe/London"], ["Francia", "Europe/Paris"], ["Italia", "Europe/Rome"], ["Alemania", "Europe/Berlin"],
+  ["Emiratos Árabes", "Asia/Dubai"], ["India", "Asia/Kolkata"], ["Tailandia", "Asia/Bangkok"], ["China", "Asia/Shanghai"], ["Corea del Sur", "Asia/Seoul"], ["Japón", "Asia/Tokyo"],
+  ["Australia · Sídney", "Australia/Sydney"], ["Nigeria", "Africa/Lagos"], ["Sudáfrica", "Africa/Johannesburg"],
+];
 export function crearReloj(params) {
   const q = params.get("hora"), ritmo = Math.max(0.01, +(params.get("ritmo") || 1) || 1);
-  let h0 = horaMexico();
-  if (q) { const [hh, mm = 0] = q.split(":").map(Number); if (Number.isFinite(hh)) h0 = hh + mm / 60; }
-  const t0 = performance.now(), propio = !!q || ritmo !== 1;
+  let pais = PAISES[0];
+  try { const g = JSON.parse(localStorage.getItem("wcb-pais-hora")); const e = PAISES.find(([n]) => n === g); if (e) pais = e; } catch {}
+  const t0 = performance.now(), ms0 = Date.now(), propio = !!q || ritmo !== 1;
+  let desfase = 0;   // ?hora=HH:MM es la hora de México al empezar
+  if (q) { const [hh, mm = 0] = q.split(":").map(Number); if (Number.isFinite(hh)) { let d = hh + mm / 60 - horaMexico(new Date(ms0)); d = ((d % 24) + 36) % 24 - 12; desfase = d * 3.6e6; } }
+  const instante = () => new Date(propio ? ms0 + desfase + (performance.now() - t0) * ritmo : Date.now());
   return {
     propio,
-    ahora: () => (propio ? (((h0 + ((performance.now() - t0) / 3.6e6) * ritmo) % 24) + 24) % 24 : horaMexico()),
+    get pais() { return pais[0]; },
+    set pais(n) { const e = PAISES.find(([x]) => x === n); if (e) { pais = e; localStorage.setItem("wcb-pais-hora", JSON.stringify(n)); } },
+    ahora: () => horaEn(pais[1], instante()),
+    mexico: () => horaMexico(instante()),
   };
 }
 // 4:20 p. m. · hora de México

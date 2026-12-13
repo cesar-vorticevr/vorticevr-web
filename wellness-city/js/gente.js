@@ -302,7 +302,7 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
     const per = PERSONAJES[k % PERSONAJES.length];
     const b = { g, camino: [], espera: Math.random() * 3, vel: 1.1 + Math.random() * 0.4, fase: k, atorado: 0, genero: per.genero, anim: null, baile: null, acum: 0 };
     bots.push(b); mundo.cuerpos.push({ p: g.position, r: 0.3 });
-    if (personajes) personajes.vestir(g, per.id).then((a) => { b.anim = a; a.poner(azar(QUIETOS), { fundido: 0 }); a.mezcla.setTime(Math.random() * 4); g.scale.setScalar(0.96 + Math.random() * 0.08); });
+    if (personajes) personajes.vestir(g, per.id).then((a) => { b.anim = a; a.poner(b.fijo ? b.fijo.clip : azar(QUIETOS), { fundido: 0 }); a.mezcla.setTime(Math.random() * 4); g.scale.setScalar(0.96 + Math.random() * 0.08); });
   }
   const quieto = (b) => b.anim && b.anim.poner(azar(QUIETOS), { fundido: 0.4 });
 
@@ -321,8 +321,21 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
       });
     } else if (!si && centro) {
       centro = null;
-      for (const b of bots) if (b.baile) { b.baile = null; b.camino = []; b.espera = 1 + Math.random() * 4; if (Math.random() < 0.5) b.anim.poner("Platicar", { fundido: 0.5 }); else quieto(b); }
+      for (const b of bots) if (b.baile && !b.fijo) { b.baile = null; b.camino = []; b.espera = 1 + Math.random() * 4; if (Math.random() < 0.5) b.anim.poner("Platicar", { fundido: 0.5 }); else quieto(b); }
     }
+  }
+
+  // Pistas con DJ (13 dic 2026, César): unos cuantos visitantes bailan siempre en cada una, viendo al centro
+  function ponerFijo(b) {
+    const f = b.fijo; b.g.position.set(f.x, mundo.altura(f.x, f.z), f.z); b.camino = []; b.espera = 0; b.contempla = false;
+    b.baile = { x: f.x, z: f.z, clip: f.clip, llego: true }; girarHacia(b.g, f.cx - f.x, f.cz - f.z, 1); b.anim?.poner(f.clip, { fundido: 0.4 });
+  }
+  function fijarPista(P, n) {
+    bots.filter((b) => !b.fijo).slice(-n).forEach((b, i) => {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, r = P.r * (0.3 + Math.random() * 0.45);
+      b.fijo = { x: P.x + Math.cos(a) * r, z: P.z + Math.sin(a) * r, clip: azar(BAILES)[0], cx: P.x, cz: P.z };
+      ponerFijo(b);
+    });
   }
 
   // El milagro de las 4:20: todos se detienen, voltean al árbol y lo miran (algunos con un gesto); al final siguen su camino
@@ -335,11 +348,11 @@ export function crearVisitantes(scene, mundo, n, { sombras, personajes }) {
         girarHacia(b.g, -b.g.position.x, -b.g.position.z, 1);
         const gesto = azar(["Corazon", "Festejar", "ManosJazz", null, null, null]);
         b.anim.poner(gesto || "Respirar", { fundido: 0.6, alTerminar: gesto ? () => b.anim.poner("Respirar", { fundido: 0.6 }) : null });
-      } else if (b.contempla) { b.contempla = false; b.espera = Math.random() * 3; quieto(b); }
+      } else if (b.contempla) { b.contempla = false; b.espera = Math.random() * 3; if (b.fijo) ponerFijo(b); else quieto(b); }
     }
   }
   return {
-    bots, bailarCon, contemplar,
+    bots, bailarCon, contemplar, fijarPista,
     // levita (0 a 1): en el milagro todos flotan, cada quien a su altura (2 a 6 m), meciéndose
     update(dt, t, yo, levita = 0) {
       for (const b of bots) {
@@ -422,7 +435,7 @@ function crearGuia({ locales, reloj, eventos, milagro }) {
   }
   function msgEvento() {
     if (!eventos.length) return msgMilagro();
-    const h = reloj.ahora(), e = eventos.find((x) => x.h > h - 0.25);
+    const h = reloj.mexico ? reloj.mexico() : reloj.ahora(), e = eventos.find((x) => x.h > h - 0.25);   // la agenda va en hora de México
     if (e && e.h <= h) return `Ya empezó: ${e.titulo} · ${e.lugar}`;
     return e ? `${textoHora(e.h)} · ${e.titulo} · ${e.lugar}` : `Mañana ${textoHora(eventos[0].h)} · ${eventos[0].titulo}`;
   }

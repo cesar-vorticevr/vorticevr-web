@@ -3,14 +3,13 @@
 // De día; al anochecer se van (de noche están las mariposas). Modelo de Meshy (colibrí garganta rubí, hoja de 4 vistas en
 // docs/meshy/animales/colibri/) con esqueleto y aleteo de tools/colibri-rig.py; el clip Aletear se acelera (~17 aleteos por segundo).
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { nuevoCargador } from "./cargador.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 
 const R_FLORES = 90, VE = 60;   // se dibujan a menos de 60 m
 const azar = (a, b) => a + Math.random() * (b - a);
 const difAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const cargador = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/"));
+const cargador = nuevoCargador();   // Draco y texturas KTX2 (cargador.js)
 
 export function crearColibries(scene, { ligero, cantidad, jardines = [] }) {
   const N = cantidad ?? (ligero ? 6 : 10);

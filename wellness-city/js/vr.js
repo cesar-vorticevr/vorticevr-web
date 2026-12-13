@@ -406,7 +406,7 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
         g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = TINTA;
         g.font = fuente(44, "Cinzel", 600); g.fillText(p.precio || "", 560, 240);
         g.font = fuente(30, "Jost", 400); parrafo(p.desc || "", 560, 300, 640, 42);
-        boton(560, 580, 600, 96, "Solicitar información", () => { M.aviso = acciones.solicitar?.(m, p) ? "Listo: la marca recibirá tu tarjeta" : "Primero llena tu tarjeta (fuera del VR, en Gestos → Mis datos)"; pintar(); }, { color: m.color });
+        boton(560, 580, 600, 96, "Solicitar información", () => { M.aviso = acciones.solicitar?.(m, p) ? "Listo: la marca recibirá tu tarjeta" : "Primero llena tu tarjeta (fuera del VR, en tu personaje → Mis datos)"; pintar(); }, { color: m.color });
         if (M.aviso) { g.fillStyle = "#6f9a5c"; g.font = fuente(26, "Jost", 600); g.textAlign = "left"; g.fillText(M.aviso, 560, 712); M.aviso = ""; }
       },
       agenda() {

@@ -26,10 +26,10 @@
   </div>
 
   <header class="barra">
-    <div class="logo"><img src="modelos/locales/texturas/wbs-sello.png" alt="" width="34" height="34"><span>Wellness Business Summit<small>Powered by Vórtice VR</small></span></div>
+    <button id="logo" class="logo" aria-label="Wellness Business Summit · Powered by Vórtice VR"><img src="modelos/locales/texturas/wbs-sello.png" alt="" width="34" height="34"><span class="logo-txt">Wellness Business Summit<small>Powered by Vórtice VR</small></span><i class="destellos" aria-hidden="true"><i></i><i></i><i></i></i></button>
     <div class="barra-der">
       <div id="zona" class="zona" aria-live="polite">Entrada</div>
-      <div id="reloj" class="reloj" title="Hora del Summit (México)"></div>
+      <button id="reloj" class="reloj" title="Elegir país: cambia la hora y el cielo" aria-label="Hora del Summit. Toca para elegir otro país"></button>
     </div>
   </header>
 
@@ -45,7 +45,8 @@
   <button id="sentarse" class="btn mirador sentarse" hidden>Sentarse a ver</button>
   <button id="preguntar" class="btn mirador btn-aurora" hidden>Preguntar a Aurora</button>
   <button id="enfocar" class="btn mirador enfocar" hidden>Pantalla centrada</button>
-  <nav id="pisos" class="pisos" hidden aria-label="Pisos del pabellón">
+  <nav id="pisos" class="pisos" hidden aria-label="Elevador del pabellón">
+    <button class="pisos-abrir" aria-expanded="false" aria-label="Elevador: cambiar de piso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></svg><span id="pisos-actual"></span></button>
     <small>Elevador</small>
     <button data-piso="2">Terraza</button>
     <button data-piso="1">Piso 2</button>

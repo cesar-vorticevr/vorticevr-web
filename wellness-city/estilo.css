@@ -867,3 +867,70 @@ input, textarea, select { font-size: max(16px, 1em); }
 .pass-ojo { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; background: none; padding: 8px; cursor: pointer; color: currentColor; opacity: .65; border-radius: 50%; }
 .pass-ojo:hover, .pass-ojo[aria-pressed="true"] { opacity: 1; }
 .pass-ojo svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- 13 dic 2026 (César): interfaz más limpia ----------
+   Logo: solo el sello; el nombre sale 5 s como comercial (al tocarlo y de vez en cuando) con destellos. */
+.logo { position: relative; overflow: hidden; gap: 0; padding: 4px; border-radius: 999px; background: rgba(255, 250, 243, .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(201, 162, 90, .55); box-shadow: 0 6px 18px rgba(47, 39, 33, .16); text-align: left; transition: padding .6s cubic-bezier(.2, .8, .2, 1), gap .6s, background .5s; }
+.logo img { width: 38px; height: 38px; filter: drop-shadow(0 0 6px rgba(255, 222, 150, .65)); }
+.logo-txt { display: block; max-width: 0; opacity: 0; white-space: nowrap; transition: max-width .7s cubic-bezier(.2, .8, .2, 1), opacity .35s; }
+.logo.abierto { gap: 10px; padding: 4px 18px 4px 4px; background: var(--panel); }
+.logo.abierto .logo-txt { max-width: 360px; opacity: 1; transition: max-width .8s cubic-bezier(.2, .8, .2, 1), opacity .5s .25s; }
+.logo::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .9) 50%, transparent 62%); transform: translateX(-130%); }
+.logo.abierto::after { animation: logo-brillo 1.5s ease .35s; }
+@keyframes logo-brillo { to { transform: translateX(130%); } }
+.logo .destellos { position: absolute; inset: 0; pointer-events: none; }
+.logo .destellos i { position: absolute; width: 9px; height: 9px; opacity: 0; background: radial-gradient(circle, #fff 0 18%, transparent 20%), linear-gradient(0deg, transparent 42%, #fff6d8 50%, transparent 58%), linear-gradient(90deg, transparent 42%, #fff6d8 50%, transparent 58%); filter: drop-shadow(0 0 3px #ffd98a); animation: destello-logo 7s ease-in-out infinite; }
+.logo .destellos i:nth-child(1) { left: 30px; top: 3px; }
+.logo .destellos i:nth-child(2) { left: 6px; top: 30px; width: 7px; height: 7px; animation-delay: 2.4s; }
+.logo .destellos i:nth-child(3) { left: 60%; top: 4px; animation-delay: 4.1s; }
+.logo.abierto .destellos i { animation-duration: 1.6s; }
+@keyframes destello-logo { 0%, 82%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 90% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+@media (max-width: 560px) { .logo img { width: 34px; height: 34px; } .logo.abierto { padding-right: 14px; } }
+@media (prefers-reduced-motion: reduce) { .logo::after, .logo .destellos i { animation: none !important; } }
+.reloj { pointer-events: auto; cursor: pointer; border: 1px solid rgba(232, 204, 138, .35); font-family: Jost, sans-serif; }
+.reloj:hover { background: rgba(47, 39, 33, .72); }
+
+/* Los 4 botones (chat, buzón, ir a y tu personaje) son puntos blancos; al tocar uno crecen 30 s (si no estás usando nada) */
+:root { --hb: max(18px, env(safe-area-inset-bottom)); }
+.en-local { --hb: calc(max(14px, env(safe-area-inset-bottom)) + 128px); }
+@media (pointer: fine) { .en-local { --hb: calc(max(14px, env(safe-area-inset-bottom)) + 76px); } }
+:is(.chat-btn, .buzon-btn, .ir, .expresar) { transition: width .4s cubic-bezier(.2, .8, .2, 1), height .4s cubic-bezier(.2, .8, .2, 1), right .4s, bottom .4s cubic-bezier(.2, .8, .2, 1), background .3s, box-shadow .3s, border-color .3s, opacity .45s, filter .45s; }
+:is(.chat-btn, .buzon-btn, .ir, .expresar) > * { transition: opacity .3s .1s, transform .35s .05s; }
+:is(.chat-btn, .buzon-btn, .ir, .expresar)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #fff; pointer-events: none; opacity: 0; transform: scale(3); transition: opacity .25s, transform .4s; box-shadow: 0 0 0 1px rgba(201, 162, 90, .7), 0 0 10px 2px rgba(255, 255, 255, .75), 0 2px 6px rgba(0, 0, 0, .28); }
+.hud-mini :is(.chat-btn, .buzon-btn, .ir, .expresar) { width: 34px; height: 34px; right: 30px; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.hud-mini :is(.chat-btn, .buzon-btn, .ir, .expresar) > * { opacity: 0; transform: scale(.3); transition: opacity .15s, transform .2s; }
+.hud-mini :is(.chat-btn, .buzon-btn, .ir, .expresar)::after { opacity: 1; transform: none; }
+.hud-mini :is(.chat-btn, .buzon-btn, .ir, .expresar):hover::after { transform: scale(1.25); }
+.hud-mini .expresar { bottom: calc(var(--hb) + 10px); }
+.hud-mini .ir { bottom: calc(var(--hb) + 42px); }
+.hud-mini .buzon-btn { bottom: calc(var(--hb) + 74px); }
+.hud-mini .chat-btn { bottom: calc(var(--hb) + 106px); }
+.hud-mini :is(.chat-btn, .buzon-btn) > .bz-num:not([hidden]) { opacity: 1; transform: none; min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; top: 4px; right: 4px; }
+/* Elevador compacto: un botón con el piso donde estás; al tocarlo (o al pisar el elevador) se abren los pisos */
+.pisos { right: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 88px); bottom: auto; transform: none; padding: 5px; gap: 5px; border-radius: 999px; }
+.pisos > small, .pisos > [data-piso] { display: none; }
+.pisos.abierto { border-radius: 22px; padding: 8px; }
+.pisos.abierto > small, .pisos.abierto > [data-piso] { display: block; }
+.pisos-abrir { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 7px; border-radius: 999px; font-family: Cinzel, serif; font-weight: 600; font-size: .72rem; letter-spacing: .05em; color: #5b4630; }
+.pisos-abrir svg { width: 22px; height: 22px; padding: 3px; border-radius: 50%; fill: none; stroke: #fffaf0; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; background: linear-gradient(135deg, #c9a25a, #a87d36); }
+.pisos.abierto .pisos-abrir { justify-content: center; }
+@media (max-width: 560px) { .pisos { right: 8px; top: calc(max(10px, env(safe-area-inset-top)) + 84px); } .pisos-abrir span { display: none; } .pisos-abrir { padding: 5px; } .pisos.abierto .pisos-abrir span { display: inline; } }
+/* Elegir país (la hora y el cielo cambian) */
+.paises { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 14px; max-height: min(58vh, 520px); overflow: auto; padding: 2px; }
+.paises button { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 14px; border-radius: 14px; text-align: left; background: rgba(255, 255, 255, .7); border: 1px solid rgba(201, 162, 90, .35); }
+.paises button b { font-family: Cinzel, serif; font-weight: 600; font-size: .84rem; letter-spacing: .03em; }
+.paises button small { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1rem; color: var(--suave); white-space: nowrap; }
+.paises button.activo { border-color: var(--oro); background: linear-gradient(170deg, #fff8e8, #f3e2bd); box-shadow: 0 0 12px rgba(240, 200, 120, .5); }
+/* Ir a: el auditorio principal brilla; marcas importantes primero */
+.destinos button.estrella { grid-column: 1 / -1; position: relative; overflow: hidden; padding: 18px 14px; background: linear-gradient(170deg, #fff6e0, #f0d79e); border-color: var(--oro); box-shadow: 0 0 18px rgba(240, 200, 120, .55); }
+.destinos button.estrella b { font-size: 1.15rem; }
+.destinos button.estrella::after, .ir-marcas button.top::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .85) 50%, transparent 60%); transform: translateX(-130%); animation: logo-brillo 3.2s ease-in-out infinite; }
+.ir-marcas button.top { position: relative; overflow: hidden; border-color: var(--oro); background: linear-gradient(170deg, #fffaf0, #f6e6c2); box-shadow: 0 0 12px rgba(240, 200, 120, .45); }
+.ir-marcas button.top b::after { content: " ✦"; color: var(--oro); }
+.ir-marcas .ir-sep { grid-column: 1 / -1; font-family: Cinzel, serif; font-size: .7rem; letter-spacing: .2em; text-transform: uppercase; color: var(--oro); text-align: left; margin: 6px 4px 0; }
+@media (prefers-reduced-motion: reduce) { .destinos button.estrella::after, .ir-marcas button.top::after { animation: none; } }
+/* tu menú (el botón de tu personaje): ya no hay gestos */
+.gestos .g-cuenta { margin-top: 0; }
+.ir-marcas button.pro { border-color: rgba(201, 162, 90, .75); }
+.pisos .pisos-abrir { min-width: 0; background: none; border: 0; box-shadow: none; }
+.hud-mini .ir { font-size: 0; }
