@@ -68,7 +68,7 @@ body.rv-guiando .rv-dock { transform: translate(-50%, 140%); opacity: 0; pointer
 /* ---------- hojas (Lugares y Más) ---------- */
 .rv-fondo { position: fixed; inset: 0; z-index: 20; background: rgba(5,2,11,.35); opacity: 0; pointer-events: none; transition: opacity .3s; }
 .rv-fondo.ver { opacity: 1; pointer-events: auto; }
-.rv-hoja { position: fixed; z-index: 21; right: 14px; bottom: calc(96px + env(safe-area-inset-bottom)); width: min(420px, calc(100vw - 28px)); max-height: min(70vh, 640px); display: flex; flex-direction: column;
+.rv-hoja { position: fixed; z-index: 21; left: 50%; margin-left: calc(min(760px, 100vw - 28px) / -2); bottom: calc(96px + env(safe-area-inset-bottom)); width: min(760px, calc(100vw - 28px)); max-height: calc(100vh - 120px - env(safe-area-inset-bottom)); display: flex; flex-direction: column;
   border-radius: 24px; background: rgba(14, 7, 30, .88); border: 1px solid var(--linea); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0,0,0,.55);
   opacity: 0; transform: translateY(16px) scale(.98); pointer-events: none; visibility: hidden; transition: opacity .28s, transform .28s, visibility 0s .28s; }
 .rv-hoja.ver { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .28s, transform .28s; }
@@ -129,11 +129,10 @@ body.rv-pausa .rv-pasos i.ahora::after { animation-play-state: paused; }
 .rv-aviso.ver { opacity: 1; }
 
 @media (max-width: 760px) {
-  .rv-vvr span { display: none; } .rv-vvr { padding: 8px; }
   .rv-dock { left: 10px; right: 10px; transform: none; justify-content: space-between; }
   body.rv-guiando .rv-dock { transform: translateY(140%); }
   .rv-dock button, .rv-dock a { min-width: 0; flex: 1; padding: 8px 4px 7px; }
-  .rv-hoja { z-index: 23; left: 0; right: 0; bottom: 0; width: auto; max-height: 78vh; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); transform: translateY(40px); }
+  .rv-hoja, #rv-hMas { z-index: 23; left: 0; right: 0; bottom: 0; width: auto; margin-left: 0; max-height: 78vh; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); transform: translateY(40px); }
   .rv-hoja header::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 4px; background: rgba(255,255,255,.25); }
 }
 body.rv-limpio .rv-sup, body.rv-limpio .rv-dock, body.rv-limpio #rv-destinos, body.rv-limpio .rv-entrada, body.rv-limpio .rv-aviso { display: none !important; }
@@ -143,3 +142,9 @@ body.rv-limpio .rv-sup, body.rv-limpio .rv-dock, body.rv-limpio #rv-destinos, bo
 .rv-sello { opacity: 0; transform: scale(.86); transition: opacity .9s, transform .9s cubic-bezier(.2, .8, .2, 1); }
 .rv-centro > :not(.rv-sello) { opacity: 0; transform: translateY(10px); transition: opacity .7s .25s, transform .7s .25s; }
 .rv-entrada.lista .rv-sello, .rv-entrada.lista .rv-centro > * { opacity: 1; transform: none; }
+
+#rv-hMas { width: min(440px, calc(100vw - 28px)); margin-left: calc(min(440px, 100vw - 28px) / -2); }
+.rv-chips { flex-wrap: wrap; }
+.rv-tarjetas { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+.rv-pie { justify-content: center; margin: 4px auto 0; background: none; border: 0; backdrop-filter: none; width: max-content; }
+@media (max-width: 760px) { .rv-chips { flex-wrap: nowrap; } .rv-tarjetas { grid-template-columns: repeat(2, 1fr); } }
