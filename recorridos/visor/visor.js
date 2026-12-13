@@ -334,6 +334,9 @@ export async function iniciar({ base = "./" } = {}) {
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
   const zonaEl = $("rv-zona");
+  // lo que corre en el siguiente cuadro: va en el ciclo de three y no en requestAnimationFrame,
+  // porque en realidad virtual el navegador del visor no llama requestAnimationFrame de la página (se quedaba trabado al avanzar)
+  const enCuadro = [];
   async function ir(id, opts = {}) {
     if (!E[id] || moviendo || id === actual) return;
     moviendo = true;
@@ -361,7 +364,7 @@ export async function iniciar({ base = "./" } = {}) {
         if (viejo) viejo.position.set(-dx * 1.1 * sale, 0, -dz * 1.1 * sale);
         nuevo.position.set(dx * 0.7 * (1 - sale), 0, dz * 0.7 * (1 - sale));
         opPortales = Math.max(0, (k - 0.55) / 0.45);
-        if (k < 1) requestAnimationFrame(paso); else fin();
+        if (k < 1) enCuadro.push(paso); else fin();
       };
       paso();
     });
@@ -737,6 +740,7 @@ export async function iniciar({ base = "./" } = {}) {
   let antes = performance.now();
   renderer.setAnimationLoop(() => {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora;
+    for (const f of enCuadro.splice(0)) f();
     if (!LIMPIO && !girando && !giro.on && !guia.on && !arrastre && !moviendo && entro && ahora - ocioso > 45000 && !renderer.xr.isPresenting) { girando = true; $("rv-fGiro").classList.add("on"); }
     if (girando) yaw += dt * 4;
     guia.tick(dt);
