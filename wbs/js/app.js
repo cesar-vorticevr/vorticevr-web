@@ -730,7 +730,17 @@ document.addEventListener("click", (e) => {
   if (document.body.classList.contains("hud-mini")) { e.stopImmediatePropagation(); e.preventDefault(); activarAudio(); }   // el primer toque solo los agranda
   hudAbrir();
 }, true);
-setInterval(() => { if (hudEnUso()) hudHasta = performance.now() + 30000; else if (performance.now() > hudHasta) document.body.classList.add("hud-mini"); }, 1000);
+// En compu (13 dic 2026, César): con el cursor encima se abren solos; mientras sigue encima no se cierran y al salir se cierran a los 10 s.
+let hudEncima = false;
+document.addEventListener("pointerover", (e) => {
+  if (e.pointerType !== "mouse" || !e.target.closest?.(HUD)) return;
+  hudEncima = true; hudAbrir();
+});
+document.addEventListener("pointerout", (e) => {
+  if (e.pointerType !== "mouse" || !e.target.closest?.(HUD) || e.relatedTarget?.closest?.(HUD)) return;
+  hudEncima = false; hudHasta = Math.min(hudHasta, performance.now() + 10000);
+});
+setInterval(() => { if (hudEnUso() || hudEncima) hudHasta = performance.now() + 30000; else if (performance.now() > hudHasta) document.body.classList.add("hud-mini"); }, 1000);
 document.body.classList.add("hud-mini");
 // El logo (13 dic 2026, César: "muy estorboso"): solo el sello; el nombre sale 5 s como comercial, con destellos, al tocarlo y de vez en cuando
 const logoEl = $("#logo");

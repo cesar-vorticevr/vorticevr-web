@@ -11,18 +11,18 @@ import { nuevoCargador } from "./cargador.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 
 export const PERSONAJES = [
-  { id: "mujer-trenzas", nombre: "Trenzas y flores", genero: "m" },
-  { id: "mujer-box-braids", nombre: "Trenzas largas", genero: "m" },
-  { id: "hombre-chongo", nombre: "Chongo y lino", genero: "h" },
-  { id: "hombre-rastas", nombre: "Rastas y crochet", genero: "h" },
-  { id: "mujer-pelirroja", nombre: "Bikini esmeralda", genero: "m" },
-  { id: "mujer-china", nombre: "Jade y marfil", genero: "m" },
-  { id: "hombre-brasil", nombre: "Surf terracota", genero: "h" },
-  { id: "hombre-polinesio", nombre: "Tatuaje y conchas", genero: "h" },
-  { id: "mujer-nigeria", nombre: "Oro y ámbar", genero: "m" },
-  { id: "mujer-india", nombre: "Trenza y terracota", genero: "m" },
-  { id: "hombre-mediterraneo", nombre: "Lino y barba blanca", genero: "h" },
-  { id: "hombre-corea", nombre: "Lino salvia", genero: "h" },
+  { id: "mujer-trenzas", nombre: "Alma", genero: "m" },
+  { id: "mujer-box-braids", nombre: "Bethel", genero: "m" },
+  { id: "hombre-chongo", nombre: "Santiago", genero: "h" },
+  { id: "hombre-rastas", nombre: "Pana", genero: "h" },
+  { id: "mujer-pelirroja", nombre: "Léa", genero: "m" },
+  { id: "mujer-china", nombre: "Selene", genero: "m" },
+  { id: "hombre-brasil", nombre: "Malik", genero: "h" },
+  { id: "hombre-polinesio", nombre: "Kenzo", genero: "h" },
+  { id: "mujer-nigeria", nombre: "Nala", genero: "m" },
+  { id: "mujer-india", nombre: "Leela", genero: "m" },
+  { id: "hombre-mediterraneo", nombre: "Damián", genero: "h" },
+  { id: "hombre-corea", nombre: "Jin", genero: "h" },
 ];
 export const BAILES = [
   ["Baile1", "Samba"], ["Baile2", "Salsa"], ["Baile3", "House"], ["Baile4", "Danza del vientre"], ["Baile5", "Charleston"],
