@@ -1,0 +1,99 @@
+{
+ "codigo": "F1PRBcNsaQ",
+ "link": "https://tourmkr.com/F1PRBcNsaQ",
+ "fuente": "editor de GoThru (el link público dice Not Subscribed)",
+ "user": 43627,
+ "tour": 644037,
+ "mod": 3416947,
+ "carpeta": "15292258500263943987",
+ "titulo": "Canacintra Tabasco",
+ "inicio": {
+  "id": "44949257",
+  "h": 355.35,
+  "v": 2.58
+ },
+ "menu": [
+  {
+   "g": "Planta baja",
+   "items": [
+    {
+     "n": "Exterior",
+     "id": "45007735",
+     "h": 351.88,
+     "v": 8.49
+    },
+    {
+     "n": "Sala Múltiple",
+     "id": "45007736",
+     "h": 340.08,
+     "v": -0.46
+    }
+   ]
+  },
+  {
+   "g": "Piso 1",
+   "items": [
+    {
+     "n": "Oficinas Canacintra",
+     "id": "44949257",
+     "h": 355.85,
+     "v": 2.58
+    },
+    {
+     "n": "Sala de Conferencias",
+     "id": "44949246",
+     "h": 356.94,
+     "v": -2.18
+    },
+    {
+     "n": "Sala de Negocios",
+     "id": "44949261",
+     "h": 281.32,
+     "v": -11.43
+    },
+    {
+     "n": "Sala de Trabajo",
+     "id": "44949258",
+     "h": 2.34,
+     "v": -18.85
+    },
+    {
+     "n": "Sala de Presidentes",
+     "id": "44949268",
+     "h": 33.69,
+     "v": -0.01
+    }
+   ]
+  },
+  {
+   "g": "Piso 2",
+   "items": [
+    {
+     "n": "Sala Santiago L.",
+     "id": "44949218",
+     "h": 357.21,
+     "v": -7.2
+    },
+    {
+     "n": "Coworking",
+     "id": "44949230",
+     "h": 351.77,
+     "v": -2.18
+    }
+   ]
+  },
+  {
+   "n": "Piso 3",
+   "id": "44949236",
+   "h": 352.36,
+   "v": -3.36
+  }
+ ],
+ "whatsapp": {
+  "tel": "529933604933",
+  "msg": "¡Bienvenido a Canacintra Tabasco!\nChatea con nosotros para saber más información de los espacios y afiliaciones.",
+  "boton": "Más información"
+ },
+ "links": [],
+ "logo": "https://img.gothru.org/43627/15292258500263943987/overlay/assets/20250402234417.J2LlUb.png"
+}

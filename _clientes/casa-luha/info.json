@@ -1,0 +1,52 @@
+{
+ "codigo": "F1lWFhvjYx",
+ "link": "https://tourmkr.com/F1lWFhvjYx",
+ "user": 43627,
+ "tour": 694229,
+ "mod": 3467936,
+ "carpeta": "11966381826051623550",
+ "titulo": "CASA LUHA",
+ "inicio": {
+  "id": "45886634",
+  "h": 6.68,
+  "v": 0.97
+ },
+ "menu": [
+  {
+   "n": "Sala",
+   "id": "45886639",
+   "h": 192.11,
+   "v": -20.54
+  },
+  {
+   "n": "Habitación 1",
+   "id": "45886651",
+   "h": 50.7,
+   "v": -4.71
+  },
+  {
+   "n": "Habitación 2",
+   "id": "45886657",
+   "h": 31.22,
+   "v": -7.53
+  },
+  {
+   "n": "Habitación 3",
+   "id": "45886664",
+   "h": 11.96,
+   "v": -9.15
+  },
+  {
+   "n": "Alberca",
+   "id": "45886634",
+   "h": 95.96,
+   "v": 3.23
+  }
+ ],
+ "whatsapp": {
+  "tel": "529841574733",
+  "msg": "Bienvenidos a Casa Luhá! \n\n¿Qué fecha te gustaría reservar?",
+  "boton": "Reservar"
+ },
+ "logo": "https://img.gothru.org/43627/11966381826051623550/overlay/assets/20250902194844.wDg4dL.jpeg?save=optimize"
+}

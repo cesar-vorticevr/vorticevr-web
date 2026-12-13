@@ -22,6 +22,7 @@ const I = {
   compartir: ico('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.9l7.6-4.6M8.2 13.1l7.6 4.6"/>'),
   vr: ico('<path d="M3 8h18v9h-6l-3-3-3 3H3z"/><circle cx="8" cy="12" r="1.3"/><circle cx="16" cy="12" r="1.3"/>'),
   inicio: ico('<path d="M4 11l8-6.5 8 6.5M6.5 9.5V19h11V9.5"/>'),
+  liga: ico('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>'),
   mapa: ico('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
 };
 
@@ -65,6 +66,7 @@ export async function iniciar({ base = "./" } = {}) {
       <button class="rv-fila" id="rv-fGiro">${I.giro}<span>Girar sola<small>La vista da la vuelta despacio</small></span></button>
       <button class="rv-fila" id="rv-fInicio">${I.inicio}<span>Volver al inicio<small>${esc(T.titulo)}</small></span></button>
       ${T.mapa ? `<a class="rv-fila" id="rv-fMapa" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${T.mapa.place ? encodeURIComponent(T.titulo) + "&query_place_id=" + T.mapa.place : T.mapa.lat + "," + T.mapa.lng}">${I.mapa}<span>Ver en Google Maps<small>Ubicación y cómo llegar</small></span></a>` : ""}
+      ${(T.links || []).filter(l => /^https:\/\//.test(l.u)).map(l => `<a class="rv-fila" target="_blank" rel="noopener" href="${esc(l.u)}">${I.liga}<span>${esc(l.n)}<small>${esc(l.u.replace(/^https:\/\/(www\.)?/, "").split(/[/?]/)[0])}</small></span></a>`).join("")}
       <button class="rv-fila" id="rv-fCompartir">${I.compartir}<span>Compartir esta vista<small>El link abre justo donde estás mirando</small></span></button>
       <button class="rv-fila" id="rv-fPc">${I.pc}<span>Pantalla completa</span></button>
       <button class="rv-fila" id="rv-fVr" hidden>${I.vr}<span>Ver en realidad virtual<small>Con un visor como Meta Quest</small></span></button>

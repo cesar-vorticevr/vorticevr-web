@@ -59,6 +59,15 @@ const PERSONALIZADAS = [
   { grupo: "Clientes y proyectos a la medida", items: [
     ["Holbox Mágico · Recorrido virtual 360", "recorridos/holbox-magico/"],
     ["Casa Luhá · Recorrido virtual 360", "recorridos/casa-luha/"],
+    ["Canacintra Tabasco · Recorrido virtual 360", "recorridos/canacintra-tabasco/"],
+    ["Fraccionamiento Parque de Ceibas · Recorrido virtual 360", "recorridos/parque-de-ceibas/"],
+    ["Cassa Gaia Cuernavaca · Recorrido virtual 360", "recorridos/cassa-gaia/"],
+    ["Cocoa Mía · Recorrido virtual 360", "recorridos/cocoa-mia/"],
+    ["Delirio coffee & poke · Recorrido virtual 360", "recorridos/delirio/"],
+    ["CACEP Chocolates · Recorrido virtual 360", "recorridos/cacep-chocolates/"],
+    ["CACEP Chocolates HEB Tec · Recorrido virtual 360", "recorridos/cacep-heb-tec/"],
+    ["CACEP Chocolates Pirineos · Recorrido virtual 360", "recorridos/cacep-pirineos/"],
+    ["Departamento Cedros · Recorrido virtual 360", "recorridos/departamento-cedros/"],
     ["Blunt Wrap · Portal de sabores", "ra/blunt-wrap/"],
     ["Blunt Wrap · Rose Cones", "ra/blunt-wrap/rose/"],
     ["Blunt Wrap · Strawberry Kiwi", "ra/blunt-wrap/strawberry-kiwi/"],
@@ -129,11 +138,59 @@ export default {
   },
 };
 
+// Recorridos virtuales 360 (/recorridos/<s>/): la lista de /recorridos/ se arma con GET /api/recorridos. pub = público por
+// defecto (sale en la lista, el sitemap y Google); un admin lo cambia con el botón de la lista (tabla recorridos). Privado = su
+// link funciona, pero no se lista y lleva noindex. Recorrido nuevo = una línea aquí (más su carpeta y sus fotos en R2).
+const RECORRIDOS = [
+  { s: "tabasco-inn", t: "Hotel Tabasco Inn", by: "Hotel · Villahermosa, Tabasco", n: 171, alt: "Recepción del Hotel Tabasco Inn en 360°", tags: ["Habitaciones", "11 salones", "Restaurante", "Terraza", "Cafetería"], pub: 1 },
+  { s: "holbox-magico", t: "Holbox Mágico", by: "Beach club · Holbox, Quintana Roo", n: 47, alt: "Palapas con camas rosas de Holbox Mágico en 360°", tags: ["Playa", "Palapas", "Camas balinesas", "Restaurante", "Mar"], pub: 1 },
+  { s: "casa-luha", t: "Casa Luhá", by: "Casa vacacional · Cancún, Quintana Roo", n: 35, alt: "Alberca de Casa Luhá en 360°", tags: ["Alberca", "Sala", "3 habitaciones"], pub: 1 },
+  { s: "canacintra-tabasco", t: "Canacintra Tabasco", by: "Cámara empresarial · Villahermosa, Tabasco", n: 57, alt: "Instalaciones de Canacintra Tabasco en 360°", tags: ["Salas de juntas", "Conferencias", "Coworking", "Oficinas"] },
+  { s: "parque-de-ceibas", t: "Fraccionamiento Parque de Ceibas", by: "Casa en venta · Villahermosa, Tabasco", n: 48, alt: "Casa en Parque de Ceibas en 360°", tags: ["Planta baja", "Planta alta", "Recámaras", "Alberca"] },
+  { s: "cassa-gaia", t: "Cassa Gaia Cuernavaca", by: "Museo · Cuernavaca, Morelos", n: 28, alt: "Fachada del Museo Cassa Gaia en Cuernavaca en 360°", tags: ["Museo"] },
+  { s: "cocoa-mia", t: "Cocoa Mía", by: "Chocolatería · Villahermosa, Tabasco", n: 7, alt: "Cocoa Mía en 360°", tags: ["Exterior", "Planta baja", "Planta alta"] },
+  { s: "delirio", t: "Delirio coffee & poke", by: "Café y poke · Holbox, Quintana Roo", n: 7, alt: "Delirio coffee & poke en 360°", tags: ["Café", "Poke"] },
+  { s: "cacep-chocolates", t: "CACEP Chocolates", by: "Chocolatería · Monterrey, Nuevo León", n: 7, alt: "Tienda de CACEP Chocolates en 360°", tags: ["Chocolates"] },
+  { s: "cacep-heb-tec", t: "CACEP Chocolates · HEB Tec", by: "Chocolatería · Monterrey, Nuevo León", n: 8, alt: "CACEP Chocolates en HEB Tec en 360°", tags: ["Chocolates"] },
+  { s: "cacep-pirineos", t: "CACEP Chocolates · Pirineos", by: "Chocolatería · Monterrey, Nuevo León", n: 8, alt: "CACEP Chocolates Pirineos en 360°", tags: ["Chocolates"] },
+  { s: "departamento-cedros", t: "Departamento Cedros", by: "Departamento", n: 11, alt: "Departamento Cedros en 360°", tags: [] },
+];
+let recTabla = false, recCache = null;
+async function recorridosPub(env, fresco) {   // { slug: true/false }; se recuerda 30 s en cada instancia del Worker
+  if (!fresco && recCache && Date.now() - recCache.at < 30000) return recCache.pub;
+  const out = Object.fromEntries(RECORRIDOS.map(r => [r.s, !!r.pub]));
+  if (!env.DB) return out;
+  if (!recTabla) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS recorridos (slug TEXT PRIMARY KEY, publico INTEGER, at INTEGER)").run(); recTabla = true; }
+  const { results } = await env.DB.prepare("SELECT slug, publico FROM recorridos").all();
+  for (const r of results) if (r.slug in out) out[r.slug] = !!r.publico;
+  recCache = { at: Date.now(), pub: out };
+  return out;
+}
+// el sitemap lleva solo los recorridos públicos (el archivo puede traer otros: se quitan y se ponen los de ahora)
+async function sitemapRec(request, env, url) {
+  const res = await env.ASSETS.fetch(request);
+  if (res.status !== 200) return res;
+  const pub = await recorridosPub(env);
+  let xml = (await res.text()).replace(/\s*<url>\s*<loc>https:\/\/vorticevr\.mx\/recorridos\/([a-z0-9-]+)\/<\/loc>[\s\S]*?<\/url>/g, (t, s) => pub[s] === false ? "" : t);
+  const extra = RECORRIDOS.filter(r => pub[r.s] && !xml.includes(`/recorridos/${r.s}/</loc>`)).map(r => `  <url><loc>https://vorticevr.mx/recorridos/${r.s}/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>`).join("\n");
+  xml = xml.replace("</urlset>", extra + "\n</urlset>");
+  return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+}
+
 // Links cortos: nombre → ruta del sitio. Un nombre no puede ser una carpeta del sitio ni cambiar una vez impreso.
 const CORTOS = {
   tabascoinn: "/recorridos/tabasco-inn/",
   holboxmagico: "/recorridos/holbox-magico/",
   casaluha: "/recorridos/casa-luha/",
+  canacintra: "/recorridos/canacintra-tabasco/",
+  parquedeceibas: "/recorridos/parque-de-ceibas/",
+  cassagaia: "/recorridos/cassa-gaia/",
+  cocoamia: "/recorridos/cocoa-mia/",
+  deliriocoffee: "/recorridos/delirio/",
+  cacepchocolates: "/recorridos/cacep-chocolates/",
+  cacephebtec: "/recorridos/cacep-heb-tec/",
+  caceppirineos: "/recorridos/cacep-pirineos/",
+  departamentocedros: "/recorridos/departamento-cedros/",
 };
 
 async function route(request, env, ctx) {
@@ -147,6 +204,14 @@ async function route(request, env, ctx) {
     // p/ = las fotos del recorrido; e/ = las editadas (sin personas ni la cámara) donde las hay, y si no, las mismas de p/
     const rec = url.pathname.match(/^\/recorridos\/([a-z0-9-]+)\/(p|e)\/([0-9]+\/(?:mini|[012]\/[frblud])\.jpg)$/);
     if (rec) return await recorridoImg(request, env, ctx, url, rec[1], rec[3], rec[2] === "e");
+    if (url.pathname === "/sitemap.xml") return await sitemapRec(request, env, url);
+    // un recorrido privado se abre con su link, pero los buscadores no lo indexan
+    const rp = url.pathname.match(/^\/recorridos\/([a-z0-9-]+)\/(?:index\.html)?$/);
+    if (rp && RECORRIDOS.some(r => r.s === rp[1]) && !(await recorridosPub(env))[rp[1]]) {
+      const res = await assets(request, env, url), h = new Headers(res.headers);
+      h.set("X-Robots-Tag", "noindex");
+      return new Response(res.body, { status: res.status, headers: h });
+    }
     const sub = subdomainOf(url.hostname, root);
     if (sub) {
       // nombre.vorticevr.mx: the page is the viewer; shared files (/assets/…) come from the site
@@ -197,7 +262,9 @@ function secure(res, url) {
   if (res.status === 101) return res;
   const h = new Headers(res.headers);
   h.set("X-Content-Type-Options", "nosniff");
-  h.set("X-Frame-Options", "SAMEORIGIN");
+  // la página de un recorrido 360 se puede incrustar en el sitio del cliente (iframe); todo lo demás, solo en este sitio
+  if (/^\/recorridos\/[a-z0-9-]+\/(index\.html)?$/.test(url.pathname) && url.pathname !== "/recorridos/visor/") { h.delete("X-Frame-Options"); h.set("Content-Security-Policy", "frame-ancestors *"); }
+  else h.set("X-Frame-Options", "SAMEORIGIN");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=()");
   if (url.protocol === "https:") h.set("Strict-Transport-Security", "max-age=31536000");
@@ -330,6 +397,24 @@ async function api(request, env, ctx, url) {
   if (path === "/api/biblioteca" || path.startsWith("/api/libro/")) { const r = await librosApi(request, env, ctx, url, path, librosH()); if (r) return r; }
   if (path.startsWith("/api/pantalla/")) { const r = await pantallaApi(request, env, ctx, url, path, ip, { json, limit, auth, isAdmin }); if (r) return r; }   // pantalla mágica (_pantalla/api.js)
   if (path.startsWith("/api/cabina/")) { const r = await cabinaApi(request, env, ctx, url, path, ip, { json, limit }); if (r) return r; }   // cabina mágica (_cabina/api.js)
+
+  // recorridos virtuales: la lista pública; con sesión de admin, todos con su estado, y el botón público/privado
+  if (path === "/api/recorridos" && M === "GET") {
+    const me = await auth(request, env), adm = isAdmin(env, me), pub = await recorridosPub(env, adm);
+    const lista = RECORRIDOS.filter(r => adm || pub[r.s]).map(({ pub: _, ...r }) => ({ ...r, publico: pub[r.s] }));
+    return json({ recorridos: lista, admin: adm || undefined }, 200, adm ? {} : { "Cache-Control": "public, max-age=60" });
+  }
+  let rm = path.match(/^\/api\/recorridos\/([a-z0-9-]+)$/);
+  if (rm && M === "POST") {
+    const me = await auth(request, env);
+    if (!isAdmin(env, me)) return json({ error: "No tienes acceso." }, 403);
+    if (!RECORRIDOS.some(r => r.s === rm[1])) return json({ error: "No existe ese recorrido." }, 404);
+    const b = await request.json().catch(() => ({}));
+    await recorridosPub(env, true);
+    await env.DB.prepare("INSERT INTO recorridos (slug, publico, at) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE SET publico = excluded.publico, at = excluded.at").bind(rm[1], b.publico ? 1 : 0, Date.now()).run();
+    recCache = null;
+    return json({ ok: true, publico: !!b.publico });
+  }
 
   // public: one experience's settings
   let m = path.match(/^\/api\/exp\/([a-z0-9-]+)$/);
