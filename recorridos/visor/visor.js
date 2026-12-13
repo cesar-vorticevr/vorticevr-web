@@ -43,7 +43,6 @@ export async function iniciar({ base = "./" } = {}) {
 <div id="rv-destinos"></div>
 <div class="rv-sup">
   <button class="rv-marca" id="rv-marca" title="Volver al inicio del recorrido"><span class="rv-mini"><img src="${esc(LOGO)}" alt=""></span><span><b>${esc(T.titulo)}</b><em id="rv-zona">Recorrido virtual 360°</em></span></button>
-  <a class="rv-vvr" href="${VVR}" target="_blank" rel="noopener"><img src="${ICONO}" alt=""><span>POWERED BY <b>Vórtice VR</b></span></a>
 </div>
 <nav class="rv-dock" aria-label="Recorrido">
   <button id="rv-bLugares">${I.lugares}<span>Lugares</span></button>
@@ -74,6 +73,7 @@ export async function iniciar({ base = "./" } = {}) {
       <div class="rv-link"><input id="rv-qrLink" readonly aria-label="Link corto"><button class="rv-b" id="rv-qrCopiar">Copiar</button></div>
       <div class="rv-acc"><button class="rv-b oro" id="rv-qrBajar">Descargar QR</button><button class="rv-b" id="rv-qrCompartir">Compartir link</button></div>
     </div>
+    <a class="rv-vvr rv-pie" href="${VVR}" target="_blank" rel="noopener"><img src="${ICONO}" alt=""><span>POWERED BY <b>Vórtice VR</b></span></a>
   </div>
 </section>
 <div class="rv-guia" id="rv-guia">
@@ -145,10 +145,27 @@ export async function iniciar({ base = "./" } = {}) {
     for (const c of Object.keys(CARAS)) { const k = `${id}/${nivel}/${c}`; const p = cacheTex.get(k); if (p) { p.then(t => t.dispose()); cacheTex.delete(k); } }
   }
   const cargarNivel = (id, nivel) => Promise.all(Object.keys(CARAS).map(c => tex(id, nivel, c)));
+  // Realce de color de las fotos: solo color (brillo, contraste en curva suave, saturación y punto negro), nunca la forma,
+  // así no se deforma nada ni se notan las uniones del cubo. tour.realce = {brillo, contraste, saturacion, negro}; ?realce=0 lo apaga.
+  const RE = Q.get("realce") === "0" ? null : T.realce;
+  const uRealce = RE && { uBri: { value: RE.brillo ?? 1 }, uCon: { value: RE.contraste ?? 0 }, uSat: { value: RE.saturacion ?? 1 }, uNeg: { value: RE.negro ?? 0 } };
+  function realzar(m) {
+    if (!uRealce) return;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, uRealce);
+      sh.fragmentShader = "uniform float uBri, uCon, uSat, uNeg;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        vec3 g = pow(max(diffuseColor.rgb, 0.), vec3(1. / 2.2));
+        g = clamp((g - uNeg) / (1. - uNeg) * uBri, 0., 1.);
+        g = mix(g, g * g * (3. - 2. * g), uCon);
+        float l = dot(g, vec3(.299, .587, .114));
+        g = clamp(mix(vec3(l), g, uSat), 0., 1.);
+        diffuseColor.rgb = pow(g, vec3(2.2));`);
+    };
+  }
   function cubo() {
     const g = new THREE.Group(); g.userData.mats = {};
     for (const [k, [c, r, u]] of Object.entries(CARAS)) {
-      const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1, depthWrite: false });
+      const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1, depthWrite: false }); realzar(m);
       const mesh = new THREE.Mesh(plano, m);
       const vc = new THREE.Vector3(...c), vr = new THREE.Vector3(...r), vu = new THREE.Vector3(...u);
       mesh.matrix.makeBasis(vr, vu, vc.clone().negate()); mesh.matrix.setPosition(vc.multiplyScalar(R));
@@ -201,7 +218,7 @@ export async function iniciar({ base = "./" } = {}) {
         vec3 pos = vec3(cos(a) * rr, y * 1.5, sin(a) * rr);
         vec4 mv = modelViewMatrix * vec4(pos, 1.);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (12. + semilla.z * 14.) * uPx * (4. / -mv.z);
+        gl_PointSize = (7. + semilla.z * 6.) * uPx * (4. / -mv.z);
         vA = smoothstep(0., .15, y) * (1. - y); vC = semilla.z;
       }`,
     fragmentShader: `
@@ -210,13 +227,13 @@ export async function iniciar({ base = "./" } = {}) {
         vec2 p = abs(gl_PointCoord * 2. - 1.);
         float s = max(0., 1. - (p.x * p.y * 9. + length(p) * .9));
         vec3 c = mix(vec3(.85, .76, 1.), vec3(1., .8, .45), step(.72, vC));
-        gl_FragColor = vec4(c * s * vA * uOp, 0.);
+        gl_FragColor = vec4(c * s * vA * uOp * .35, 0.);
       }`,
     transparent: true, depthTest: false, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
   });
   const geoChispas = (() => {
-    const n = 22, g = new THREE.BufferGeometry(), s = new Float32Array(n * 3);
+    const n = 6, g = new THREE.BufferGeometry(), s = new Float32Array(n * 3);
     for (let i = 0; i < s.length; i++) s[i] = Math.random();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute("semilla", new THREE.BufferAttribute(s, 3));
