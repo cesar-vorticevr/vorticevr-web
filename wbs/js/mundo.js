@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { nuevoCargador } from "./cargador.js";
-import { ARREGLOS } from "./datos.js";
+import { ARREGLOS, imagenDe } from "./datos.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { crearInterior, rectRedondo } from "./interior.js";
@@ -393,15 +393,24 @@ export function dibujarProducto(g, p, marca, x, y, s) {
   g.fillStyle = "#fbf8f3"; g.beginPath(); g.roundRect(s * 0.04, s * 0.04, s * 0.92, s * 0.92, r); g.fill();
   g.fillStyle = hexMix(marca.color, "#ffffff", 0.75); g.beginPath(); g.roundRect(s * 0.04, s * 0.04, s * 0.92, s * 0.62, [r, r, 0, 0]); g.fill();
   g.textAlign = "center"; g.textBaseline = "middle";
-  g.font = `${Math.round(s * 0.38)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; g.fillText(p.icono, s / 2, s * 0.36);
+  const im = imagenDe(p.img);   // la foto que subió la marca (panel), recortada al cuadro de arriba
+  if (im) { g.save(); g.beginPath(); g.roundRect(s * 0.04, s * 0.04, s * 0.92, s * 0.62, [r, r, 0, 0]); g.clip(); cubrir(g, im, s * 0.04, s * 0.04, s * 0.92, s * 0.62); g.restore(); }
+  else { g.font = `${Math.round(s * 0.38)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; g.fillText(p.icono, s / 2, s * 0.36); }
   g.fillStyle = "#3b2f25"; g.font = `600 ${Math.round(s * 0.1)}px Jost, system-ui, sans-serif`;
   const [a, b = ""] = p.nombre.split(" · ");
   g.fillText(a, s / 2, s * 0.75, s * 0.86);
   g.fillStyle = "#7a6a5a"; g.font = `500 ${Math.round(s * 0.085)}px Jost, system-ui, sans-serif`; g.fillText(b, s / 2, s * 0.87, s * 0.86);
   g.restore();
 }
-// Cartel de la galería (en la versión real: la imagen que sube la marca)
+// dibuja una imagen llenando el cuadro sin deformarla (recorta lo que sobra)
+function cubrir(g, im, x, y, w, h) {
+  const k = Math.max(w / im.naturalWidth, h / im.naturalHeight), sw = w / k, sh = h / k;
+  g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+}
+// Cartel de la galería: la imagen que sube la marca (panel) o, de ejemplo, el color con su icono
 export function dibujarCartel(g, it, marca, x, y, w, h) {
+  const im = imagenDe(it.img);
+  if (im) { g.save(); g.translate(x, y); g.fillStyle = "#fbf8f3"; g.fillRect(w * 0.03, h * 0.04, w * 0.94, h * 0.92); cubrir(g, im, w * 0.06, h * 0.09, w * 0.88, h * 0.82); g.restore(); return; }
   g.save(); g.translate(x, y);
   const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, hexMix(marca.color, "#ffffff", 0.25)); gr.addColorStop(1, hexMix(marca.color, "#1b1612", 0.35));
   g.fillStyle = "#fbf8f3"; g.fillRect(w * 0.03, h * 0.04, w * 0.94, h * 0.92);
@@ -2911,8 +2920,36 @@ vec4 pasto(sampler2D m, vec2 uv) {
   }
 
   // ---------- animación de pantallas ----------
+  // videos que suben las marcas (panel): uno por pantalla según su lugar (principal, fachada, atrás, terraza o costado), un
+  // <video> por archivo compartido entre pantallas; suena solo el de la pantalla que tiene el audio (app.js) y se pausa si nadie lo ve
+  const vidMarca = new Map(), SLOT = { 0: 0, 3: 1, 1: 2, 2: 3 };
+  function videoDe(url) {
+    let vd = vidMarca.get(url);
+    if (!vd) {
+      vd = document.createElement("video"); Object.assign(vd, { src: url, loop: true, muted: true, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
+      vd.setAttribute("playsinline", ""); vd.visto = 0; vd.suena = 0; vidMarca.set(url, vd);
+    }
+    return vd;
+  }
+  function videosQuietos() {
+    const ahora = performance.now();
+    vidMarca.forEach((vd) => { vd.muted = ahora > vd.suena; if (ahora - vd.visto > 3000 && !vd.paused) vd.pause(); });
+  }
   function pintarPantalla(pt, t) {
     const g = pt.g, w = 512, h = 288, m = pt.L.m, v = pt.variante;
+    if (m?.videos?.length) {
+      const vd = videoDe(m.videos[(SLOT[v] ?? 0) % m.videos.length]), ahora = performance.now();
+      vd.visto = ahora; if (pt.sonando) { vd.suena = ahora + 600; vd.muted = false; vd.volume = pt.exterior ? 0.6 : 1; }
+      if (vd.paused) vd.play().catch(() => {});
+      pt.conVideo = true;
+      if (vd.readyState >= 2) {
+        g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+        const k = Math.min(w / vd.videoWidth, h / vd.videoHeight), vw = vd.videoWidth * k, vh = vd.videoHeight * k;
+        g.drawImage(vd, (w - vw) / 2, (h - vh) / 2, vw, vh);
+        pt.fase = vd.duration ? vd.currentTime / vd.duration : 0;
+        pt.tex.needsUpdate = true; return;
+      }
+    }
     const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, v === 2 ? hexMix(m.color, "#1b1612", 0.4) : m.color); gr.addColorStop(1, hexMix(m.color, "#1b1612", v === 2 ? 0.75 : 0.55));
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.globalAlpha = 0.18; g.fillStyle = "#ffffff";
@@ -2966,6 +3003,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
     }
     pantAud.visible = Math.hypot(yo.x, yo.z - PZ) < 190;
     pantSpot.visible = Math.hypot(yo.x - spotMira.x, yo.z - spotMira.z) < 50;
+    videosQuietos();
     if (reloj < 1 / ritmo) return;                 // las pantallas se redibujan a 12 cuadros por segundo (en VR a 6)
     reloj = 0;
     if (Math.hypot(yo.x - AUD.x, yo.z - AUD.z) < 190 || Math.hypot(yo.x - spotCentro.x, yo.z - spotCentro.z) < 60) pintarEvento(t);

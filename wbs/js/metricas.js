@@ -3,9 +3,11 @@
 // lleva entradas, visitantes distintos (uid anónimo del navegador), tiempo acumulado dentro y clics por tipo. También cuenta
 // las sesiones y el flujo de un lugar a otro. No guarda datos personales (la tarjeta que el visitante decide compartir va
 // aparte, en wcb-contactos).
-// Por ahora se guarda en este navegador (wcb-metricas). SERVIDOR: cuando exista /api/wellness/eventos en el worker de
-// vorticevr-web (plan en docs/plan-isla-34-marcas.md), los eventos se mandan ahí cada ~20 s y al salir (sendBeacon).
-const K = "wcb-metricas", KU = "wcb-uid", SERVIDOR = null;
+// Se guarda en este navegador (wcb-metricas) y los eventos se mandan al servidor (/api/wellness/eventos en el worker de
+// vorticevr-web, _wellness/panel.js) cada ~20 s y al salir, con la cuenta de Vórtice VR si hay sesión: de ahí salen los
+// informes del panel (/wbs/panel/) de cada marca y del Summit (13 dic 2026).
+const K = "wcb-metricas", KU = "wcb-uid", SERVIDOR = new URL("../api/wellness/eventos", location.href).href;
+const token = () => { try { return JSON.parse(localStorage.getItem("vvr-sesion") || "null")?.token || null; } catch { return null; } };
 const leer = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } };
 const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 
@@ -20,9 +22,9 @@ export function crearMetricas() {
   const idioma = navigator.language || "";
   d.origen ||= {}; d.origen[tz] = (d.origen[tz] || 0) + 1;
   const cola = [];
-  let actual = null, t0 = null, tSesion = performance.now(), sucio = true;
+  let actual = null, marcaActual = null, t0 = null, tSesion = performance.now(), sucio = true;
   const lugar = (clave, info = {}) => (d.lugares[clave] ||= { nombre: info.nombre || clave, marca: info.marca || null, entradas: 0, uids: [], ms: 0, clics: {} });
-  const evento = (tipo, extra) => { cola.push({ t: Date.now(), uid, tz, idioma, tipo, lugar: actual, ...extra }); sucio = true; };
+  const evento = (tipo, extra) => { cola.push({ t: Date.now(), uid, tz, idioma, tipo, lugar: actual, marca: marcaActual, ...extra }); sucio = true; };
   // cierra el tiempo del lugar donde estás (al cambiar de lugar, al esconder la pestaña o al salir)
   function cerrar() {
     if (!actual || t0 === null) return;
@@ -33,7 +35,7 @@ export function crearMetricas() {
     if (clave === actual) return;
     cerrar();
     if (actual && clave) { const f = `${actual}>${clave}`; d.flujo[f] = (d.flujo[f] || 0) + 1; }
-    actual = clave; if (!clave) return;
+    actual = clave; marcaActual = info?.marca || null; if (!clave) return;
     const l = lugar(clave, info); l.entradas++; if (!l.uids.includes(uid)) l.uids.push(uid);
     l.tz ||= {}; l.tz[tz] = (l.tz[tz] || 0) + 1;
     if (info?.nombre) l.nombre = info.nombre;
@@ -42,18 +44,22 @@ export function crearMetricas() {
     evento("entrada");
   }
   // un clic: cuenta en el lugar donde estás y, si es de una marca, también en la marca (aunque se abra desde otro lado)
-  function clic(tipo, marca = null) {
+  function clic(tipo, marca = null, p = null) {
     if (actual) { const c = lugar(actual).clics; c[tipo] = (c[tipo] || 0) + 1; }
     if (marca) { const m = (d.marcas[marca] ||= { clics: {} }); m.clics[tipo] = (m.clics[tipo] || 0) + 1; }
-    evento("clic", { clic: tipo, marca });
+    evento("clic", { clic: tipo, marca, p });
   }
   function guardar() {
     const abierto = actual && t0 !== null ? performance.now() - t0 : 0;
     d.ms += performance.now() - tSesion; tSesion = performance.now();
     if (actual && abierto) { lugar(actual).ms += abierto; t0 = performance.now(); }
     localStorage.setItem(K, JSON.stringify(d)); sucio = false;
-    if (SERVIDOR && cola.length) { const lote = JSON.stringify(cola.splice(0)); navigator.sendBeacon?.(SERVIDOR, lote); } else cola.length = 0;
+    while (SERVIDOR && cola.length) {
+      const lote = JSON.stringify({ eventos: cola.splice(0, 100) }), tk = token();
+      fetch(SERVIDOR, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", ...(tk ? { Authorization: "Bearer " + tk } : {}) }, body: lote }).catch(() => {});
+    }
   }
+  evento("sesion");
   setInterval(() => sucio && guardar(), 20000);
   addEventListener("visibilitychange", () => { if (document.hidden) { cerrar(); guardar(); } else if (actual) t0 = performance.now(); });
   addEventListener("pagehide", () => { cerrar(); guardar(); });

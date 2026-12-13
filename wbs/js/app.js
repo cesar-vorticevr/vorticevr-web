@@ -1,6 +1,6 @@
 // Wellness Business Summit (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
-import { MARCAS, ARREGLOS, EVENTOS, FIESTAS } from "./datos.js";
+import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, cargarMarcas } from "./datos.js";
 import { crearMusica } from "./musica.js";
 import { crearReflectores } from "./reflectores.js";
 import { crearRecorte } from "./rendimiento.js";
@@ -21,7 +21,7 @@ import { crearColibries } from "./colibries.js";
 import { crearMilagro, DURA as DURA_MILAGRO } from "./milagro.js";
 import { crearLuz } from "./luz.js";
 import { crearMetricas } from "./metricas.js";
-import { crearBuzon } from "./buzon.js";
+import { crearBuzon, api, sesion } from "./buzon.js";
 import { crearChat } from "./chat.js";
 import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bienvenida.js";
 import { crearVR } from "./vr.js";
@@ -63,6 +63,7 @@ if (sombras) {
 
 const arreglos = leer(K.arreglos, {});
 const ligero = tactil || visor || innerWidth < 760;     // celular: modelos de menos triángulos y texturas chicas
+await cargarMarcas();   // lo que las marcas publican desde su panel (/wbs/panel/) reemplaza lo de ejemplo
 const mundo = crearMundo(scene, MARCAS, { sombras, arreglos, ligero });
 const silencio = leer(K.silencio, {});
 mundo.locales.forEach((L) => { L.silencio = !!silencio[L.m.id]; });
@@ -505,7 +506,7 @@ function sonidos(dt) {
       if (s.apagado > 3) { s.oscs.forEach((o) => o.stop()); s.g.disconnect(); sonidosPt.delete(pt); }   // libera las que ya no suenan
     }
   }
-  if (audioActivo) {
+  if (audioActivo && !audioActivo.conVideo) {   // con video real (panel) suena el video mismo (mundo.js)
     const s = sonidoDe(audioActivo); s.apagado = 0;
     audioActivo.mesh.getWorldPosition(posPt);
     const d = Math.hypot(posPt.x - p.x, posPt.z - p.z), vol = foco ? 0.06 : audioActivo.exterior ? 0.035 * Math.max(0, 1 - d / 22) : 0.06;
@@ -768,6 +769,7 @@ function elegirPersonaje(primera) {
 
 const imgs = new Map();
 function imagen(m, p, s = 320) {
+  if (p.img) return p.img;   // la foto que subió la marca
   const k = `${p.id}@${s}`;
   if (!imgs.has(k)) { const c = document.createElement("canvas"); c.width = c.height = s; dibujarProducto(c.getContext("2d"), p, m, 0, 0, s); imgs.set(k, c.toDataURL("image/png")); }
   return imgs.get(k);
@@ -775,7 +777,7 @@ function imagen(m, p, s = 320) {
 
 // Ficha del producto en pantalla completa
 function verProducto(m, p) {
-  metricas.clic("producto", m.id);
+  metricas.clic("producto", m.id, p.pid || p.id);
   const caja = modal(`
     <div class="ficha" style="--c:${m.color}">
       <img class="ficha-img" src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}">
@@ -856,6 +858,7 @@ const tarjeta = () => leer("wcb-tarjeta", null);
 function mandarTarjeta(m, p = null) {
   const t = tarjeta(); if (!t) return false;
   const lista = leer(K.contactos, []);
+  if (sesion()) api("wellness/contacto", { marca: m.id, producto: p?.pid || p?.id || null, origen: p ? "producto" : "local" }).catch(() => {});   // le llega a la marca (panel)
   if (!lista.some((c) => c.marca === m.id)) { lista.push({ marca: m.id, producto: p?.id || null, nombre: t.nombre, correo: t.correo, whatsapp: t.whatsapp, permiso: t.fecha, fecha: new Date().toISOString() }); localStorage.setItem(K.contactos, JSON.stringify(lista)); metricas.clic("tarjeta_enviada", m.id); }
   return true;
 }
@@ -969,8 +972,15 @@ function misDatos() {
         <div><small>WhatsApp</small><b>${esc(t.whatsapp || "—")}</b></div>${t.pais ? `<div><small>País</small><b>${esc(t.pais)}</b></div>` : ""}${t.empresa || t.cargo ? `<div><small>Empresa</small><b>${esc([t.cargo, t.empresa].filter(Boolean).join(" · "))}</b></div>` : ""}${t.perfil ? `<div><small>Perfil</small><b>${esc(t.perfil)}</b></div>` : ""}</div>`
       : `<p class="suave">Todavía no llenas tu tarjeta. Con ella las marcas que visites te pueden contactar.</p>`}
       <div class="acciones"><button class="btn" id="md-editar">${t ? "Editar mis datos" : "Llenar mi tarjeta"}</button><button class="btn sec" id="md-personaje">Cambiar personaje</button></div>
-      <p class="nota">Tu tarjeta se guarda con tu cuenta de Vórtice VR. Los contactos de las marcas son de ejemplo.</p></div>`);
+      ${t ? `<label class="interruptor"><input type="checkbox" id="md-permiso"${t.permiso ? " checked" : ""}><i></i><span>Compartir mi tarjeta con las marcas cuyos locales visite</span></label>` : ""}
+      <p class="nota">Tu tarjeta se guarda con tu cuenta de Vórtice VR. Si apagas compartirla, las marcas dejan de verla.</p></div>`);
   $("#md-editar", caja).onclick = () => registroTarjeta(misDatos);
+  // el permiso viene prendido desde el registro y cada quien lo puede apagar aquí (13 dic 2026, César)
+  const sw = $("#md-permiso", caja);
+  if (sw) sw.onchange = async () => {
+    try { await guardarTarjeta({ ...tarjeta(), permiso: sw.checked }); metricas.clic(sw.checked ? "permiso_si" : "permiso_no"); aviso(sw.checked ? "Las marcas que visites recibirán tu tarjeta" : "Las marcas ya no verán tu tarjeta"); }
+    catch { sw.checked = !sw.checked; aviso("No se pudo guardar. Intenta de nuevo."); }
+  };
   $("#md-personaje", caja).onclick = () => elegirPersonaje(false);
 }
 // salir de la isla, con confirmación: regresa a Vórtice VR
@@ -1013,7 +1023,7 @@ function micrositio(m, sec = "inicio", sel = null) {
   const ag = (m.agenda || []).map((ev) => ({ ...ev, ...fechaEvento(ev) }));
   const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><div><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Wellness Business Summit</span></div>${btnAgendar(`${instanteMx(ev.dia, ev.h)}|${ev.titulo}`)}</div>`;
   const prodHtml = (lista) => lista.map((p) => `<button class="cat-item" data-p="${p.id}"><img src="${imagen(m, p, 240)}" alt="" loading="lazy"><b>${esc(p.nombre)}</b><small>${esc(p.precio)}</small></button>`).join("");
-  const cartel = (it, w = 600, h = 400) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, w, h); dibujarCartel(g, it, m, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.85); };
+  const cartel = (it, w = 600, h = 400) => { if (it.img) return it.img; const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fffaf3"; g.fillRect(0, 0, w, h); dibujarCartel(g, it, m, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.85); };
   const pts = pantallasDe(m); if (sel?.pt && !pts.includes(sel.pt)) pts.unshift(sel.pt);
   const vid = (k, w = 640, h = 360) => `<button class="mi-vid" data-v="${k}" aria-label="Ver ${esc(pts[k].nombre || "video")}"><canvas data-pt="${k}" width="${w}" height="${h}"></canvas><span class="mi-play">${ICONO_PLAY}</span></button>`;
   let cuerpo = "";
@@ -1052,7 +1062,7 @@ function elementoMicro(caja, m, sec, sel, pts, cartel) {
   const cu = $(".mi-cuerpo", caja), nombreSec = (SECCIONES.find(([id]) => id === sec) || [, ""])[1];
   const x = `<button class="mi-x" aria-label="Cerrar y ver ${esc(nombreSec)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   if (sel.tipo === "producto") {
-    const p = sel.p; metricas.clic("producto", m.id);
+    const p = sel.p; metricas.clic("producto", m.id, p.pid || p.id);
     cu.innerHTML = `<div class="mi-sel"><div class="mi-ficha"><img src="${imagen(m, p, 640)}" alt="${esc(p.nombre)}"><div><h3>${esc(p.nombre)}</h3><p class="precio">${esc(p.precio)}</p><p>${esc(p.desc)}</p>
       <div class="acciones"><button class="btn" data-ir="contacto">Contacto</button><button class="btn sec" data-ir="catalogo">Ver todo el catálogo · ${m.productos.length}</button></div></div></div>${x}</div>`;
   } else if (sel.tipo === "foto") {

@@ -46,6 +46,8 @@ export async function buzonApi(request, env, ctx, url, path, me, h) {
   async function misBuzones() {
     const { results } = await env.DB.prepare("SELECT buzon FROM wc_duenos WHERE user_id = ?").bind(me.id).all();
     const mios = new Set(results.map((r) => r.buzon));
+    // los administradores de un espacio (panel, _wellness/panel.js) contestan el buzón de su marca
+    try { const { results: eq } = await env.DB.prepare("SELECT espacio FROM wc_equipo WHERE email = ? AND rol = 'admin'").bind(String(me.email || "").toLowerCase()).all(); eq.forEach((r) => mios.add(r.espacio)); } catch {}
     if (admin) {
       mios.add("summit");
       const { results: con } = await env.DB.prepare("SELECT DISTINCT buzon FROM wc_duenos").all();

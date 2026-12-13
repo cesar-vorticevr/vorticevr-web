@@ -151,3 +151,42 @@ export const MARCAS = BASE.map((b, k) => {
   ];
   return { ...b, arreglo: b.arreglo || "videos", vitrina: b.vitrina || "solo", pro: !!b.pro, gran: !!b.gran, productos, galeria, agenda, contacto: { correo: `hola@${b.id}.ejemplo`, whatsapp: "+52 00 0000 0000 (demo)", web: `${b.id}.ejemplo`, instagram: `@${b.id}.ejemplo` } };
 });
+
+// ---------- contenido publicado por las marcas desde su panel (/wbs/panel/; servidor en vorticevr-web/_wellness/panel.js) ----------
+// Cada espacio de la isla tiene el id de su marca de ejemplo. Lo que la marca publica reemplaza, campo por campo, lo de ejemplo
+// (en el mismo objeto, así todo lo que ya apunta a la marca lo ve). Si el servidor no contesta en 2.5 s, se queda lo de ejemplo.
+const API_MARCAS = new URL("../api/wellness/marcas", location.href).href;
+// la agenda del panel trae fecha y hora de México; la isla la cuenta en días desde hoy (agenda.js)
+function diasDesdeHoy(fecha) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const [a, m, d] = fecha.split("-").map(Number);
+  return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(+p.year, +p.month - 1, +p.day)) / 86400e3);
+}
+// imágenes que suben las marcas: se cargan una vez y se dibujan en la vitrina, la galería y las fichas cuando ya llegaron
+export function imagenDe(src) {
+  if (!src) return null;
+  const im = (imagenDe.cache ||= new Map()).get(src) || new Image();
+  if (!imagenDe.cache.has(src)) { im.crossOrigin = "anonymous"; im.decoding = "async"; im.src = src; imagenDe.cache.set(src, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+export function aplicarContenido(m, d) {
+  for (const k of ["nombre", "giro", "lema", "icono", "color", "descripcion", "logo", "vertical", "arreglo", "vitrina"]) if (d[k]) m[k] = d[k];
+  if (d.videos?.some(Boolean)) m.videos = d.videos.filter(Boolean);
+  if (d.frases?.length) m.frases = d.frases;
+  if (d.productos?.length) m.productos = d.productos.map((p, i) => ({ id: `${m.id}-${p.id || i + 1}`, pid: p.id, icono: m.icono, nombre: p.nombre, cat: p.cat, precio: p.precio, desc: p.desc, img: p.img || null }));
+  if (d.galeria?.length) m.galeria = d.galeria.map((g) => ({ titulo: g.titulo || "", icono: m.icono, img: g.img || null }));
+  if (d.agenda) m.agenda = d.agenda.map((e) => { const [h, mi] = e.hora.split(":").map(Number); return { dia: diasDesdeHoy(e.fecha), h: h + mi / 60, titulo: e.titulo, lugar: e.lugar }; }).filter((e) => e.dia >= 0);
+  if (d.contacto) m.contacto = { ...m.contacto, ...d.contacto };
+  m.real = true;
+  [m.logo, m.vertical, ...(m.productos || []).map((p) => p.img), ...(m.galeria || []).map((g) => g.img)].forEach((s) => s && imagenDe(s));
+}
+export async function cargarMarcas() {
+  if (/[?&]sinservidor\b/.test(location.search)) return;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
+    const r = await fetch(API_MARCAS, { signal: ctl.signal }); clearTimeout(t);
+    if (!r.ok) return;
+    const { espacios } = await r.json();
+    for (const [id, d] of Object.entries(espacios || {})) { const m = MARCAS.find((x) => x.id === id); if (m && d) aplicarContenido(m, d); }
+  } catch {}
+}
