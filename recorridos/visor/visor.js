@@ -180,6 +180,63 @@ export async function iniciar({ base = "./" } = {}) {
     Object.keys(CARAS).forEach((k, i) => { const m = g.userData.mats[k]; m.map = ts[i]; m.needsUpdate = true; });
   }
 
+  // ---------- sello del piso: tapa el tripié (y el cuadro blanco que traen las fotos) ----------
+  // Un medallón redondo de Vórtice VR justo abajo de la cámara que gira con la vista, así el texto siempre se lee derecho.
+  // tour.nadir: "vortice" (por defecto), "lugar" (el logo del lugar) o "no"; tour.nadirTam = radio en unidades del cubo (R = 10).
+  const nadir = (() => {
+    if (T.nadir === "no") return null;
+    const N = 1024, c = document.createElement("canvas"); c.width = c.height = N;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+    const g = c.getContext("2d"), m = N / 2;
+    const dibujar = (img, lugar) => {
+      g.clearRect(0, 0, N, N);
+      // orilla suave para que no se vea recortado sobre el piso
+      const sombra = g.createRadialGradient(m, m, m * .86, m, m, m);
+      sombra.addColorStop(0, "rgba(5,2,11,.55)"); sombra.addColorStop(1, "rgba(5,2,11,0)");
+      g.fillStyle = sombra; g.beginPath(); g.arc(m, m, m, 0, 7); g.fill();
+      const fondo = g.createRadialGradient(m, m * .8, 0, m, m, m * .88);
+      fondo.addColorStop(0, lugar ? "#ffffff" : "#24113f"); fondo.addColorStop(1, lugar ? "#eeeaf4" : "#07030f");
+      g.fillStyle = fondo; g.beginPath(); g.arc(m, m, m * .88, 0, 7); g.fill();
+      // aros: dorado fino por fuera y lila tenue por dentro
+      g.lineWidth = 7; g.strokeStyle = "#ffbe55"; g.beginPath(); g.arc(m, m, m * .855, 0, 7); g.stroke();
+      g.lineWidth = 2.5; g.strokeStyle = "rgba(210,184,255,.45)"; g.beginPath(); g.arc(m, m, m * .8, 0, 7); g.stroke();
+      // marcas pequeñas alrededor, como un dial
+      g.fillStyle = lugar ? "rgba(63,30,110,.35)" : "rgba(210,184,255,.35)";
+      for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; g.beginPath(); g.arc(m + Math.cos(a) * m * .765, m + Math.sin(a) * m * .765, i % 4 ? 2.5 : 4.5, 0, 7); g.fill(); }
+      if (img && lugar) {
+        const k = Math.min(m * 1.05 / img.width, m * .8 / img.height), w = img.width * k, h = img.height * k;
+        g.save(); g.beginPath(); g.arc(m, m, m * .72, 0, 7); g.clip(); g.drawImage(img, m - w / 2, m - h / 2 - m * .06, w, h); g.restore();
+        g.fillStyle = "#3f1e6e"; g.font = `600 ${m * .075}px Sora, sans-serif`; g.textAlign = "center"; g.letterSpacing = "6px";
+        g.fillText("RECORRIDO VIRTUAL 360°", m, m * 1.5);
+      } else {
+        if (img) { // isotipo en blanco
+          const s = m * .5, tmpc = document.createElement("canvas"); tmpc.width = tmpc.height = s;
+          const tg = tmpc.getContext("2d"); tg.drawImage(img, 0, 0, s, s); tg.globalCompositeOperation = "source-in"; tg.fillStyle = "#fff"; tg.fillRect(0, 0, s, s);
+          g.drawImage(tmpc, m - s / 2, m * .5);
+        }
+        g.textAlign = "center"; g.fillStyle = "#fff"; g.font = `700 ${m * .17}px Sora, sans-serif`; g.letterSpacing = "2px";
+        g.fillText("Vórtice VR", m, m * 1.27);
+        g.fillStyle = "#ffbe55"; g.font = `600 ${m * .06}px Sora, sans-serif`; g.letterSpacing = "9px";
+        g.fillText("RECORRIDO VIRTUAL 360°", m + 4, m * 1.45);
+      }
+      t.needsUpdate = true;
+    };
+    const lugar = T.nadir === "lugar";
+    dibujar(null, lugar);
+    const img = new Image(); img.crossOrigin = "anonymous";
+    img.onload = () => (document.fonts?.load("700 40px Sora") || Promise.resolve()).catch(() => {}).then(() => dibujar(img, lugar));
+    img.src = lugar ? LOGO : ICONO;
+    const r = T.nadirTam || 2.15; // cubre el cuadro blanco (≈ 11° desde abajo) y las patas del tripié
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false }));
+    mesh.rotation.order = "YXZ"; mesh.rotation.x = -Math.PI / 2; mesh.position.y = -R * 0.995; mesh.renderOrder = 3;
+    scene.add(mesh);
+    const f = new THREE.Vector3(), u = new THREE.Vector3();
+    return { mesh, girar() { // sigue hacia dónde ves (con el "arriba" de la cámara cuando miras al piso)
+      camera.getWorldDirection(f); u.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); f.add(u);
+      if (f.x * f.x + f.z * f.z > 1e-6) mesh.rotation.y = Math.atan2(-f.x, -f.z);
+    } };
+  })();
+
   // ---------- portales de luz en el piso ----------
   // Un aro de luz lila (dorado al apuntarle) con un chevrón hacia donde lleva, que oscurece un poco el piso para leerse
   // sobre cualquier foto, y unas chispas que suben girando. Si lleva a otro lugar, encima flota su nombre.
@@ -746,6 +803,7 @@ export async function iniciar({ base = "./" } = {}) {
     guia.tick(dt);
     if (renderer.xr.isPresenting) { let p = null; for (const c of rayos) p = p || apuntado(c); resaltar(p); }
     else aplicarVista();
+    nadir?.girar();
     animarPortales(ahora / 1000, opPortales);
     renderer.render(scene, camera);
     dibujarChispas(ahora);
