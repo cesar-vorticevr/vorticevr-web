@@ -390,6 +390,49 @@ export async function iniciar({ base = "./" } = {}) {
     return o || null;
   }
   function resaltar(p) { if (resaltado !== p) { resaltado = p; cont.classList.toggle("sobre", !!p); } }
+  // ---------- ?marcar=1: marcar lo que hay que borrar de las fotos (la cámara en espejos, personas que no detectó) ----------
+  // Con "Marcar" encendido, arrastrar dibuja un recuadro; se guarda como {id, cara, caja en px de 1024} en localStorage
+  // y "Copiar marcas" da el JSON para tools (la herramienta de borrado de personas).
+  if (Q.has("marcar")) {
+    const CL = "rv-marcas-" + (T.slug || location.pathname);
+    let marcas = JSON.parse(localStorage.getItem(CL) || "[]"), on = true, ini = null;
+    document.body.insertAdjacentHTML("beforeend", `<div id="rv-mk" style="position:fixed;z-index:30;top:76px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:8px 10px;border-radius:14px;background:rgba(14,7,30,.85);border:1px solid #ffbe55;font-size:13px;white-space:nowrap">
+      <button id="rv-mkOn" style="padding:6px 10px;border-radius:9px;background:#ffbe55;color:#1b0f00;font-weight:700">✎ Marcar</button>
+      <span id="rv-mkN"></span><button id="rv-mkDes" style="padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.12)">Deshacer</button>
+      <button id="rv-mkCop" style="padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.12)">Copiar marcas</button></div>
+      <div id="rv-mkR" style="position:fixed;z-index:29;border:2px solid #ffbe55;background:rgba(255,190,85,.18);pointer-events:none;display:none"></div>`);
+    const n = $("rv-mkN"), rect = $("rv-mkR");
+    const pintar = () => { localStorage.setItem(CL, JSON.stringify(marcas)); n.textContent = `${marcas.length} marcas · ${marcas.filter(m => m.id === actual).length} aquí`; $("rv-mkOn").style.background = on ? "#ffbe55" : "rgba(255,255,255,.12)"; $("rv-mkOn").style.color = on ? "#1b0f00" : "#fff"; };
+    $("rv-mkOn").onclick = () => { on = !on; pintar(); };
+    $("rv-mkDes").onclick = () => { marcas.pop(); pintar(); };
+    $("rv-mkCop").onclick = async () => { const t = JSON.stringify(marcas); try { await navigator.clipboard.writeText(t); avisar("Marcas copiadas: pégalas en el chat"); } catch { prompt("Copia las marcas:", t); } };
+    setInterval(pintar, 1000); pintar();
+    // de un punto de la pantalla a (cara, x, y) en px de 1024 de la foto
+    const CENT = { f: [0, 0, -1, 1, 0, 0, 0, 1, 0], r: [1, 0, 0, 0, 0, 1, 0, 1, 0], b: [0, 0, 1, -1, 0, 0, 0, 1, 0], l: [-1, 0, 0, 0, 0, -1, 0, 1, 0], u: [0, 1, 0, 1, 0, 0, 0, 0, 1], d: [0, -1, 0, 1, 0, 0, 0, 0, -1] };
+    const enFoto = (x, y, cara) => {
+      ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+      const d = ray.ray.direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), E[actual].n * RAD);
+      const dot = (a, i) => d.x * a[i] + d.y * a[i + 1] + d.z * a[i + 2];
+      if (!cara) cara = Object.keys(CENT).reduce((m, k) => dot(CENT[k], 0) > dot(CENT[m], 0) ? k : m, "f");
+      const a = CENT[cara], c = dot(a, 0);
+      return { cara, x: (dot(a, 3) / c + 1) / 2 * 1024, y: (1 - dot(a, 6) / c) / 2 * 1024 };
+    };
+    cont.addEventListener("pointerdown", e => { if (!on || e.button > 0) return; e.stopImmediatePropagation(); ini = { x: e.clientX, y: e.clientY }; try { cont.setPointerCapture(e.pointerId); } catch {} }, true);
+    cont.addEventListener("pointermove", e => {
+      if (!ini) return; e.stopImmediatePropagation();
+      Object.assign(rect.style, { display: "block", left: Math.min(ini.x, e.clientX) + "px", top: Math.min(ini.y, e.clientY) + "px", width: Math.abs(e.clientX - ini.x) + "px", height: Math.abs(e.clientY - ini.y) + "px" });
+    }, true);
+    cont.addEventListener("pointerup", e => {
+      if (!ini) return; e.stopImmediatePropagation();
+      const a = ini; ini = null; setTimeout(() => rect.style.display = "none", 500);
+      if (Math.abs(e.clientX - a.x) < 6 || Math.abs(e.clientY - a.y) < 6) return;
+      const c = enFoto((a.x + e.clientX) / 2, (a.y + e.clientY) / 2).cara;
+      const ps = [[a.x, a.y], [e.clientX, a.y], [a.x, e.clientY], [e.clientX, e.clientY]].map(([x, y]) => enFoto(x, y, c));
+      const x0 = Math.max(0, Math.min(...ps.map(p => p.x))), y0 = Math.max(0, Math.min(...ps.map(p => p.y))), x1 = Math.min(1024, Math.max(...ps.map(p => p.x))), y1 = Math.min(1024, Math.max(...ps.map(p => p.y)));
+      marcas.push({ id: actual, cara: c, b: [x0, y0, x1 - x0, y1 - y0].map(Math.round) }); pintar();
+      avisar(`Marcado en ${E[actual].z || actual}`, 1200);
+    }, true);
+  }
   cont.addEventListener("pointerdown", e => {
     try { cont.setPointerCapture(e.pointerId); } catch {}
     punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
