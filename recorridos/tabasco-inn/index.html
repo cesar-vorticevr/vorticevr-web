@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="canonical" href="https://vorticevr.mx/recorridos/tabasco-inn/">
 <title>Hotel Tabasco Inn · Recorrido virtual</title>
 <meta name="description" content="Recorre en 360° las habitaciones, salones, restaurante y terraza del Hotel Tabasco Inn.">
@@ -22,6 +22,10 @@
   :root { --verde: #3f8a17; --verde2: #72b02c; --tinta: #26323a; --gris: #5c6b75; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: Sora, system-ui, sans-serif; color: var(--tinta); }
+  /* en el celular: nada de zoom de la página ni de seleccionar textos al arrastrar el dedo */
+  html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  img { -webkit-user-drag: none; user-select: none; }
+  input { -webkit-user-select: text; user-select: text; }
   #v { position: fixed; inset: 0; touch-action: none; cursor: grab; }
   #v.drag { cursor: grabbing; }
   #v.sobre { cursor: pointer; }
@@ -180,6 +184,21 @@ const T = await (await fetch("tour.json")).json();
 const E = T.escenas;
 const BASE = "p/";
 const RAD = Math.PI / 180;
+// Sin zoom de la página (César: girando con el dedo a veces se ampliaba todo o se seleccionaban textos):
+// dos dedos y los gestos de iOS no hacen nada fuera del 360 (dentro, el pellizco es el zoom del visor), el doble toque
+// tampoco, y si de todos modos se amplió, la página vuelve a su tamaño
+{
+  const alto = e => { if (e.cancelable) e.preventDefault(); };
+  for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, alto, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.touches.length > 1) alto(e); }, { passive: false });
+  document.addEventListener("dblclick", alto);
+  document.addEventListener("selectstart", e => { if (e.target.tagName !== "INPUT") alto(e); });
+  document.addEventListener("contextmenu", e => { if (e.target.tagName !== "INPUT") alto(e); });
+  let ultimo = 0;
+  document.addEventListener("touchend", e => { const t = performance.now(); if (t - ultimo < 320 && e.touches.length === 0 && !e.target.closest("button, a, input")) alto(e); ultimo = t; }, { passive: false });
+  const vp = document.querySelector('meta[name="viewport"]'), fijo = vp.content;
+  if (window.visualViewport) visualViewport.addEventListener("resize", () => { if (visualViewport.scale > 1.01) { vp.content = "width=device-width, initial-scale=1"; requestAnimationFrame(() => vp.content = fijo); } });
+}
 const movil = matchMedia("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 
 // ---------- three ----------
