@@ -955,3 +955,6 @@ a.bv-op { text-decoration: none; }
 .anf-acciones > * { padding: 9px 14px; border-radius: 999px; font-weight: 600; font-size: .9rem; text-decoration: none; background: #fff; border: 1px solid #c9a25a; color: #6b4e17; }
 .anf-acciones > [data-ver-paq] { background: linear-gradient(180deg, #ecd08f, #c9a25a); color: #1f2e26; border-color: transparent; }
 .anf-pie { font-size: .88rem; } .anf-pie a { color: #7a4fa0; }
+/* marca transmitiendo en vivo (js/vivo.js) */
+.en-vivo { display: inline-flex; align-items: center; gap: 5px; font-style: normal; font-weight: 700; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: #e5484d; padding: 1px 8px 1px 6px; border-radius: 999px; }
+.en-vivo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }

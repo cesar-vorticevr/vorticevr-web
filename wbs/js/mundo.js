@@ -20,6 +20,7 @@ import { crearMirador, nivelMirador, bloqueaMirador, MIRADOR } from "./mirador.j
 import { mata, lavanda, copa, mallaBarro, matBarro, guia, flor, cojin as cojinGeo } from "./follaje.js";
 import { texBanderola, alfaBanderola, texViga, texMedallon } from "./marca-evento.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
+import { conectarHls, cerrarHls } from "./vivo.js";
 
 // La tienda: la caja de adentro (muros, nichos, pantalla del fondo; interior.js). P y hP: la puerta.
 export const TIPOS = {
@@ -2931,12 +2932,56 @@ vec4 pasto(sampler2D m, vec2 uv) {
     }
     return vd;
   }
+  // transmisión en vivo de la marca (js/vivo.js): un <video> por transmisión, con HLS; si nadie la ve en un minuto se cierra
+  function videoVivo(url) {
+    let vd = vidMarca.get("vivo:" + url);
+    if (!vd) {
+      vd = document.createElement("video"); Object.assign(vd, { muted: true, playsInline: true, autoplay: true, crossOrigin: "anonymous" });
+      vd.setAttribute("playsinline", ""); vd.visto = performance.now(); vd.suena = 0; vd.vivo = true; vidMarca.set("vivo:" + url, vd);
+      conectarHls(vd, url);
+    }
+    return vd;
+  }
   function videosQuietos() {
     const ahora = performance.now();
-    vidMarca.forEach((vd) => { vd.muted = ahora > vd.suena; if (ahora - vd.visto > 3000 && !vd.paused) vd.pause(); });
+    vidMarca.forEach((vd, k) => {
+      vd.muted = ahora > vd.suena; if (ahora - vd.visto > 3000 && !vd.paused) vd.pause();
+      if (vd.vivo && ahora - vd.visto > 60000) { cerrarHls(vd); vidMarca.delete(k); }
+    });
+  }
+  // el letrero rojo de «En vivo» y el título de la transmisión, encima del cuadro
+  function letreroVivo(g, w, h, m, t) {
+    g.font = "700 22px Jost, system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle";
+    const tx = "EN VIVO", ancho = g.measureText(tx).width + 44;
+    g.fillStyle = "#e5484d"; g.beginPath(); g.roundRect(14, 14, ancho, 36, 18); g.fill();
+    g.fillStyle = "#fff"; g.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(t * 2.4)); g.beginPath(); g.arc(32, 32, 6, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.fillText(tx, 44, 33);
+    if (m.vivo.titulo) {
+      g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, h - 46, w, 46);
+      g.fillStyle = "#fff"; g.font = "600 22px Jost, system-ui, sans-serif"; g.fillText(m.vivo.titulo, 16, h - 23, w - 32);
+    }
   }
   function pintarPantalla(pt, t) {
     const g = pt.g, w = 512, h = 288, m = pt.L.m, v = pt.variante;
+    pt.vivo = !!m?.vivo;
+    if (m?.vivo) {
+      // la marca está transmitiendo: todas las pantallas de su local muestran la transmisión
+      const vd = videoVivo(m.vivo.hls), ahora = performance.now();
+      vd.visto = ahora; if (pt.sonando) { vd.suena = ahora + 600; vd.muted = false; vd.volume = pt.exterior ? 0.6 : 1; }
+      if (vd.paused) vd.play().catch(() => {});
+      pt.conVideo = true; pt.fase = 0;
+      g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+      if (vd.readyState >= 2 && vd.videoWidth) {
+        const k = Math.min(w / vd.videoWidth, h / vd.videoHeight), vw = vd.videoWidth * k, vh = vd.videoHeight * k;
+        g.drawImage(vd, (w - vw) / 2, (h - vh) / 2, vw, vh);
+      } else {
+        g.fillStyle = hexMix(m.color, "#000000", 0.5); g.fillRect(0, 0, w, h);
+        g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 30px Jost, system-ui, sans-serif"; g.fillText(m.nombre, w / 2, h / 2 - 18, w * 0.9);
+        g.font = "500 22px Jost, system-ui, sans-serif"; g.globalAlpha = 0.8; g.fillText("Conectando con la transmisión…", w / 2, h / 2 + 22); g.globalAlpha = 1;
+      }
+      letreroVivo(g, w, h, m, t);
+      pt.tex.needsUpdate = true; return;
+    }
     if (m?.videos?.length) {
       const vd = videoDe(m.videos[(SLOT[v] ?? 0) % m.videos.length]), ahora = performance.now();
       vd.visto = ahora; if (pt.sonando) { vd.suena = ahora + 600; vd.muted = false; vd.volume = pt.exterior ? 0.6 : 1; }

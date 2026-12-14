@@ -43,6 +43,7 @@ async function migrar(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS wc_miembros_email ON wc_miembros (email)"),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS wc_solicitudes (id INTEGER PRIMARY KEY AUTOINCREMENT, marca TEXT NOT NULL, paquete TEXT, espacio TEXT, mensaje TEXT, email TEXT, user_id INTEGER,
       at INTEGER, estado TEXT DEFAULT 'pendiente', terminos INTEGER, resuelto_por TEXT, resuelto_at INTEGER, nota TEXT)`),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_vivo (espacio TEXT PRIMARY KEY, uid TEXT NOT NULL, rtmps TEXT, clave TEXT, titulo TEXT, estado TEXT, desde INTEGER, revisado INTEGER, por TEXT, at INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_contactos (espacio TEXT NOT NULL, user_id INTEGER NOT NULL, primera INTEGER, ultima INTEGER, veces INTEGER DEFAULT 1, producto TEXT, origen TEXT, PRIMARY KEY (espacio, user_id))"),
   ]);
   // el espacio guarda qué marca registrada lo ocupa (13 dic 2026: catálogo de marcas)
@@ -92,8 +93,54 @@ export function limpiarContenido(d = {}) {
   return o;
 }
 
+
+// ---------- transmisión en vivo de cada espacio (13 dic 2026, César: "¿qué pasa si todos quisieran transmitir al mismo tiempo cada uno
+// en su local?... sí, constrúyela"). Cloudflare Stream: cada espacio tiene su entrada en vivo (live input); la marca transmite con
+// RTMPS desde OBS o una app del celular y la isla la ve por HLS. Secretos: STREAM_ACCOUNT_ID y STREAM_API_TOKEN (permiso Stream:Edit);
+// STREAM_CUSTOMER_CODE opcional (el subdominio customer-<code>.cloudflarestream.com). Sin ellos y con DEV_CODES se simula.
+const VIVO_CADA = 20e3;   // cada cuánto se pregunta a Stream si una entrada está conectada
+const streamListo = (env) => !!(env.STREAM_ACCOUNT_ID && env.STREAM_API_TOKEN);
+const streamSimulado = (env) => !streamListo(env) && !!env.DEV_CODES;
+async function cfStream(env, ruta, init = {}) {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.STREAM_ACCOUNT_ID}/stream${ruta}`,
+    { ...init, headers: { Authorization: `Bearer ${env.STREAM_API_TOKEN}`, "Content-Type": "application/json" } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.success === false) throw new Error((j.errors || []).map((e) => e.message).join(" ") || `Stream ${r.status}`);
+  return j.result;
+}
+const hlsDe = (env, uid) => env.STREAM_CUSTOMER_CODE ? `https://customer-${env.STREAM_CUSTOMER_CODE}.cloudflarestream.com/${uid}/manifest/video.m3u8` : `https://videodelivery.net/${uid}/manifest/video.m3u8`;
+// prueba local: un HLS público de ejemplo
+const HLS_PRUEBA = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+async function crearEntrada(env, esp, nombre) {
+  if (streamSimulado(env)) return { uid: "prueba-" + esp + "-" + Date.now().toString(36), rtmps: "rtmps://live.cloudflare.com:443/live/", clave: "clave-de-prueba-" + Math.random().toString(36).slice(2, 12) };
+  const r = await cfStream(env, "/live_inputs", { method: "POST", body: JSON.stringify({ meta: { name: `WBS ${esp} · ${nombre || esp}`.slice(0, 100), espacio: esp }, recording: { mode: "off" } }) });
+  return { uid: r.uid, rtmps: r.rtmps?.url || "rtmps://live.cloudflare.com:443/live/", clave: r.rtmps?.streamKey || "" };
+}
+async function borrarEntrada(env, uid) {
+  if (!uid || uid.startsWith("prueba-") || !streamListo(env)) return;
+  try { await cfStream(env, `/live_inputs/${uid}`, { method: "DELETE" }); } catch {}
+}
+// ¿quién está transmitiendo? Se pregunta a Stream como mucho cada VIVO_CADA por entrada; el resultado queda en wc_vivo
+async function enVivo(env) {
+  const { results } = await env.DB.prepare("SELECT * FROM wc_vivo").all();
+  const ahora = Date.now(), viejas = results.filter((r) => ahora - (r.revisado || 0) > VIVO_CADA);
+  if (viejas.length && streamListo(env)) {
+    await env.DB.batch(viejas.map((r) => env.DB.prepare("UPDATE wc_vivo SET revisado = ? WHERE espacio = ?").bind(ahora, r.espacio)));
+    await Promise.all(viejas.map(async (r) => {
+      let estado = r.estado;
+      try { const x = await cfStream(env, `/live_inputs/${r.uid}`); estado = x?.status?.current?.state === "connected" ? "vivo" : "apagado"; } catch { return; }
+      if (estado !== r.estado) {
+        r.estado = estado;
+        await env.DB.prepare("UPDATE wc_vivo SET estado = ?, desde = ? WHERE espacio = ?").bind(estado, estado === "vivo" ? ahora : null, r.espacio).run();
+        if (estado === "vivo") r.desde = ahora;
+      }
+    }));
+  }
+  return results;
+}
+
 export async function panelApi(request, env, ctx, url_, path, me, h) {
-  if (!/^\/api\/wellness\/(marcas|espacios|archivo|eventos|contacto|panel)(\/|$)/.test(path)) return null;
+  if (!/^\/api\/wellness\/(marcas|espacios|vivo|archivo|eventos|contacto|panel)(\/|$)/.test(path)) return null;
   const { json, limit, isAdmin } = h, M = request.method;
   await migrar(env);
   let m;
@@ -107,6 +154,12 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     const espacios = {}; let v = 0;
     for (const r of results) { try { espacios[r.espacio] = JSON.parse(r.data); v = Math.max(v, r.at || 0); } catch {} }
     return new Response(JSON.stringify({ espacios, v }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
+  }
+  // ---------- público: qué espacios están transmitiendo en vivo (la isla pregunta cada 30 s) ----------
+  if (path === "/api/wellness/vivo" && M === "GET") {
+    const vivo = {};
+    for (const r of await enVivo(env)) if (r.estado === "vivo") vivo[r.espacio] = { hls: r.uid.startsWith("prueba-") ? HLS_PRUEBA : hlsDe(env, r.uid), titulo: r.titulo || "", desde: r.desde || null };
+    return new Response(JSON.stringify({ vivo }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=10" } });
   }
   // ---------- público: qué espacios están ocupados (página «Expón tu marca», Aurora) ----------
   if (path === "/api/wellness/espacios" && M === "GET") {
@@ -478,11 +531,48 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
       await anotar(esp, "espacio_asignar", { nombre, email: e, antes: antes?.data || null });
       return json({ ok: true });
     }
+    // transmitir en vivo: la entrada del espacio (liga y clave para OBS o el celular) y si está al aire
+    if (resto === "/vivo" || resto === "/vivo/simular") {
+      const ent = await env.DB.prepare("SELECT * FROM wc_vivo WHERE espacio = ?").bind(esp).first();
+      const salida = (e) => e ? { estado: e.estado === "vivo" ? "vivo" : "apagado", titulo: e.titulo || "", desde: e.desde || null, ...(puedeAdmin ? { rtmps: e.rtmps, clave: e.clave } : {}) } : null;
+      if (M === "GET") { const l = await enVivo(env); return json({ activo: streamListo(env) || streamSimulado(env), simulado: streamSimulado(env), puedeAdmin, entrada: salida(l.find((x) => x.espacio === esp) || ent) }); }
+      if (!puedeAdmin) return json({ error: "Solo los administradores del espacio manejan la transmisión." }, 403);
+      if (!streamListo(env) && !streamSimulado(env)) return json({ error: "La transmisión en vivo todavía no está activada en el Summit. Avísale a los organizadores." }, 503);
+      const b = await request.json().catch(() => ({}));
+      if (resto === "/vivo/simular") {
+        if (!streamSimulado(env) || !ent) return json({ error: "Solo en pruebas." }, 400);
+        await env.DB.prepare("UPDATE wc_vivo SET estado = ?, desde = ? WHERE espacio = ?").bind(b.on ? "vivo" : "apagado", b.on ? Date.now() : null, esp).run();
+        return json({ ok: true });
+      }
+      if (M === "DELETE") {
+        if (ent) { await borrarEntrada(env, ent.uid); await env.DB.prepare("DELETE FROM wc_vivo WHERE espacio = ?").bind(esp).run(); await anotar(esp, "vivo_borrar", {}); }
+        return json({ ok: true });
+      }
+      if (M === "POST") {
+        const titulo = txt(b.titulo, 80);
+        if (b.accion === "titulo") {
+          if (!ent) return json({ error: "Primero crea tu transmisión." }, 400);
+          await env.DB.prepare("UPDATE wc_vivo SET titulo = ? WHERE espacio = ?").bind(titulo, esp).run();
+          return json({ ok: true, entrada: salida({ ...ent, titulo }) });
+        }
+        // crear o cambiar la clave (la anterior deja de servir)
+        if (!(await limit(env, "wcvivo:" + me.id, 20, 3600e3))) return json({ error: "Demasiados cambios seguidos. Espera un rato." }, 429);
+        const datos = await leerEspacio(esp);
+        let nueva; try { nueva = await crearEntrada(env, esp, datos?.data?.nombre); } catch (x) { return json({ error: "No se pudo crear la transmisión: " + x.message }, 502); }
+        if (ent) await borrarEntrada(env, ent.uid);
+        const now = Date.now();
+        await env.DB.prepare("INSERT OR REPLACE INTO wc_vivo (espacio, uid, rtmps, clave, titulo, estado, desde, revisado, por, at) VALUES (?, ?, ?, ?, ?, 'apagado', NULL, 0, ?, ?)")
+          .bind(esp, nueva.uid, nueva.rtmps, nueva.clave, titulo || ent?.titulo || "", email, now).run();
+        await anotar(esp, ent ? "vivo_clave" : "vivo_crear", {});
+        return json({ ok: true, entrada: salida({ rtmps: nueva.rtmps, clave: nueva.clave, titulo: titulo || ent?.titulo || "", estado: "apagado" }) });
+      }
+    }
     // liberar el espacio: queda sin marca y la isla vuelve a mostrar lo de ejemplo (lo de antes queda en la bitácora)
     if (resto === "/liberar" && M === "POST") {
       if (rol !== "summit") return json({ error: "Solo administradores del Summit." }, 403);
       const antes = await env.DB.prepare("SELECT data, marca FROM wc_espacios WHERE espacio = ?").bind(esp).first();
-      await env.DB.batch([env.DB.prepare("DELETE FROM wc_espacios WHERE espacio = ?").bind(esp), env.DB.prepare("DELETE FROM wc_equipo WHERE espacio = ?").bind(esp)]);
+      const vv = await env.DB.prepare("SELECT uid FROM wc_vivo WHERE espacio = ?").bind(esp).first(); if (vv) await borrarEntrada(env, vv.uid);
+      await env.DB.batch([env.DB.prepare("DELETE FROM wc_espacios WHERE espacio = ?").bind(esp), env.DB.prepare("DELETE FROM wc_equipo WHERE espacio = ?").bind(esp), env.DB.prepare("DELETE FROM wc_vivo WHERE espacio = ?").bind(esp)]);
       await anotar(esp, "espacio_liberar", { marca: antes?.marca || null, antes: antes?.data ? JSON.parse(antes.data) : null });
       return json({ ok: true });
     }

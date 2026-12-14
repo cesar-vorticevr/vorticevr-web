@@ -25,6 +25,7 @@ import { crearBuzon, api, sesion } from "./buzon.js";
 import { crearChat } from "./chat.js";
 import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bienvenida.js";
 import { crearVR } from "./vr.js";
+import { crearVivo } from "./vivo.js";
 import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe } from "./espacios.js";
 const metricas = crearMetricas();
 
@@ -1193,7 +1194,7 @@ function transportar(d) {
 }
 const botonesDestino = () => `<div class="destinos">${mundo.destinos.map((d, i) => { const [t, sub] = d.nombre.split(" · "); return `<button data-ir="${i}"${d.estrella ? ' class="estrella"' : ""}><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</button>`; }).join("")}</div>`;
 // las marcas en orden de importancia (13 dic 2026, César): grandes pabellones (brillan), luego las destacadas y luego las demás
-const rangoMarca = (m) => (m.gran ? 0 : m.pro ? 1 : 2);
+const rangoMarca = (m) => (m.vivo ? -1 : m.gran ? 0 : m.pro ? 1 : 2);   // las que están en vivo, primero
 function conDestinos(caja) { caja.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => transportar(mundo.destinos[+b.dataset.ir]))); return caja; }
 // Ir a (11 dic 2026, César: "en las marcas debe de salir marcas para navegar en todas ellas"): lugares y, en otra pestaña,
 // todas las marcas con buscador; al tocar una te lleva a la puerta de su local, mirándola
@@ -1210,7 +1211,7 @@ function abrirIr(pestana = "lugares", q = "") {
   const caja = modal(`<div class="ir-lujo"><small>Wellness Business Summit</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>
       <nav class="ir-tabs"><button data-tab="lugares" class="${pestana === "lugares" ? "activo" : ""}">Lugares</button><button data-tab="marcas" class="${pestana === "marcas" ? "activo" : ""}">Marcas · ${conLugar.length}</button></nav>
       ${pestana === "lugares" ? botonesDestino() : `<input id="ir-buscar" type="search" placeholder="Busca una marca o lo que vende" aria-label="Buscar marca" value="${esc(q)}">
-        <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}"${m.gran ? ' class="top"' : m.pro ? ' class="pro"' : ""}>${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>`}
+        <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}"${m.gran ? ' class="top"' : m.pro ? ' class="pro"' : ""}>${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${m.vivo ? `<i class="en-vivo">En vivo</i> ${esc(m.vivo.titulo || m.giro)}` : esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>`}
     </div>`, "modal-ir");
   conDestinos(caja);
   $$("[data-tab]", caja).forEach((b) => (b.onclick = () => abrirIr(b.dataset.tab)));
@@ -1218,6 +1219,8 @@ function abrirIr(pestana = "lugares", q = "") {
   const bus = $("#ir-buscar", caja); if (bus) { bus.oninput = (e) => { const v = e.target.value, pos = e.target.selectionStart; abrirIr("marcas", v); const nb = $("#ir-buscar"); nb.focus(); nb.setSelectionRange(pos, pos); }; if (!tactil) bus.focus(); }
 }
 $("#ir").onclick = () => abrirIr();
+// transmisiones en vivo de las marcas (js/vivo.js): sus pantallas las muestran y salen primero en Ir a → Marcas
+const vivo = crearVivo(MARCAS);
 // buzón: escribir a las marcas y a los organizadores (js/buzon.js)
 const buzon = crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarjeta,
   alNuevo: (n) => notificar({ titulo: n > 1 ? `Tienes ${n} mensajes nuevos` : "Tienes un mensaje nuevo", texto: "En tu buzón del Wellness Business Summit", boton: "Ver", fn: () => buzon.abrir() }) });

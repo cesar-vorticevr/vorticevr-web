@@ -93,7 +93,7 @@ const ACCIONES = {
   contactos_descargar: "Descargó los contactos", espacio_liberar: "Liberó el espacio", usuarios_descargar: "Descargó los usuarios",
   marca_registrar: "Registró una marca", marca_editar: "Editó los datos de una marca", miembro_agregar: "Agregó a alguien a una marca",
   miembro_quitar: "Quitó a alguien de una marca", miembro_rol: "Cambió un rol en una marca", solicitud_nueva: "Solicitó un espacio",
-  solicitud_aprobar: "Aprobó una solicitud", solicitud_rechazar: "Rechazó una solicitud", solicitud_cancelar: "Canceló una solicitud",
+  solicitud_aprobar: "Aprobó una solicitud", solicitud_rechazar: "Rechazó una solicitud", solicitud_cancelar: "Canceló una solicitud", vivo_crear: "Creó la transmisión en vivo", vivo_clave: "Cambió la clave de la transmisión", vivo_borrar: "Borró la transmisión en vivo",
 };
 const CAMPOS_MARCA = { nombre: "Nombre", giro: "Giro", categoria: "Categoría", descripcion: "Descripción", logo: "Logo", web: "Sitio web", instagram: "Instagram", correo: "Correo", whatsapp: "WhatsApp", pais: "País", ciudad: "Ciudad", color: "Color" };
 
@@ -724,6 +724,7 @@ async function vistaEspacio(id, t) {
     E.demo = demo(id) || { id, nombre: id, color: "#c9a25a", productos: [], galeria: [], agenda: [], frases: [], contacto: {} };
   }
   const tabs = [["contenido", "Contenido"], ["equipo", "Equipo"]];
+  tabs.push(["vivo", "En vivo"]);
   if (puedeAdmin()) tabs.push(["informes", "Informes"], ["contactos", "Contactos"], ["bitacora", "Bitácora"]);
   if (!tabs.some(([k]) => k === t)) t = "contenido";
   const mios = YO.espacios || [];
@@ -740,7 +741,7 @@ async function vistaEspacio(id, t) {
     ${nav(tabs, t, (k) => `#espacio=${encodeURIComponent(id)}&t=${k}`)}<div class="cuerpo" id="cuerpo"></div></div>`;
   const sel = app.querySelector("#cambiar"); if (sel) sel.onchange = () => (location.hash = "espacio=" + encodeURIComponent(sel.value));
   const c = app.querySelector("#cuerpo");
-  ({ contenido, equipo, informes: informesEspacio, contactos, bitacora: (c) => bitacora(c, { esp: id }) })[t](c);
+  ({ contenido, equipo, vivo: enVivo, informes: informesEspacio, contactos, bitacora: (c) => bitacora(c, { esp: id }) })[t](c);
 }
 // el nombre, el color o el logo cambiaron: la cabecera se actualiza sin recargar
 function refrescarCab() {
@@ -1178,6 +1179,53 @@ async function informesEspacio(c) {
 }
 
 // ---------- Contactos ----------
+// ---------- En vivo (13 dic 2026): la marca transmite desde OBS o una app del celular a su liga y clave; mientras está al aire, las
+// pantallas de su local en la isla muestran la transmisión con «En vivo». La clave solo la ven los administradores del espacio ----------
+async function enVivo(c) {
+  const v = vuelta, ruta = `wellness/panel/espacios/${encodeURIComponent(E.id)}/vivo`;
+  c.innerHTML = cargando();
+  let r;
+  try { r = await api(ruta); } catch (x) { if (v === vuelta) fallo(x, c); return; }
+  if (v !== vuelta) return;
+  const copiar = (t, b) => { navigator.clipboard?.writeText(t).then(() => { b.textContent = "Copiado"; setTimeout(() => (b.textContent = "Copiar"), 1600); }, () => aviso("No se pudo copiar: selecciónalo y cópialo a mano.")); };
+  function pintar() {
+    const e = r.entrada, al = e?.estado === "vivo";
+    if (!r.activo) { c.innerHTML = `<p class="cinta">La transmisión en vivo todavía no está activada en el Summit. Cuando los organizadores la activen, aquí te aparecerá tu liga para transmitir.</p>`; return; }
+    c.innerHTML = `<section class="vivo">
+      <div class="vivo-estado ${al ? "al-aire" : ""}"><i aria-hidden="true"></i><div><b>${al ? "Estás en vivo" : e ? "Fuera del aire" : "Sin transmisión"}</b>
+        <small>${al ? `Al aire desde las ${new Date(e.desde).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })} · Las pantallas de tu local muestran tu transmisión.` : e ? "Cuando empieces a transmitir, tu local pasa a «En vivo» en menos de un minuto." : "Crea tu transmisión para recibir tu liga y tu clave."}</small></div>
+        <button class="btn sec fino" data-act>Actualizar</button></div>
+      ${r.simulado && e ? `<p class="cinta">Modo de prueba: no hay servicio de video conectado. <button class="btn fino" data-sim>${al ? "Simular que se apaga" : "Simular que transmito"}</button></p>` : ""}
+      ${!e ? (r.puedeAdmin ? `<p>Cada local tiene su propia transmisión: pueden transmitir todas las marcas a la vez. Se ve en las pantallas de tu local y en su página, con unos segundos de retraso.</p>
+        <label class="campo"><span>Título de la transmisión <small>opcional</small></span><input id="vivo-titulo" maxlength="80" placeholder="Ej. Cata de cacao en vivo"></label>
+        <button class="btn" data-crear>Crear mi transmisión</button>` : `<p class="nota">Un administrador del espacio crea la transmisión.</p>`)
+      : `<label class="campo"><span>Título de la transmisión</span><span class="en-fila"><input id="vivo-titulo" maxlength="80" value="${esc(e.titulo)}" placeholder="Ej. Cata de cacao en vivo"${r.puedeAdmin ? "" : " disabled"}>${r.puedeAdmin ? `<button class="btn sec" data-titulo>Guardar</button>` : ""}</span></label>
+        ${r.puedeAdmin ? `<div class="vivo-claves">
+          <label class="campo"><span>Servidor (URL)</span><span class="en-fila"><input readonly value="${esc(e.rtmps)}"><button class="btn sec" data-copiar="${esc(e.rtmps)}">Copiar</button></span></label>
+          <label class="campo"><span>Clave de transmisión</span><span class="en-fila"><input readonly type="password" value="${esc(e.clave)}" id="vivo-clave"><button class="btn sec" data-ver>Ver</button><button class="btn sec" data-copiar="${esc(e.clave)}">Copiar</button></span>
+            <small class="nota">No la compartas: con ella cualquiera transmite en tu local. Si se filtra, cámbiala.</small></label>
+        </div>
+        <details class="vivo-como" open><summary>Cómo transmitir</summary>
+          <ol>
+            <li><b>Desde la compu, con OBS Studio</b> (gratis): Ajustes → Emisión → Servicio «Personalizado». Pega el <b>servidor</b> y la <b>clave</b>. Salida: 1920×1080 o 1280×720, 30 cuadros por segundo, de 3,000 a 6,000 kbps, fotogramas clave cada 2 s. Luego «Iniciar transmisión».</li>
+            <li><b>Desde el celular</b>, con una app que transmita por RTMP (por ejemplo Larix Broadcaster, gratis): nueva conexión con el servidor seguido de la clave (<code>servidor/clave</code>). Mejor con wifi y el celular en horizontal.</li>
+            <li>En cuanto empiezas, tu local pasa a «En vivo» en la isla y sale primero en «Ir a → Marcas». Al terminar, las pantallas regresan a tus videos.</li>
+            <li>Agenda tu transmisión en <a href="#espacio=${esc(encodeURIComponent(E.id))}&t=contenido">Contenido → Agenda</a> para que la gente la vea en la agenda del Summit.</li>
+          </ol></details>
+        <p class="acciones-fila"><button class="btn sec fino" data-nueva>Cambiar la clave</button><button class="btn sec fino peligro" data-borrar>Borrar la transmisión</button></p>` : ""}`}
+    </section>`;
+    c.querySelector("[data-act]").onclick = () => enVivo(c);
+    c.querySelectorAll("[data-copiar]").forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); copiar(b.dataset.copiar, b); }));
+    const ver = c.querySelector("[data-ver]"); if (ver) ver.onclick = (ev) => { ev.preventDefault(); const i = c.querySelector("#vivo-clave"); i.type = i.type === "password" ? "text" : "password"; ver.textContent = i.type === "password" ? "Ver" : "Ocultar"; };
+    const accion = async (b, cuerpo, metodo, msj) => { b.disabled = true; try { const x = await api(ruta, cuerpo, metodo); if (x.entrada !== undefined) r.entrada = x.entrada; if (metodo === "DELETE") r.entrada = null; if (msj) aviso(msj); pintar(); } catch (x) { fallo(x); aviso(x.message, "malo"); b.disabled = false; } };
+    const crear = c.querySelector("[data-crear]"); if (crear) crear.onclick = () => accion(crear, { accion: "crear", titulo: c.querySelector("#vivo-titulo").value }, null, "Tu transmisión está lista.");
+    const tit = c.querySelector("[data-titulo]"); if (tit) tit.onclick = (ev) => { ev.preventDefault(); accion(tit, { accion: "titulo", titulo: c.querySelector("#vivo-titulo").value }, null, "Título guardado."); };
+    const nueva = c.querySelector("[data-nueva]"); if (nueva) nueva.onclick = () => { if (confirm("¿Cambiar la clave? La anterior deja de servir y tendrás que poner la nueva en OBS o en tu app.")) accion(nueva, { accion: "crear" }, null, "Clave nueva lista."); };
+    const borrar = c.querySelector("[data-borrar]"); if (borrar) borrar.onclick = () => { if (confirm("¿Borrar la transmisión? La liga y la clave dejan de servir.")) accion(borrar, undefined, "DELETE", "Transmisión borrada."); };
+    const sim = c.querySelector("[data-sim]"); if (sim) sim.onclick = async () => { sim.disabled = true; try { await api(ruta + "/simular", { on: !al }); enVivo(c); } catch (x) { aviso(x.message, "malo"); } };
+  }
+  pintar();
+}
 async function contactos(c) {
   const v = vuelta;
   c.innerHTML = cargando();
