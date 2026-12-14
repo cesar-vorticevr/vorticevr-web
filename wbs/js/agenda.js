@@ -25,7 +25,7 @@ const ESCENARIOS = /auditorio|escenario/i;
 // la lista ordenada de lo que viene (los próximos `dias`), con todo lo que se muestra ya en texto
 export function agendaSummit(marcas, eventos, dias = 7) {
   const porId = (id) => marcas.find((m) => m.id === id) || null, lista = [];
-  for (let d = 0; d < dias; d++) eventos.forEach((e) => lista.push({ t: instanteMx(d, e.h), titulo: e.titulo, marca: porId(e.marca), lugar: e.lugar, video: e.video || "", dura: (e.dur || 0) * 6e4 || DURA }));
+  for (let d = 0; d < dias; d++) eventos.forEach((e) => (e.dia === undefined || e.dia === d) && lista.push({ t: instanteMx(d, e.h), titulo: e.titulo, marca: porId(e.marca), lugar: e.lugar, video: e.video || "", dura: (e.dur || 0) * 6e4 || DURA }));
   marcas.forEach((m) => (m.agenda || []).forEach((e) => e.dia < dias && lista.push({ t: instanteMx(e.dia, e.h), titulo: e.titulo, marca: m, lugar: /local/i.test(e.lugar) ? `Local de ${m.nombre}` : e.lugar, video: e.video || "", dura: (e.dur || 0) * 6e4 || DURA })));
   const ahora = Date.now();
   return lista.filter((e) => e.t + e.dura > ahora).sort((a, b) => a.t - b.t).map((e) => textos(e));

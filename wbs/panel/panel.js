@@ -254,13 +254,13 @@ const bloque = (t, html, clase = "") => `<section class="bloque ${clase}"><h3>${
 // ======================================================================
 function vistaSummit(t) {
   const pend = YO.pendientes ? ` <i class="badge">${num(YO.pendientes)}</i>` : "";
-  const tabs = [["resumen", "Resumen"], ["solicitudes", "Solicitudes" + pend], ["espacios", "Espacios"], ["marcas", "Marcas"], ["usuarios", "Usuarios"], ["admins", "Administradores"], ["bitacora", "Bitácora"]];
+  const tabs = [["resumen", "Resumen"], ["solicitudes", "Solicitudes" + pend], ["espacios", "Espacios"], ["marcas", "Marcas"], ["usuarios", "Usuarios"], ["programa", "Programación"], ["admins", "Administradores"], ["bitacora", "Bitácora"]];
   if (!tabs.some(([k]) => k === t)) t = "resumen";
   if (E) E.fresco = false;   // al volver a un espacio se lee otra vez (pudo cambiar de estado aquí)
   app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Wellness Business Summit</h1><p class="sub">${YO.summit === "dueno" ? "Dueño del Summit" : "Administración del evento"}</p></div><a class="btn fino" href="../" target="_blank" rel="noopener">Ver la isla</a></header>
     ${nav(tabs, t, (k) => "#t=" + k)}<div class="cuerpo" id="cuerpo">${cargando()}</div></div>`;
   const c = app.querySelector("#cuerpo");
-  ({ resumen: resumenSummit, solicitudes: solicitudesSummit, espacios: espaciosSummit, marcas: catalogoMarcas, usuarios: usuariosSummit, admins: adminsSummit, bitacora: (c) => bitacora(c, { summit: true }) })[t](c);
+  ({ resumen: resumenSummit, solicitudes: solicitudesSummit, espacios: espaciosSummit, marcas: catalogoMarcas, usuarios: usuariosSummit, programa: programaSummit, admins: adminsSummit, bitacora: (c) => bitacora(c, { summit: true }) })[t](c);
 }
 // el número de solicitudes pendientes en la pestaña
 function pintarPendientes(n) {
@@ -734,6 +734,7 @@ function demoVal(c) {
     case "videos": case "frases": return d[c] ? [...d[c]] : [];
     case "contacto": return { correo: "", whatsapp: "", web: "", instagram: "", ...(d.contacto || {}) };
     case "dj": return { video: "", nombre: "" };
+    case "programa": return [];
     default: return d[c] ?? "";
   }
 }
@@ -855,6 +856,7 @@ function limpiar(c, v) {
     case "videos": return v.filter(Boolean);
     case "contacto": return { correo: s(v.correo, 120), whatsapp: s(v.whatsapp, 40), web: s(v.web, 200), instagram: s(v.instagram, 60) };
     case "dj": return { video: v?.video || "", nombre: s(v?.nombre, 60) };
+    case "programa": return limpiarRenglones(v);
     case "color": case "logo": case "vertical": case "arreglo": case "vitrina": return v || "";
     default: return typeof v === "string" ? v.trim() : v;
   }
@@ -901,7 +903,7 @@ function contenido(c) {
   const S = [secDatos(), secIdentidad(), secPantallas(), secFrases()];
   if (tipoDe(E.id) === "terraza") S.push(secDj());
   if (tipoDe(E.id) !== "gran") S.push(secArreglo());
-  S.push(secCatalogo(), secGaleria(), secAgenda(), secContacto());
+  S.push(secCatalogo(), secGaleria(), secAgenda(), secPrograma(), secContacto());
   S.forEach((s) => c.appendChild(s));
 }
 
@@ -1143,6 +1145,103 @@ function secAgenda() {
       if (mas) mas.onclick = () => { as.push({ fecha: hoyMx(), hora: "12:00", titulo: "", lugar: "En su local" }); tocar("agenda"); p(cu, b, tocar); cu.querySelector(".agenda li:last-child [data-k=titulo]")?.focus(); };
     },
   });
+}
+
+// ---------- Programación de pantallas (14 dic 2026, César: "un administrador de videos por tiempo... de que este video lo pasas a
+// tal hora o este canal, dejarlo agendado y que solito pase"). Como la parrilla de un canal: cada renglón dice qué pasa en qué
+// pantalla, a qué hora (de México) y cuánto dura; un video subido o un enlace de YouTube o Facebook. Fuera de horario, los videos
+// de siempre. Si dos se enciman en la misma pantalla, gana el que empezó después. Lo usan cada local (Contenido) y el Summit para
+// el Auditorio y el Escenario (pestaña «Programación»).
+const PANT_LOCAL = [["todas", "Todas las pantallas"], ["principal", "Pantalla principal (adentro)"], ["fachada", "Pantalla de la fachada"], ["terraza", "Pantalla de la terraza"]];
+const PANT_SUMMIT = [["ambas", "Auditorio y Escenario"], ["auditorio", "Auditorio WBS"], ["escenario", "Escenario Wellness"]];
+const esPropio = (u) => /^\/api\/wellness\/archivo\//.test(u || "");
+const ahoraMx = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { fecha: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
+// ¿está al aire? (mismo cálculo que la isla, js/programa.js; también lo que empezó ayer y sigue después de medianoche)
+function alAire(e) {
+  const { fecha, min } = ahoraMx(), [h, m] = (e.hora || "0:0").split(":").map(Number), ini = h * 60 + m, ayer = masDias(fecha, -1);
+  const hoyToca = !e.fecha || e.fecha === fecha, ayerToca = !e.fecha || e.fecha === ayer;
+  return (hoyToca && min >= ini && min < ini + (+e.dur || 0)) || (ayerToca && min + 1440 < ini + (+e.dur || 0));
+}
+function editorPrograma(cu, lista, tocar, { pantallas, videos = [], subirUrl, repintar, rotulo = "de tus pantallas" }) {
+  const nombreVid = (u) => { const i = videos.indexOf(u); return i >= 0 ? `Video ${i + 1} ${rotulo}` : "Video subido"; };
+  cu.innerHTML = `<div class="barra-herr"><span class="nota">${lista.length} de 60</span>${lista.length < 60 ? `<button type="button" class="btn sec fino" data-mas>Agregar a la programación</button>` : ""}</div>
+    <ul class="programa">${lista.map((e, i) => {
+      const enlace = e.fuente && !esPropio(e.fuente), tipo = e._tipo || (enlace ? "enlace" : "video"), vivo = alAire(e) && e.fuente;
+      return `<li data-i="${i}" class="${vivo ? "al-aire" : ""}">
+        ${vivo ? `<span class="pg-vivo">Al aire ahora</span>` : ""}
+        <label class="campo"><span>Día</span><select data-dia><option value=""${!e.fecha ? " selected" : ""}>Todos los días</option><option value="fecha"${e.fecha ? " selected" : ""}>Un día</option></select></label>
+        ${e.fecha ? `<label class="campo"><span>Fecha</span><input type="date" data-k="fecha" value="${esc(e.fecha)}"></label>` : ""}
+        <label class="campo"><span>Hora de México</span><input type="time" data-k="hora" value="${esc(e.hora)}" step="60"></label>
+        <label class="campo"><span>Dura (minutos)</span><input type="number" data-k="dur" min="1" max="720" value="${esc(e.dur || 60)}"></label>
+        <label class="campo"><span>Pantalla</span><select data-k="pantalla">${pantallas.map(([v, t]) => `<option value="${v}"${v === e.pantalla ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="campo ancho"><span>Título <small>opcional</small></span><input data-k="titulo" maxlength="80" value="${esc(e.titulo || "")}" placeholder="Ej. Video de bienvenida"></label>
+        <fieldset class="pg-fuente ancho"><legend>Qué pasa</legend>
+          <label class="radio"><input type="radio" name="pg-t${i}" value="video"${tipo === "video" ? " checked" : ""}> Un video subido</label>
+          <label class="radio"><input type="radio" name="pg-t${i}" value="enlace"${tipo === "enlace" ? " checked" : ""}> Un enlace de YouTube o Facebook</label>
+          ${tipo === "video" ? `<div class="fila">${videos.length ? `<select data-vid><option value="">Elige un video…</option>${videos.map((u, k) => `<option value="${esc(u)}"${u === e.fuente ? " selected" : ""}>Video ${k + 1} ${rotulo}</option>`).join("")}${esPropio(e.fuente) && !videos.includes(e.fuente) ? `<option value="${esc(e.fuente)}" selected>${nombreVid(e.fuente)}</option>` : ""}</select>` : esPropio(e.fuente) ? `<span class="tenue">Video subido</span>` : ""}
+            <button type="button" class="btn sec fino" data-subir>Subir un video</button></div>${barraProg()}
+            ${esPropio(e.fuente) ? `<video src="${esc(e.fuente)}" muted playsinline preload="metadata" controls class="pg-vista"></video>` : ""}`
+          : `<input type="url" data-k="fuente" maxlength="300" placeholder="https://youtube.com/live/… o https://youtu.be/…" value="${esc(enlace ? e.fuente : "")}">
+            <small class="nota">Un video o una transmisión en vivo. Un video de YouTube empieza donde va: si entras a la mitad, lo ves desde la mitad.</small>`}
+        </fieldset>
+        <label class="check ancho"><input type="checkbox" data-agenda${e.agenda ? " checked" : ""}> Mostrar en la agenda del Summit</label>
+        <button type="button" class="btn sec fino" data-quitar>Quitar</button></li>`;
+    }).join("") || vacio("Nada programado: las pantallas pasan sus videos de siempre.")}</ul>
+    <p class="nota">Fuera de lo programado, las pantallas pasan sus videos de siempre. Si dos cosas se enciman en la misma pantalla, se ve la que empezó después. Lo de «Todos los días» se repite diario a la misma hora.</p>`;
+  cu.querySelectorAll(".programa li").forEach((li) => {
+    const e = lista[+li.dataset.i];
+    li.querySelectorAll("[data-k]").forEach((x) => (x.oninput = x.onchange = () => { e[x.dataset.k] = x.dataset.k === "dur" ? +x.value : x.value; tocar(); }));
+    li.querySelector("[data-dia]").onchange = (ev) => { e.fecha = ev.target.value ? hoyMx() : ""; tocar(); repintar(); };
+    li.querySelectorAll("input[type=radio]").forEach((x) => (x.onchange = () => { e._tipo = x.value; e.fuente = ""; tocar(); repintar(); }));
+    const sel = li.querySelector("[data-vid]"); if (sel) sel.onchange = () => { e.fuente = sel.value; tocar(); repintar(); };
+    li.querySelector("[data-agenda]").onchange = (ev) => { e.agenda = ev.target.checked; tocar(); };
+    li.querySelector("[data-quitar]").onclick = () => { lista.splice(+li.dataset.i, 1); tocar(); repintar(); };
+    const sb = li.querySelector("[data-subir]");
+    if (sb) sb.onclick = async () => {
+      sb.disabled = true;
+      const [u] = await subirArchivo("programa", { video: true, prog: li.querySelector(".progreso"), url: subirUrl });
+      if (u) { e.fuente = u; tocar(); repintar(); } else sb.disabled = false;
+    };
+  });
+  const mas = cu.querySelector("[data-mas]");
+  if (mas) mas.onclick = () => { lista.push({ fecha: "", hora: "12:00", dur: 60, pantalla: pantallas[0][0], fuente: "", titulo: "", agenda: false, _tipo: "video" }); tocar(); repintar(); };
+}
+const validarPrograma = (lista) => (lista.some((e) => !/^\d{2}:\d{2}$/.test(e.hora || "")) ? "Cada renglón necesita su hora."
+  : lista.some((e) => !e.fuente) ? "A cada renglón le falta el video o el enlace."
+  : lista.some((e) => !esPropio(e.fuente) && !enlaceVivo(e.fuente)) ? "El enlace debe ser de un video o transmisión de YouTube (youtube.com/live/…, youtube.com/watch?v=… o youtu.be/…) o de Facebook." : "");
+const limpiarRenglones = (lista) => [...lista].sort((a, b) => ((a.fecha || "0") + a.hora).localeCompare((b.fecha || "0") + b.hora))
+  .map((e) => ({ fecha: e.fecha || "", hora: e.hora, dur: Math.min(720, Math.max(1, Math.round(+e.dur || 60))), pantalla: e.pantalla, fuente: String(e.fuente || "").trim(), titulo: String(e.titulo || "").trim().slice(0, 80), agenda: !!e.agenda }));
+
+function secPrograma() {
+  return seccion({
+    titulo: "Programación de pantallas", campos: ["programa"],
+    ayuda: "Deja agendado qué pasa en tus pantallas y a qué hora: un video subido o un enlace de YouTube o Facebook (un video o tu transmisión en vivo). Llega solo a su hora, igual para todos los que estén en tu local.",
+    validar: (b) => validarPrograma(b.programa),
+    pintar: function p(cu, b, tocar) {
+      const vids = (tiene("videos") ? E.data.videos : []).filter(esPropio);
+      editorPrograma(cu, b.programa, () => tocar("programa"), { pantallas: PANT_LOCAL.filter(([v]) => v !== "terraza" || tipoDe(E.id) !== "basico"), videos: vids, subirUrl: urlArchivoEspacio("programa"), repintar: () => p(cu, b, tocar) });
+    },
+  });
+}
+// la del Summit: Auditorio WBS y Escenario Wellness (solo administradores del Summit)
+async function programaSummit(c) {
+  const v = vuelta;
+  let r; try { r = await api("wellness/panel/summit/programa"); } catch (x) { if (v === vuelta) fallo(x, c); return; }
+  if (v !== vuelta) return;
+  const lista = structuredClone(r.programa || []);
+  c.innerHTML = `<section class="bloque seccion"><header class="sec-cab"><h3>Programación del Auditorio y el Escenario</h3></header>
+    <p class="nota">Lo que pasa en las pantallas del Auditorio WBS y el Escenario Wellness, a su hora: videos subidos o enlaces de YouTube o Facebook (conferencias en vivo, videos de patrocinadores, la espera entre pláticas). Los eventos de la agenda con enlace le ganan a esto mientras duran.${r.at ? ` Último cambio: ${esc(fechaHora(r.at))}${r.por ? ` por ${esc(r.por)}` : ""}.` : ""}</p>
+    <div class="sec-cuerpo"></div><footer class="sec-pie"><span class="sec-estado"></span><button class="btn" data-guardar disabled>Guardar</button></footer></section>`;
+  const cu = c.querySelector(".sec-cuerpo"), btn = c.querySelector("[data-guardar]"), est = c.querySelector(".sec-estado");
+  const tocar = () => { btn.disabled = false; est.textContent = "Cambios sin guardar"; est.className = "sec-estado pend"; };
+  const pintar = () => editorPrograma(cu, lista, tocar, { pantallas: PANT_SUMMIT, videos: [...new Set(lista.map((e) => e.fuente).filter(esPropio))], subirUrl: `${API}wellness/panel/summit/archivo`, repintar: pintar, rotulo: "subido" });
+  pintar();
+  btn.onclick = async () => {
+    const malo = validarPrograma(lista); if (malo) { est.textContent = malo; est.className = "sec-estado mal"; return; }
+    btn.disabled = true; est.textContent = "Guardando…"; est.className = "sec-estado";
+    try { const x = await api("wellness/panel/summit/programa", { programa: limpiarRenglones(lista) }); lista.splice(0, lista.length, ...(x.programa || [])); pintar(); est.textContent = x.sinCambios ? "No había cambios" : "Publicado al instante en la isla"; est.className = "sec-estado ok"; }
+    catch (x) { if (x.status === 401) return fallo(x); est.textContent = x.message; est.className = "sec-estado mal"; btn.disabled = false; }
+  };
 }
 
 function secContacto() {

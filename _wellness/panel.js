@@ -47,6 +47,7 @@ async function migrar(env) {
     // la cámara del local por Cloudflare Realtime (_wellness/rtc.js): quién transmite y con qué pistas; vive mientras el panel avisa
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_camara (espacio TEXT PRIMARY KEY, sid TEXT NOT NULL, pistas TEXT, titulo TEXT, desde INTEGER, at INTEGER, por TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_rtc_ses (sid TEXT PRIMARY KEY, user_id INTEGER, ip TEXT, at INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_config (clave TEXT PRIMARY KEY, data TEXT, at INTEGER, por TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_vivo (espacio TEXT PRIMARY KEY, uid TEXT NOT NULL, rtmps TEXT, clave TEXT, titulo TEXT, estado TEXT, desde INTEGER, revisado INTEGER, por TEXT, at INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_contactos (espacio TEXT NOT NULL, user_id INTEGER NOT NULL, primera INTEGER, ultima INTEGER, veces INTEGER DEFAULT 1, producto TEXT, origen TEXT, PRIMARY KEY (espacio, user_id))"),
   ]);
@@ -78,6 +79,22 @@ function enlaceVivo(u) {
     return h === "youtu.be" || h === "youtube.com" || h === "facebook.com" || h === "fb.watch" ? x.href.slice(0, 300) : ""; } catch { return ""; }
 }
 const ARREGLOS = new Set(["tienda", "videos", "doble", "medios"]);
+// Programación de pantallas (14 dic 2026, César: "un administrador de videos por tiempo... este video lo pasas a tal hora o este
+// canal, dejarlo agendado y que solito pase"). Cada renglón: un día (fecha) o todos los días, hora de México, cuánto dura, en qué
+// pantalla y qué pasa: un video subido a la plataforma o un enlace de YouTube o Facebook (video o transmisión en vivo).
+export const PANTALLAS_LOCAL = ["todas", "principal", "fachada", "terraza"], PANTALLAS_SUMMIT = ["ambas", "auditorio", "escenario"];
+export function limpiarPrograma(lista, pantallas = PANTALLAS_LOCAL) {
+  if (!Array.isArray(lista)) return [];
+  return lista.slice(0, 60).map((e) => {
+    const fuente = String(e?.fuente || "").trim();
+    const propia = /^\/api\/wellness\/archivo\/[\w-]+\/[\w.-]+$/.test(fuente) ? fuente : "", enlace = propia ? "" : enlaceVivo(fuente);
+    return {
+      fecha: /^\d{4}-\d{2}-\d{2}$/.test(e?.fecha) ? e.fecha : "", hora: /^\d{1,2}:\d{2}$/.test(e?.hora) ? e.hora.padStart(5, "0") : "",
+      dur: Math.min(720, Math.max(1, Math.round(+e?.dur || 60))), pantalla: pantallas.includes(e?.pantalla) ? e.pantalla : pantallas[0],
+      fuente: propia || enlace, titulo: txt(e?.titulo, 80), agenda: !!e?.agenda,
+    };
+  }).filter((e) => e.hora && e.fuente);
+}
 export function limpiarContenido(d = {}) {
   const o = {};
   for (const [k, n] of [["nombre", 60], ["giro", 80], ["lema", 120], ["icono", 8]]) if (d[k] !== undefined) o[k] = txt(d[k], n);
@@ -103,6 +120,7 @@ export function limpiarContenido(d = {}) {
   if (d.descripcion !== undefined) o.descripcion = largo(d.descripcion, 1500);
   // el set del DJ de la terraza (14 dic 2026, César): un video que se ve en la pantalla de la terraza y suena como la música de la fiesta
   if (d.dj && typeof d.dj === "object") o.dj = { video: url(d.dj.video), nombre: txt(d.dj.nombre, 60) };
+  if (d.programa !== undefined) o.programa = limpiarPrograma(d.programa);
   return o;
 }
 
@@ -167,7 +185,10 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     const { results } = await env.DB.prepare("SELECT espacio, data, at FROM wc_espacios WHERE activo = 1").all();
     const espacios = {}; let v = 0;
     for (const r of results) { try { espacios[r.espacio] = JSON.parse(r.data); v = Math.max(v, r.at || 0); } catch {} }
-    return new Response(JSON.stringify({ espacios, v }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
+    let summit = { programa: [] };
+    const cfg = await env.DB.prepare("SELECT data, at FROM wc_config WHERE clave = 'programa-summit'").first();
+    if (cfg) { try { summit.programa = JSON.parse(cfg.data); v = Math.max(v, cfg.at || 0); } catch {} }
+    return new Response(JSON.stringify({ espacios, summit, v }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
   }
   // ---------- público: qué espacios están transmitiendo en vivo (la isla pregunta cada 30 s) ----------
   if (path === "/api/wellness/vivo" && M === "GET") {
@@ -303,6 +324,33 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   }
 
   // ---- admins del Summit (solo admins; al dueño no se le quita) ----
+  if (sub === "/summit/programa") {
+    if (!adminSummit) return json({ error: "Solo los administradores del Summit." }, 403);
+    const cfg = await env.DB.prepare("SELECT data, at, por FROM wc_config WHERE clave = 'programa-summit'").first();
+    const antes = cfg ? JSON.parse(cfg.data || "[]") : [];
+    if (M === "GET") return json({ programa: antes, at: cfg?.at || null, por: cfg?.por || null });
+    if (M === "POST") {
+      if (!(await limit(env, "wcpan:" + me.id, 120, 3600e3))) return json({ error: "Demasiados cambios seguidos. Espera un rato." }, 429);
+      const b = await request.json().catch(() => ({})), programa = limpiarPrograma(b.programa, PANTALLAS_SUMMIT), at = Date.now();
+      if (JSON.stringify(programa) === JSON.stringify(antes)) return json({ ok: true, programa, sinCambios: true });
+      await env.DB.prepare("INSERT OR REPLACE INTO wc_config (clave, data, at, por) VALUES ('programa-summit', ?, ?, ?)").bind(JSON.stringify(programa), at, email).run();
+      await env.DB.prepare("INSERT INTO wc_bitacora (at, user_id, email, espacio, accion, detalle) VALUES (?, ?, ?, 'summit', 'programa', ?)").bind(at, me.id, email, JSON.stringify({ antes, despues: programa })).run();
+      return json({ ok: true, programa, at });
+    }
+  }
+  if (sub === "/summit/archivo" && M === "POST") {
+    if (!adminSummit) return json({ error: "Solo los administradores del Summit." }, 403);
+    if (!env.MEDIA) return json({ error: "El almacenamiento no está disponible." }, 500);
+    if (!(await limit(env, "wcarch:" + me.id, 200, 3600e3))) return json({ error: "Demasiados archivos seguidos. Espera un rato." }, 429);
+    const tipo = (request.headers.get("Content-Type") || "").split(";")[0].toLowerCase(), ext = { "video/mp4": "mp4", "video/webm": "webm" }[tipo];
+    if (!ext) return json({ error: "Sube videos MP4 o WebM." }, 400);
+    const n = +(request.headers.get("Content-Length") || 0);
+    if (!n) return json({ error: "El archivo está vacío." }, 400);
+    if (n > MAX_VID) return json({ error: "El video pesa más de 95 MB. Compártelo más ligero (1080p, H.264)." }, 413);
+    const nombre = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    await env.MEDIA.put(`wbs/summit/${nombre}`, request.body, { httpMetadata: { contentType: tipo } });
+    return json({ ok: true, url: `/api/wellness/archivo/summit/${nombre}` });
+  }
   if (sub === "/admins") {
     if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
     if (M === "GET") {

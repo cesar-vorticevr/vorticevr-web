@@ -1,6 +1,7 @@
 // Wellness Business Summit (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
-import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, cargarMarcas } from "./datos.js";
+import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, PROGRAMA_SUMMIT, cargarMarcas } from "./datos.js";
+import { programaAhora, tocaLocal, tocaSala, rolPantalla, esPropio } from "./programa.js";
 import { crearMusica } from "./musica.js";
 import { crearReflectores } from "./reflectores.js";
 import { crearRecorte } from "./rendimiento.js";
@@ -662,32 +663,53 @@ salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) ret
 const yt = crearYoutube({ camara: camera });
 let tYt = 0, confSala = null, ytPt = null;
 const ytLocal = new Map();   // marca → su evento «en su local» con enlace, en curso (14 dic 2026, César: cada marca pone videos por enlace)
+// lo programado (js/programa.js) con enlace: el iframe empieza donde va el video (start) para que todos vean lo mismo; se calcula
+// al ponerlo y no cambia mientras sigas ahí (si cambiara, el iframe se recargaría)
+let ytProg = null;
+function infoPrograma(pg) {
+  if (!pg || esPropio(pg.e.fuente)) return null;
+  const k = pg.e.fuente + "|" + pg.inicio; if (ytProg?.k === k) return ytProg.info;
+  const i = incrustable(pg.e.fuente); if (!i) return null;
+  const seg = Math.floor((Date.now() - pg.inicio) / 1000), enVivo = /\/live\//.test(pg.e.fuente);
+  const info = { ...i, titulo: pg.e.titulo, src: i.tipo === "youtube" && !enVivo && seg > 5 ? `${i.src}&start=${seg}` : i.src };
+  ytProg = { k, info }; return info;
+}
 function conferenciaYT(dt) {
   if ((tYt -= dt) <= 0) {
     tYt = 15;
     const ahora = Date.now(), lista = agendaSummit(MARCAS, EVENTOS).filter((e) => e.video && e.t <= ahora && ahora < e.t + e.dura);
     const e = lista.find((e) => e.transmite), info = e && incrustable(e.video);
-    confSala = info ? { ...info, titulo: e.titulo } : null;
-    mundo.evento.vivo = info ? { titulo: e.titulo, sub: e.marca ? `Presenta ${e.marca.nombre}` : "Wellness Business Summit" } : null;
-    salasPt.forEach((pt) => (pt.conVideo = !!info));   // sin el sonido de prueba del evento: suena el video
+    confSala = info ? { ...info, titulo: e.titulo, sub: e.marca ? `Presenta ${e.marca.nombre}` : "Wellness Business Summit" } : null;
     ytLocal.clear();
     for (const x of lista) if (!x.transmite && x.marca && /^Local de /.test(x.lugar) && !ytLocal.has(x.marca.id)) { const i = incrustable(x.video); if (i) ytLocal.set(x.marca.id, { ...i, titulo: x.titulo }); }
   }
-  const libre = $("#modal").hidden && !mirador;
-  const id = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;
-  let mesh = null, info = null, pt = null;
-  if (id && confSala) { info = confSala; mesh = libre ? mundo.evento.pantallas[id] : null; }
-  else if (zona?.L?.m && ytLocal.has(zona.L.m.id)) {
-    // en el local de una marca con su evento en vivo: la pantalla que te toca según dónde estás (adentro la principal, en el
-    // portal la de la fachada, en la terraza la suya); el iframe se pega a ella como en el auditorio
-    info = ytLocal.get(zona.L.m.id);
-    const ok = (p) => p.mesh.geometry.parameters?.width && (zona.parte === "terraza" ? p.terraza : zona.parte === "portal" ? p.exterior && !p.terraza : !p.exterior);
-    const c = zona.L.pantallas.filter(ok); pt = c.find((p) => p.variante === 0) || c[0] || null;
-    if (pt && libre) mesh = pt.mesh;
+  // la programación del Auditorio y el Escenario: lo de la agenda con enlace le gana; si no, lo programado en cada sala
+  for (const pt of salasPt) {
+    const sid = pt.L.evento, pg = confSala ? null : programaAhora(PROGRAMA_SUMMIT, tocaSala(sid));
+    const subido = pg && esPropio(pg.e.fuente);
+    mundo.evento.programa[sid] = subido ? { url: pg.e.fuente, inicio: pg.inicio, sonar: audioActivo === pt && !sala.video && !vgPt && !miPt && !paginaAbierta() } : null;
+    pt.conVideo = !!(confSala || pg);   // sin el sonido de prueba del evento: suena el video
   }
+  const idZ = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;
+  const pgS = idZ && !confSala ? programaAhora(PROGRAMA_SUMMIT, tocaSala(idZ)) : null;
+  const salaInfo = confSala || infoPrograma(pgS && !esPropio(pgS.e.fuente) ? pgS : null);
+  mundo.evento.vivo = confSala ? { titulo: confSala.titulo, sub: confSala.sub } : pgS?.e.titulo ? { titulo: pgS.e.titulo, sub: "Wellness Business Summit" } : null;
+  const libre = $("#modal").hidden && !mirador;
+  let mesh = null, info = null, pt = null;
+  if (idZ && salaInfo) { info = salaInfo; mesh = libre ? mundo.evento.pantallas[idZ] : null; }
+  else if (zona?.L?.m) {
+    // en el local de una marca: la pantalla que te toca según dónde estás (adentro la principal, en el portal la de la fachada, en
+    // la terraza la suya); su evento de la agenda con enlace o, si no, lo programado con enlace en esa pantalla
+    const ok = (p) => p.mesh.geometry.parameters?.width && (zona.parte === "terraza" ? p.terraza : zona.parte === "portal" ? p.exterior && !p.terraza : !p.exterior);
+    const c = zona.L.pantallas.filter(ok), cand = c.find((p) => p.variante === 0) || c[0] || null, m = zona.L.m;
+    const pgL = cand && m.programa ? programaAhora(m.programa, tocaLocal(rolPantalla(cand))) : null;
+    info = ytLocal.get(m.id) || infoPrograma(pgL);
+    if (info && cand) { pt = cand; if (libre) mesh = cand.mesh; }
+  }
+  if (!info) ytProg = null;   // al salir se olvida: al volver empieza otra vez donde va
   if (ytPt !== pt) { if (ytPt) ytPt.yt = false; ytPt = pt; if (pt) pt.yt = true; }
   yt.poner(info);
-  const sonar = yt.grande || (!!mesh && !vgPt && !miPt && !paginaAbierta() && (id ? !sala.video : audioActivo === pt));
+  const sonar = yt.grande || (!!mesh && !vgPt && !miPt && !paginaAbierta() && (idZ ? !sala.video : audioActivo === pt));
   yt.cuadro(mesh?.visible ? mesh : null, { sonar, vr: renderer.xr.isPresenting });
 }
 window.silencioPersonas = () => sala.personas || !!vgPt || !!miPt || paginaAbierta();   // con un video en grande no se oye a nadie

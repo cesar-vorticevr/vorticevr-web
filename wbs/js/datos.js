@@ -1,4 +1,5 @@
 import { PAQUETES, ESPACIOS, PROPIOS } from "./espacios.js";
+import { paraAgenda } from "./programa.js";
 // Wellness Business Summit (bloqueo): 20 marcas y productos de EJEMPLO. Ninguna es real; los contactos son ficticios.
 // pro: ocupa uno de los 8 locales Pro (los 2 de en medio de cada lado).
 // arreglo: qué va en cada pared (lo elige el expositor). vitrina: "repetir" llena los lugares; "solo" muestra los que hay, más grandes.
@@ -181,6 +182,8 @@ export function aplicarContenido(m, d) {
   if (d.agenda) m.agenda = d.agenda.map((e) => { const [h, mi] = e.hora.split(":").map(Number); return { dia: diasDesdeHoy(e.fecha), h: h + mi / 60, titulo: e.titulo, lugar: e.lugar, video: e.video || "", dur: e.dur || 0 }; }).filter((e) => e.dia >= 0);
   if (d.contacto) m.contacto = { ...m.contacto, ...d.contacto };
   if (d.dj?.video) m.dj = { video: d.dj.video, nombre: d.dj.nombre || "" };   // el set de su DJ para la fiesta de la terraza (musica.js)
+  // programación de pantallas (js/programa.js); lo marcado «Mostrar en la agenda» sale como evento en su local
+  if (d.programa?.length) { m.programa = d.programa; m.agenda = [...(m.agenda || []), ...paraAgenda(d.programa).map((e) => ({ ...e, lugar: "En su local", video: "" }))]; }
   m.real = true;
   [m.logo, m.vertical, ...(m.productos || []).map((p) => p.img), ...(m.galeria || []).map((g) => g.img)].forEach((s) => s && imagenDe(s));
 }
@@ -245,11 +248,18 @@ function prepararEspacios(ocupados) {
   EVENTOS.forEach((ev) => { if (MARCAS.find((x) => x.id === ev.marca)?.libre) ev.marca = null; });
   for (let i = FIESTAS.length - 1; i >= 0; i--) if (MARCAS.find((x) => x.id === FIESTAS[i].marca)?.libre) FIESTAS.splice(i, 1);
 }
+// programación del Auditorio y el Escenario (la llena cargarMarcas; js/programa.js)
+export const PROGRAMA_SUMMIT = [];
 export async function cargarMarcas() {
   if (/[?&]sinservidor\b/.test(location.search)) return prepararEspacios(null);
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
   const pedir = (u) => fetch(u, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [pub, esp] = await Promise.all([pedir(API_MARCAS), pedir(API_ESPACIOS)]); clearTimeout(t);
   for (const [id, d] of Object.entries(pub?.espacios || {})) { const m = MARCAS.find((x) => x.id === id); if (m && d && !PROPIOS[id]) aplicarContenido(m, d); }
+  // la programación del Auditorio y el Escenario (panel → Programación); lo que va en la agenda, como evento de ese día
+  if (Array.isArray(pub?.summit?.programa)) {
+    PROGRAMA_SUMMIT.splice(0, PROGRAMA_SUMMIT.length, ...pub.summit.programa);
+    for (const e of paraAgenda(PROGRAMA_SUMMIT)) EVENTOS.push({ dia: e.dia, h: e.h, titulo: e.titulo, dur: e.dur, lugar: e.pantalla === "escenario" ? "Escenario chico" : "Auditorio", marca: null });
+  }
   prepararEspacios(esp?.ocupados || null);
 }

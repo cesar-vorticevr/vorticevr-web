@@ -21,6 +21,7 @@ import { mata, lavanda, copa, mallaBarro, matBarro, guia, flor, cojin as cojinGe
 import { texBanderola, alfaBanderola, texViga, texMedallon } from "./marca-evento.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
 import { conectarHls, conectarRtc, cerrarVivo } from "./vivo.js";
+import { programaAhora, tocaLocal, rolPantalla, esPropio, sincronizar } from "./programa.js";
 
 // La tienda: la caja de adentro (muros, nichos, pantalla del fondo; interior.js). P y hP: la puerta.
 export const TIPOS = {
@@ -711,12 +712,12 @@ vec4 pasto(sampler2D m, vec2 uv) {
   }
 
   // la señal de eventos en vivo: se ve en la pantalla gigante del auditorio y en la del escenario chico
-  const evento = { anuncio: null, pantallas: {} };   // si hay anuncio (p. ej. el milagro de las 4:20), sale en vez del evento de prueba
+  const evento = { anuncio: null, pantallas: {}, programa: {} };   // programa: lo programado en cada sala ahora (app.js, js/programa.js)   // si hay anuncio (p. ej. el milagro de las 4:20), sale en vez del evento de prueba
   const ev = { canvas: document.createElement("canvas") }; ev.canvas.width = 640; ev.canvas.height = 360;
   ev.tex = new THREE.CanvasTexture(ev.canvas); ev.tex.colorSpace = THREE.SRGBColorSpace;
   const matEv = new THREE.MeshBasicMaterial({ map: ev.tex, toneMapped: false, fog: false });
   function pantallaEvento(padre, w, x, y, z) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, (w * 9) / 16), matEv);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, (w * 9) / 16), matEv.clone());   // uno por sala: cada una puede tener su video programado
     m.position.set(x, y, z); padre.add(m); m.userData = { tipo: "evento", cv: ev.canvas }; clic.push(m); m.visible = false; return m;
   }
 
@@ -3020,8 +3021,11 @@ vec4 pasto(sampler2D m, vec2 uv) {
       letreroVivo(g, w, h, m, t);
       pt.tex.needsUpdate = true; return;
     }
-    if (m?.videos?.length) {
-      const vd = videoDe(m.videos[(SLOT[v] ?? 0) % m.videos.length]), ahora = performance.now();
+    // programación de pantallas (panel): a su hora, el video subido que toca en esta pantalla, en el segundo que va
+    const pg = m?.programa ? programaAhora(m.programa, tocaLocal(rolPantalla(pt))) : null, pgUrl = pg && esPropio(pg.e.fuente) ? pg.e.fuente : null;
+    if (pgUrl || m?.videos?.length) {
+      const vd = videoDe(pgUrl || m.videos[(SLOT[v] ?? 0) % m.videos.length]), ahora = performance.now();
+      if (pgUrl) sincronizar(vd, pg.inicio);
       vd.visto = ahora; if (pt.sonando) { vd.suena = ahora + 600; vd.muted = false; vd.volume = pt.exterior ? 0.6 : 1; }
       if (vd.paused) vd.play().catch(() => {});
       pt.conVideo = true;
@@ -3092,6 +3096,18 @@ vec4 pasto(sampler2D m, vec2 uv) {
     if (reloj < 1 / ritmo) return;                 // las pantallas se redibujan a 12 cuadros por segundo (en VR a 6)
     reloj = 0;
     if (Math.hypot(yo.x - AUD.x, yo.z - AUD.z) < 190 || Math.hypot(yo.x - spotCentro.x, yo.z - spotCentro.z) < 60) pintarEvento(t);
+    // el video programado de cada sala (panel → Programación del Summit), como textura propia y sincronizado para todos
+    for (const [id, mesh] of Object.entries(evento.pantallas)) {
+      const p = evento.programa[id]; let map = ev.tex;
+      if (p && mesh.visible) {
+        const vd = videoDe(p.url), ahora = performance.now();
+        vd.visto = ahora; if (p.sonar) { vd.suena = ahora + 600; vd.muted = false; vd.volume = 1; }
+        sincronizar(vd, p.inicio); if (vd.paused) vd.play().catch(() => {});
+        if (vd.readyState >= 2) { if (!vd.tex) { vd.tex = new THREE.VideoTexture(vd); vd.tex.colorSpace = THREE.SRGBColorSpace; vd.tex.generateMipmaps = false; vd.tex.minFilter = THREE.LinearFilter; } map = vd.tex; }
+      }
+      const mt = mesh.userData.matYt || mesh.material;   // con YouTube encima la pantalla es un hueco (youtube.js): se cambia la guardada
+      if (mt.map !== map) { mt.map = map; mt.needsUpdate = true; }
+    }
     // cada pantalla cuesta subir su imagen: las que están en cámara, las cercanas a 12 cuadros por segundo y las de más
     // lejos a 4; de adentro de un local solo si estás en él. Las demás se quedan con su último cuadro.
     turno++;
