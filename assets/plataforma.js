@@ -14,7 +14,25 @@
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (r.status === 401 && s && path !== "login") clear();
     if (!r.ok) { const err = new Error(j.error || "Algo salió mal. Intenta de nuevo."); err.status = r.status; err.data = j; throw err; }
+    if (path === "me" && j.cerrado && /\/crear\//.test(location.pathname) && !new URLSearchParams(location.search).get("editar")) aliado();
     return j;
+  }
+  // Una cuenta sin plan activado (j.cerrado, 14 de diciembre de 2026: ya nada es gratis) no crea experiencias: en /crear/ y
+  // sus creadores se tapa todo con la invitación a ser aliado. Editar las que ya tiene (?editar=) sí se puede.
+  function aliado() {
+    if (document.getElementById("vvr-aliado")) return;
+    const d = document.createElement("div"); d.id = "vvr-aliado";
+    d.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 35%,rgba(139,63,214,.35),transparent 60%),#05020b;color:#f2ecff;font:17px/1.6 'IBM Plex Sans',system-ui,sans-serif;text-align:center";
+    d.innerHTML = `<div style="max-width:520px">
+      <img src="/assets/icono.png" alt="" style="width:76px;height:76px;margin:0 auto 18px;display:block">
+      <div style="font:600 .78rem Sora,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#ffbe55">Aliados de Vórtice VR</div>
+      <h1 style="font:700 clamp(1.8rem,5vw,2.6rem)/1.1 Sora,sans-serif;margin:.4em 0">Tu cuenta aún no tiene las herramientas activas</h1>
+      <p style="color:#c9bde6;margin:0 0 26px">Las herramientas para crear experiencias son para nuestros aliados: agencias, escuelas, museos y creativos que trabajan con el estudio. Platícanos tu proyecto y te activamos la cuenta.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center">
+        <a href="/?tema=aliado#contacto" style="padding:14px 24px;border-radius:999px;background:linear-gradient(135deg,#ffd27f,#ff9f3a);color:#1a0d00;font:700 .85rem Sora,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-decoration:none">Quiero ser aliado</a>
+        <a href="/cuenta/" style="padding:14px 24px;border-radius:999px;border:1px solid rgba(190,150,255,.42);color:#f2ecff;font:600 .85rem Sora,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-decoration:none">Volver a mi cuenta</a>
+      </div></div>`;
+    (document.body || document.documentElement).appendChild(d);
   }
 
   // QR 1024×1150: modules in deep purple, the Vórtice VR mark in the middle; underneath the hint and a small logo (no link text)

@@ -69,14 +69,15 @@
   function header(active) {
     const el = document.querySelector("header.top"); if (!el) return;
     // the site menu (assets/navegacion.js) with the courses' own links as a second row
-    const opts = { tag: "Cursos", login: loginUrl(location.pathname.replace(/^\/|\/$/g, "")), cta: { href: "/cursos/", t: "Ver cursos", en: "See courses" },
-      sub: [{ href: "/cursos/", t: "Catálogo", on: active === "catalogo" }, { href: "/cursos/mi-aprendizaje/", t: "Mi aprendizaje", on: active === "mis" }, { href: "/cursos/instructor/", t: "Dar cursos", on: active === "instructor" }] };
+    // cursos en pausa (14 de diciembre de 2026, CURSOS_ABIERTOS en worker.js): sin catálogo ni "Dar cursos"; quedan las constancias
+    const opts = { tag: "Constancias", login: loginUrl(location.pathname.replace(/^\/|\/$/g, "")),
+      sub: [{ href: "/cursos/mi-aprendizaje/", t: "Mis cursos y constancias", on: active === "mis" }] };
     if (window.VVRMenu) return VVRMenu.mount(el, opts);
-    const sc = document.createElement("script"); sc.src = "/assets/navegacion.js?v=3"; sc.onload = () => VVRMenu.mount(el, opts); document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/navegacion.js?v=5"; sc.onload = () => VVRMenu.mount(el, opts); document.head.appendChild(sc);
   }
   function footer() {
     const el = document.querySelector("footer.bot"); if (!el) return;
-    el.innerHTML = `<div class="wrap"><span>© ${new Date().getFullYear()} Vórtice VR · Cursos con aval de Vórtice VR</span><span><a href="/">vorticevr.mx</a> · <a href="/privacidad/">Privacidad</a> · <a href="/terminos/">Términos</a></span></div>`;
+    el.innerHTML = `<div class="wrap"><span>© ${new Date().getFullYear()} Vórtice VR · Constancias con aval de Vórtice VR</span><span><a href="/">vorticevr.mx</a> · <a href="/privacidad/">Privacidad</a> · <a href="/terminos/">Términos</a></span></div>`;
   }
   function toast(t, ms = 3200) {
     const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d);

@@ -227,7 +227,7 @@ VC.call("aprender/" + encodeURIComponent(slug)).then(r => {
 }).catch(e => {
   if (e.status === 401) { location.href = VC.loginUrl("cursos/aprender/" + slug); return; }
   if (e.data && e.data.enroll) { location.href = `/cursos/${encodeURIComponent(slug)}/`; return; }
-  $("main").innerHTML = `<div class="empty"><h2>${E(e.message)}</h2><a class="btn" href="/cursos/">Ver el catálogo</a></div>`;
+  $("main").innerHTML = `<div class="empty"><h2>${E(e.message)}</h2><a class="btn" href="/cursos/mi-aprendizaje/">Mis cursos y constancias</a></div>`;
 });
 </script>
 </body>

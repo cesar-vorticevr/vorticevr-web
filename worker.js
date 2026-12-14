@@ -197,6 +197,17 @@ const CORTOS = {
 // para aliados): mandan a la portada. Cada experiencia, libro, galería, curso y constancia sigue abriendo con su link.
 // Para volver a mostrarlos, quitarlos de aquí (ver _archivo/portada-plataforma-2026-12/LEEME.md).
 const OCULTAS = new Set(["/explora", "/galerias", "/biblioteca", "/cursos", "/portada-nueva"]);
+// Cursos en pausa (14 de diciembre de 2026, César: "quita de mientras lo de los cursos"): sin catálogo, páginas de venta,
+// alta de instructores, estudio, ediciones ni ventas. Siguen Mi aprendizaje (las constancias), verificar, aprender y manual
+// de quien ya está inscrito, las constancias de talleres y el admin de cursos (talleres). true = vuelven.
+const CURSOS_ABIERTOS = false;
+const CURSOS_PAUSA = new Set(["instructor", "crear", "ediciones", "ventas", "curso"]);
+// Nada es gratis (14 de diciembre de 2026, César): una cuenta sin plan (Gratis) ya no crea ni duplica experiencias; las que
+// ya tiene siguen hasta que venzan. La plataforma es para aliados: nos escriben y un admin les activa el plan en /admin/.
+// Los planes tampoco se contratan en línea (solo un admin). true = vuelve el plan Gratis abierto.
+const GRATIS_CREA = false;
+const ALIADO_MSG = "Las herramientas de Vórtice VR son para nuestros aliados. Escríbenos desde vorticevr.mx y te activamos la cuenta.";
+const sinPlataforma = (env, user, P) => !GRATIS_CREA && P.id === "gratis" && !isAdmin(env, user);
 
 async function route(request, env, ctx) {
   const url = new URL(request.url);
@@ -225,6 +236,7 @@ async function route(request, env, ctx) {
     }
     // links cortos de las páginas a la medida (vorticevr.mx/tabascoinn → el recorrido); 302 para poder cambiar el destino
     if (OCULTAS.has(url.pathname.replace(/\/(index\.html)?$/, ""))) return Response.redirect(url.origin + "/", 302);
+    if (!CURSOS_ABIERTOS) { const cm = url.pathname.match(/^\/cursos\/([a-z0-9-]+)\/?(index\.html)?$/); if (cm && (CURSOS_PAUSA.has(cm[1]) || !CURSOS_PAGES.has(cm[1]))) return Response.redirect(url.origin + "/", 302); }
     const corto = CORTOS[url.pathname.replace(/^\/|\/$/g, "").toLowerCase()];
     if (corto) return Response.redirect(url.origin + corto + url.search + url.hash, 302);
     const e = url.pathname.match(/^\/e\/([a-z0-9-]+)\/?$/);
@@ -793,6 +805,7 @@ async function api(request, env, ctx, url) {
     const data = JSON.parse(src.data || "{}");
     if (data.kind === "galeria") return json({ error: "Solo puedes tener una galería por cuenta, así que no se puede duplicar." }, 409);
     const P = planOf(me), LIM = await limitOf(env, me, P);
+    if (sinPlataforma(env, me, P)) return json({ error: ALIADO_MSG, aliado: true }, 403);
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM experiences WHERE email = ? AND paused = 0 AND expires > ?").bind(who, Date.now()).first();
     if (n.n >= LIM) return json({ error: `Tu plan ${P.name} incluye ${expCount(LIM)}. Borra una o mejora tu plan para crear otra.`, plan: true }, 403);
     const files = mediaKeys(src.slug, data).map(k => k.slice(`exp/${src.slug}/`.length));
@@ -922,6 +935,7 @@ async function api(request, env, ctx, url) {
     if (original && !mine) return json({ error: "No encontramos esa experiencia en tu cuenta." }, 404);
     if (mine && mine.paused) return json({ error: `Esta experiencia está pausada: excede las experiencias que tienes disponibles. Borra otra o ${P.member ? "pide más a quien administra tu equipo" : "mejora tu plan"} para reactivarla.` }, 403);
     if (!mine) {
+      if (sinPlataforma(env, me, P)) return json({ error: ALIADO_MSG, aliado: true }, 403);
       const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM experiences WHERE email = ? AND paused = 0 AND expires > ?").bind(who, Date.now()).first();
       if (n.n >= LIM) return json({ error: P.member ? `Tienes ${expCount(LIM)} asignadas por tu equipo. Borra una o pide más a quien administra tu equipo.` : `Tu plan ${P.name} incluye ${expCount(LIM)}${P.seats ? " para tu cuenta (el resto está repartido en tu equipo)" : ""}. Borra una o mejora tu plan para crear otra.` }, 403);
     }
@@ -1210,6 +1224,7 @@ async function api(request, env, ctx, url) {
       const s = await stripe(env, "POST", "billing_portal/sessions", { customer, return_url: `${origin}/cuenta/`, configuration: await stripePortalConfig(env) });
       return json({ url: s.url, portal: true });
     }
+    if (!GRATIS_CREA && !isAdmin(env, me)) return json({ error: "Los planes ya no se contratan en línea. Escríbenos y te activamos como aliado.", aliado: true }, 403);
     const b = await request.json().catch(() => ({}));
     if (!STRIPE_PRICES[b.plan] || PLANS[b.plan].legacy) return json({ error: "Plan inválido." }, 400);
     const period = b.period === "anio" ? "anio" : "mes";
@@ -2353,7 +2368,7 @@ async function account(env, request, user) {
   const team = plan.member ? { role: "member", owner: plan.owner } : plan.seats ? { role: "owner", seats: plan.seats, total: plan.exp, mine: lim } : undefined;
   return { user: { id: user.id, name: user.name, email: user.email, handle: user.handle || null, avatar: user.avatar ? avatarUrl(user.id, user.avatar) : null, public: user.profile_public !== 0, ...profileOf(user) }, experiences: results.map(r => ownerExp(r, request, env)), plan, limit: lim, team,
     referral: { eligible: REF.plans.includes(plan.id) && !plan.member, discount: !!user.ref_by && !user.stripe_sub ? REF.discount : 0 },
-    tempPassword: !!user.temp_pw || undefined, admin: isAdmin(env, user) || undefined, seller: !!(sellerOf(user) && sellerOf(user).active) || undefined, billing: billingInfo(env, user) };
+    tempPassword: !!user.temp_pw || undefined, admin: isAdmin(env, user) || undefined, cerrado: sinPlataforma(env, user, plan) || undefined, seller: !!(sellerOf(user) && sellerOf(user).active) || undefined, billing: billingInfo(env, user) };
 }
 
 // ---------- sellers' bank account ----------
