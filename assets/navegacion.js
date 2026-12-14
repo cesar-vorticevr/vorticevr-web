@@ -7,20 +7,17 @@
   if (window.VVRMenu) return;
   const ROOT = new URL("../", document.currentScript ? document.currentScript.src : location.href);
   const u = p => new URL(p, ROOT).href;
+  // 13 de diciembre de 2026 (César): el sitio es el del estudio; ya no se promueven Explora, Biblioteca, Galerías ni Cursos
+  // (el menú anterior está en _archivo/portada-plataforma-2026-12/). Los que empiezan con # son secciones de la portada.
   const MAIN = [
-    ["explora/", "Explora", "Explore"],
-    ["biblioteca/", "Biblioteca", "Library"],
-    ["galerias/", "Galerías", "Galleries"],
-    ["recorridos/", "Recorridos", "Virtual tours"],
-    ["realidad-virtual/", "Realidad virtual", "Virtual reality"],
-  ];
-  const EDU = [
-    ["educacion/", "Proyectos educativos", "Education projects", "Experiencias para aprender jugando", "Learn by playing"],
-    ["talleres/", "Talleres para escuelas", "School workshops", "Capacitación con realidad aumentada", "Augmented reality training"],
-    ["cursos/", "Cursos", "Courses", "Con constancia de Vórtice VR", "With a Vórtice VR certificate"],
+    ["#proyectos", "Proyectos", "Projects"],
+    ["recorridos/", "Recorridos 360°", "360° tours"],
+    ["#hacemos", "Qué hacemos", "What we do"],
+    ["#aliados", "Aliados", "Partners"],
+    ["#nosotros", "Nosotros", "About"],
   ];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const here = p => { const q = new URL(p, ROOT).pathname; return q === ROOT.pathname ? location.pathname === q : location.pathname.startsWith(q); };
+  const here = p => { if (p.startsWith("#")) return false; const q = new URL(p, ROOT).pathname; return q === ROOT.pathname ? location.pathname === q : location.pathname.startsWith(q); };
   const en = () => document.documentElement.lang === "en";
 
   const css = document.createElement("style");
@@ -90,21 +87,18 @@ header.vm .vm-sub a:hover{color:#f3ecff}header.vm .vm-sub a.on{color:#1a0d00;bac
       .map(a => [a.getAttribute("href"), a.textContent.trim(), a.dataset.en || a.textContent.trim()]);
     const lang = h.querySelector("#lang");
     const ctaAttr = (h.dataset.menuCta || "").split("|");
-    const cta = o.cta || (ctaAttr[0] ? { href: ctaAttr[0], t: ctaAttr[1], en: ctaAttr[2] || ctaAttr[1] } : { href: u("crear/"), t: 'Crear<span class="l2"> experiencia</span>', en: 'Create<span class="l2"> experience</span>' });
+    const cta = o.cta || (ctaAttr[0] ? { href: ctaAttr[0], t: ctaAttr[1], en: ctaAttr[2] || ctaAttr[1] } : { href: u("#contacto"), t: "Platiquemos", en: "Let’s talk" });
     const s = session();
     const name = s ? String((s.user && (s.user.name || s.user.email)) || "?").trim() : "";
     const ini = esc(name.charAt(0).toUpperCase() || "·");
     const acct = s ? { href: u("cuenta/"), es: `<span class="av">${ini}</span><span class="nm">Mi cuenta</span>`, en: `<span class="av">${ini}</span><span class="nm">My account</span>` }
       : { href: o.login || u("cuenta/#entrar"), es: "Entrar", en: "Sign in" };
-    const eduOn = EDU.some(([p]) => here(p));
 
     h.classList.add("vm");
     h.innerHTML = `<div class="vm-bar">
   <a class="vm-brand" href="${u("")}" aria-label="Vórtice VR, inicio"><img src="${u("assets/logo-vorticevr-blanco.png")}" alt="Vórtice VR">${o.tag ? `<span class="vm-tag">${esc(o.tag)}</span>` : ""}</a>
   <div class="vm-links" role="navigation" aria-label="Menú del sitio">
     ${MAIN.map(([p, es, e]) => `<a class="vm-l${here(p) ? " on" : ""}" href="${u(p)}" data-en="${e}"${here(p) ? ' aria-current="page"' : ""}>${es}</a>`).join("")}
-    <div class="vm-dd"><button type="button" class="vm-ddb${eduOn ? " on" : ""}" aria-expanded="false" data-en="Education">Educación</button>
-      <div class="vm-ddp">${EDU.map(([p, es, e, d, de]) => `<a href="${u(p)}" class="${here(p) ? "on" : ""}"><span data-en="${e}">${es}</span><small data-en="${de}">${d}</small></a>`).join("")}</div></div>
   </div>
   <div class="vm-acts">
     <a class="vm-cta mag" href="${esc(cta.href)}" data-en="${esc(cta.en)}">${cta.t}</a>
@@ -120,14 +114,6 @@ header.vm .vm-sub a:hover{color:#f3ecff}header.vm .vm-sub a.on{color:#1a0d00;bac
     const solid = () => h.classList.toggle("vm-solid", inFlow || scrollY > 24);
     solid(); addEventListener("scroll", solid, { passive: true });
 
-    // Educación: opens on hover with a mouse and on click (touch, keyboard)
-    const dd = h.querySelector(".vm-dd"), ddb = dd.querySelector(".vm-ddb");
-    const open = on => { dd.classList.toggle("on", on); ddb.setAttribute("aria-expanded", String(on)); };
-    let t, hovered = 0;
-    dd.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { clearTimeout(t); if (!dd.classList.contains("on")) hovered = Date.now(); open(true); } });
-    dd.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") t = setTimeout(() => open(false), 180); });
-    ddb.addEventListener("click", e => { e.stopPropagation(); open(Date.now() - hovered < 600 || !dd.classList.contains("on")); });   // a click right after the hover opened it keeps it open
-
     // the phone menu: the whole site, plus this page's sections
     const btn = h.querySelector(".vm-burger");
     const panel = document.createElement("div"); panel.id = "vm-panel"; panel.className = "vm-panel"; document.body.appendChild(panel);
@@ -137,8 +123,6 @@ header.vm .vm-sub a:hover{color:#f3ecff}header.vm .vm-sub a.on{color:#1a0d00;bac
       panel.innerHTML = [
         a(u(""), L("Inicio", "Home")),
         ...MAIN.map(([p, es, e]) => a(u(p), L(es, e))),
-        `<div class="vm-h">${L("Educación", "Education")}</div>`,
-        ...EDU.map(([p, es, e]) => a(u(p), L(es, e), "vm-in")),
         "<hr>",
         a(u("#contacto"), L("Contacto", "Contact")),
         a(acct.href, s ? L("Mi cuenta", "My account") : L("Entrar", "Sign in")),
@@ -153,8 +137,8 @@ header.vm .vm-sub a:hover{color:#f3ecff}header.vm .vm-sub a.on{color:#1a0d00;bac
     };
     btn.addEventListener("click", e => { e.stopPropagation(); set(!panel.classList.contains("on")); });
     panel.addEventListener("click", e => { if (e.target.closest("a")) set(false); });
-    document.addEventListener("click", e => { if (!panel.contains(e.target)) set(false); if (!dd.contains(e.target)) open(false); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") { set(false); open(false); } });
+    document.addEventListener("click", e => { if (!panel.contains(e.target)) set(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
   }
 
   window.VVRMenu = { mount, root: ROOT.href };
