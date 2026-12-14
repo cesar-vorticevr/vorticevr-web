@@ -35,7 +35,7 @@ export async function iniciar({ base = "./" } = {}) {
   const movil = matchMedia("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const slug = T.slug || location.pathname.match(/recorridos\/([^/]+)/)?.[1] || "recorrido";
-  const VVR = `https://vorticevr.mx/?utm_source=recorrido&utm_medium=credito&utm_campaign=${encodeURIComponent(slug)}`;
+  const VVR = `https://vorticevr.mx/recorridos/informes/?utm_source=recorrido&utm_medium=credito&utm_campaign=${encodeURIComponent(slug)}`;
   if (LIMPIO) document.body.classList.add("rv-limpio");
 
   // ---------- página ----------
