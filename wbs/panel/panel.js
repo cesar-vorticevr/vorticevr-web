@@ -892,6 +892,7 @@ function seccion({ titulo, ayuda, campos, pintar, validar }) {
         const r = await api(`wellness/panel/espacios/${encodeURIComponent(E.id)}`, { data });
         E.data = r.data || { ...(E.data || {}), ...data }; if (r.at) E.at = r.at;
         reiniciar();
+        if (!r.sinCambios) avisarIsla();
         montar(r.sinCambios ? "No había cambios" : E.activo ? "Publicado al instante en la isla" : "Guardado. Se verá en la isla cuando los organizadores publiquen el espacio");
         refrescarCab();
       } catch (x) {
@@ -1339,6 +1340,9 @@ function secPrograma() {
     },
   });
 }
+// (14 dic 2026, César: "sí se cambió pero tardó") al guardar, la isla abierta en este navegador se actualiza al momento
+// (app.js escucha «wbs-programa»); los demás visitantes en máximo 30 s
+function avisarIsla() { try { new BroadcastChannel("wbs-programa").postMessage(Date.now()); } catch {} }
 // la del Summit: Auditorio WBS y Escenario Wellness (solo administradores del Summit)
 async function programaSummit(c) {
   const v = vuelta;
@@ -1382,7 +1386,7 @@ async function programaSummit(c) {
   btn.onclick = async () => {
     const malo = validarPrograma(lista); if (malo) { est.textContent = malo; est.className = "sec-estado mal"; return; }
     btn.disabled = true; est.textContent = "Guardando…"; est.className = "sec-estado";
-    try { const x = await api("wellness/panel/summit/programa", { programa: limpiarRenglones(lista), comerciales: coms.map((x) => ({ fuente: x.fuente, titulo: String(x.titulo || "").trim().slice(0, 80), ...(x.segs > 0 ? { segs: x.segs } : {}) })) }); lista.splice(0, lista.length, ...(x.programa || [])); if (x.comerciales) coms.splice(0, coms.length, ...x.comerciales); pintar(); pintarComs(); est.textContent = x.sinCambios ? "No había cambios" : "Publicado al instante en la isla"; est.className = "sec-estado ok"; }
+    try { const x = await api("wellness/panel/summit/programa", { programa: limpiarRenglones(lista), comerciales: coms.map((x) => ({ fuente: x.fuente, titulo: String(x.titulo || "").trim().slice(0, 80), ...(x.segs > 0 ? { segs: x.segs } : {}) })) }); if (!x.sinCambios) avisarIsla(); lista.splice(0, lista.length, ...(x.programa || [])); if (x.comerciales) coms.splice(0, coms.length, ...x.comerciales); pintar(); pintarComs(); est.textContent = x.sinCambios ? "No había cambios" : "Publicado al instante en la isla"; est.className = "sec-estado ok"; }
     catch (x) { if (x.status === 401) return fallo(x); est.textContent = x.message; est.className = "sec-estado mal"; btn.disabled = false; }
   };
 }

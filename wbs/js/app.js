@@ -1048,6 +1048,7 @@ let listaAgenda = [], tListaAgenda = 0, pagAgenda = -1, tPagAgenda = 0, letrasAg
 async function refrescar() { if (await refrescarProgramas()) { tListaAgenda = 0; tYt = 0; } }
 setInterval(() => { if (!document.hidden) refrescar(); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refrescar(); });
+try { new BroadcastChannel("wbs-programa").onmessage = () => refrescar(); } catch {}   // guardaste en el panel de este navegador: ya
 document.fonts?.ready.then(() => { letrasAgenda = true; pagAgenda = -1; });
 function pantallasAgenda() {
   const A = mundo.agenda; if (!A) return;
