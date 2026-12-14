@@ -23,7 +23,7 @@ export function incrustable(u) {
 // loop=1 con playlist=<id>: el video que no es en vivo se repite (si no, se quedaba en la pantalla final de YouTube)
 function yt(id, vertical = false) {
   if (!/^[\w-]{6,20}$/.test(id || "")) return null;
-  return { tipo: "youtube", id, vertical, src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1&enablejsapi=1&rel=0&modestbranding=1&loop=1&playlist=${id}&origin=${encodeURIComponent(location.origin)}` };
+  return { tipo: "youtube", id, vertical, src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1&enablejsapi=1&rel=0&modestbranding=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&loop=1&playlist=${id}&origin=${encodeURIComponent(location.origin)}` };
 }
 // el SDK de Facebook, una sola vez; avisa cada reproductor listo
 let sdkFb = null;
@@ -52,7 +52,24 @@ export function crearYoutube({ camara }) {
     if (actual?.tipo !== "youtube" || !ifr.contentWindow) return;
     ifr.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*");
   }
-  ifr.addEventListener("load", () => { mudo = true; setTimeout(sonido, 800); setTimeout(sonido, 2500); });
+  ifr.addEventListener("load", () => {
+    mudo = true; setTimeout(sonido, 800); setTimeout(sonido, 2500);
+    // que el reproductor nos cuente su estado (para saber cuándo ya está reproduciendo)
+    const oir = () => { try { ifr.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch {} };
+    oir(); setTimeout(oir, 500); setTimeout(oir, 1500);
+  });
+  // (14 dic 2026, César: "al principio cuando carga sale que es de YouTube y luego se quita... ¿podemos omitir eso?") mientras carga y
+  // los primeros segundos de reproducción (cuando YouTube o Facebook enseñan su título, logo y controles) la pantalla 3D sigue con
+  // nuestra tarjeta del evento; el video se descubre ya limpio. listo: desde cuándo se puede ver (Infinity = todavía no reproduce).
+  const TAPAR = 3500;
+  let listo = Infinity, puesto = 0;
+  const reproduciendo = () => { if (listo === Infinity) listo = performance.now() + TAPAR; };
+  addEventListener("message", (e) => {
+    if (e.source !== ifr.contentWindow || !/youtube/.test(e.origin)) return;
+    let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
+    const st = d?.info?.playerState ?? (d?.event === "onStateChange" ? d.info : undefined);
+    if (st === 1) reproduciendo();
+  });
   function sonido() { const quiere = deseaSonido; if (quiere === !mudo) return; mudo = !quiere; comando(quiere ? "unMute" : "mute"); if (quiere) comando("playVideo"); }
 
   // de un rectángulo de W × H a 4 puntos de la pantalla (matrix3d de una homografía)
@@ -70,7 +87,7 @@ export function crearYoutube({ camara }) {
   function poner(info) {   // info: { src, tipo, titulo, vertical, inicio } o null
     const src = info?.src || "";
     if ((actual?.src || "") === src) return;
-    actual = info || null;
+    actual = info || null; listo = Infinity; puesto = performance.now();
     fb = null; cajaFb.innerHTML = ""; listosFb.clear();
     if (!actual) { ifr.removeAttribute("src"); capa.hidden = true; grande = false; capa.classList.remove("grande"); marco.classList.remove("vertical"); return; }
     marco.classList.toggle("vertical", !!actual.vertical);   // vertical: completo al centro, con negro a los lados
@@ -88,6 +105,7 @@ export function crearYoutube({ camara }) {
       try { p.mute(); } catch {}
       // todos ven lo mismo: lo programado empieza en el segundo que va (y se repite si el video es más corto que el horario)
       const ir = () => { try { const dur = p.getDuration(); if (info.inicio && dur > 1) p.seek(((Date.now() - info.inicio) / 1000) % dur); } catch {} };
+      p.subscribe("startedPlaying", reproduciendo);
       p.subscribe("finishedPlaying", () => { try { p.seek(0); p.play(); } catch {} });
       // (14 dic 2026, César: "no debería de poder darle pausa ni nada, solamente silenciar") nadie lo pausa: si se para, sigue
       p.subscribe("paused", () => setTimeout(() => { try { if (fb === p) p.play(); } catch {} }, 400));
@@ -129,7 +147,8 @@ export function crearYoutube({ camara }) {
       pts.push([(v.x + 1) / 2 * r, (1 - v.y) / 2 * a]);
     }
     const m = homografia(pts); if (!m) { capa.hidden = true; perforar(null); return; }
-    marco.style.transform = m; perforar(mesh); sonido();
+    const t = performance.now(); if (listo === Infinity && t - puesto > 9000) listo = t;   // si no nos avisa, a los 9 s se ve igual
+    marco.style.transform = m; perforar(t >= listo ? mesh : null); sonido();
   }
   // en grande el marco sigue de 1280 × 720 (el reproductor de Facebook no se ajusta a otro tamaño) y se escala para caber
   const escalaGrande = () => { const k = Math.min((innerWidth * 0.94) / W, (innerHeight * 0.86) / H); marco.style.transform = `translate(-50%, -50%) scale(${k})`; };
