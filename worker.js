@@ -193,6 +193,11 @@ const CORTOS = {
   departamentocedros: "/recorridos/departamento-cedros/",
 };
 
+// Directorios que ya no son públicos (13 de diciembre de 2026, César: el sitio es el del estudio y la plataforma es solo
+// para aliados): mandan a la portada. Cada experiencia, libro, galería, curso y constancia sigue abriendo con su link.
+// Para volver a mostrarlos, quitarlos de aquí (ver _archivo/portada-plataforma-2026-12/LEEME.md).
+const OCULTAS = new Set(["/explora", "/galerias", "/biblioteca", "/cursos", "/portada-nueva"]);
+
 async function route(request, env, ctx) {
   const url = new URL(request.url);
   const root = env.ROOT_DOMAIN || ROOT_DEFAULT;
@@ -219,6 +224,7 @@ async function route(request, env, ctx) {
       return assets(request, env, url);
     }
     // links cortos de las páginas a la medida (vorticevr.mx/tabascoinn → el recorrido); 302 para poder cambiar el destino
+    if (OCULTAS.has(url.pathname.replace(/\/(index\.html)?$/, ""))) return Response.redirect(url.origin + "/", 302);
     const corto = CORTOS[url.pathname.replace(/^\/|\/$/g, "").toLowerCase()];
     if (corto) return Response.redirect(url.origin + corto + url.search + url.hash, 302);
     const e = url.pathname.match(/^\/e\/([a-z0-9-]+)\/?$/);
@@ -549,7 +555,7 @@ async function api(request, env, ctx, url) {
     if (b.web) return json({ ok: true }); // honeypot: bots fill the hidden field
     const name = String(b.name || "").trim().slice(0, 80), em = normEmail(b.email), msg = String(b.message || "").trim().slice(0, 2000);
     const phone = String(b.phone || "").replace(/[^\d+ ()-]/g, "").slice(0, 20);
-    const topic = { plataforma: "Plataforma de realidad aumentada", escuela: "Plan para escuela", empresa: "Plan para empresa", proyecto: "Proyecto a la medida", soporte: "Ayuda con su cuenta", otro: "Otra cosa" }[b.topic] || "Otra cosa";
+    const topic = { plataforma: "Plataforma de realidad aumentada", escuela: "Plan para escuela", empresa: "Plan para empresa", proyecto: "Proyecto a la medida", recorrido: "Recorrido virtual 360°", aliado: "Quiere ser aliado", soporte: "Ayuda con su cuenta", otro: "Otra cosa" }[b.topic] || "Otra cosa";
     if (!name || !em || !msg) return json({ error: "Escribe tu nombre, un correo válido y tu mensaje." }, 400);
     if (!(await limit(env, "contact:" + ip, 5, 3600e3)) || !(await limit(env, "contact:all", 200, 864e5))) return json({ error: "Recibimos muchos mensajes seguidos. Intenta en un rato o escríbenos a hola@vorticevr.mx." }, 429);
     const html = shell(`<h1 style="font-size:20px">Nuevo mensaje desde vorticevr.mx</h1>

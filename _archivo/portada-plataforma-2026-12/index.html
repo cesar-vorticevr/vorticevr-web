@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Realidad aumentada y experiencias inmersivas en México | Vórtice VR</title>
+<meta name="description" content="Crea realidad aumentada, filtros para la cara y experiencias inmersivas sin programar. Hecho en México: llenas unos campos y compartes un link o un QR, sin instalar apps. Empieza gratis.">
+<link rel="canonical" href="https://vorticevr.mx/">
+<link rel="alternate" hreflang="es" href="https://vorticevr.mx/">
+<link rel="alternate" hreflang="en" href="https://vorticevr.mx/?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://vorticevr.mx/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vórtice VR">
+<meta property="og:locale" content="es_MX">
+<meta property="og:url" content="https://vorticevr.mx/">
+<meta property="og:title" content="Vórtice VR · Realidad aumentada y experiencias inmersivas">
+<meta property="og:description" content="Crea realidad aumentada, filtros para la cara y juegos sin programar, y compártelos con un link o un QR.">
+<meta property="og:image" content="https://vorticevr.mx/assets/proyectos/observatorio.webp">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"Organization","@id":"https://vorticevr.mx/#org","name":"Vórtice VR","url":"https://vorticevr.mx/","logo":"https://vorticevr.mx/assets/icono.png","email":"hola@vorticevr.mx","foundingDate":"2016","areaServed":"MX","description":"Estudio de tecnología inmersiva: realidad aumentada, realidad virtual, realidad mixta e inteligencia artificial.","knowsAbout":["Realidad aumentada","Realidad virtual","Realidad mixta","Filtros de cara","Experiencias inmersivas","Inteligencia artificial"]},
+ {"@type":"WebSite","@id":"https://vorticevr.mx/#web","name":"Vórtice VR","url":"https://vorticevr.mx/","inLanguage":"es-MX","publisher":{"@id":"https://vorticevr.mx/#org"}},
+ {"@type":"SoftwareApplication","name":"Vórtice VR · Plataforma de experiencias inmersivas","applicationCategory":"DesignApplication","operatingSystem":"Web, iPhone, Android","url":"https://vorticevr.mx/crear/","publisher":{"@id":"https://vorticevr.mx/#org"},"description":"Crea sin programar realidad aumentada con imagen o en superficie, filtros para la cara, trivias, ruletas de premios, juegos, menús interactivos y páginas de links, y compártelos con un link o un QR.","offers":[{"@type":"Offer","name":"Gratis","price":"0","priceCurrency":"MXN"},{"@type":"Offer","name":"Pro","price":"499","priceCurrency":"MXN"},{"@type":"Offer","name":"Premium","price":"1499","priceCurrency":"MXN"}]}
+]}
+</script>
+<meta name="theme-color" content="#05020b">
+<link rel="icon" href="assets/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap">
+<style>
+/* Layout: one dark "observatory" stage. Full-screen particle vortex that becomes the Vórtice VR mark,
+   then playable projects as big tilt cards, services, other projects, about, contact.
+   Single dark look on purpose: it is the visual language of the studio's own experiences. */
+:root{
+  --void:#05020b; --deep:#0d0620; --surface:rgba(20,9,40,.72); --surface-solid:#120826;
+  --line:rgba(190,150,255,.18); --line2:rgba(190,150,255,.42);
+  --vortex:#8b3fd6; --vortex-d:#5a1f8f; --lav:#d2b8ff; --ink:#f2ecff; --mute:#a99bcb; --sun:#ffbe55;
+  --brand:#6b279b; /* exact purple of the Vórtice VR mark */
+  --fd:"Sora",ui-sans-serif,system-ui,sans-serif;
+  --fb:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fm:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--void);color:var(--ink);font-family:var(--fb);font-size:17px;line-height:1.6;overflow-x:hidden}
+img{max-width:100%;display:block}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--lav);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:20px}
+.mono{font-family:var(--fm);font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;color:var(--lav)}
+.kick{font-family:var(--fd);font-size:.78rem;letter-spacing:.28em;text-transform:uppercase;color:var(--sun);font-weight:600}
+
+/* scroll progress */
+#progress{position:fixed;left:0;top:0;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--vortex),var(--sun));z-index:30}
+
+/* header */
+header.top{position:fixed;left:0;right:0;top:0;z-index:20;transition:background .4s,border-color .4s,backdrop-filter .4s;border-bottom:1px solid transparent}
+header.top.solid{background:rgba(5,2,11,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom-color:var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:calc(12px + env(safe-area-inset-top,0px)) 12px}
+header.top .brand img{height:38px;width:auto}
+header.top nav{display:flex;align-items:center;gap:22px;font-family:var(--fd);font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+header.top nav a{text-decoration:none;color:var(--mute);transition:color .2s}
+header.top nav a:hover{color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--line2);background:rgba(139,63,214,.18);color:var(--ink)!important}
+@media (max-width:760px){header.top nav a:not(.pill){display:none}header.top nav a.pill.talk{display:none}}
+@media (max-width:480px){.hero .actions .btn:not(.primary):not(.sun){display:none}}
+.pill.sun{background:linear-gradient(135deg,#ffd27f,#ff9f3a);border-color:var(--sun);color:#1a0d00!important}
+/* create-your-own section */
+.mk{position:relative;overflow:hidden}
+.mk::before{content:"";position:absolute;right:-200px;top:-120px;width:700px;height:700px;max-width:120vw;background:radial-gradient(circle,rgba(255,190,85,.14),transparent 62%);pointer-events:none}
+.mkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:34px}
+@media (max-width:820px){.mkgrid{grid-template-columns:minmax(0,1fr)}}
+.mkstep{position:relative;padding:24px 22px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(170deg,rgba(40,16,74,.5),rgba(12,5,26,.6))}
+.mkstep .num{font-family:var(--fd);font-weight:700;font-size:3rem;line-height:1;color:transparent;-webkit-text-stroke:1px var(--sun);display:block;margin-bottom:10px}
+.mkstep h3{margin:0 0 6px;font-family:var(--fd);font-size:1.2rem}
+.mkstep p{margin:0;color:var(--mute);font-size:.95rem}
+.mkcta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.mkcta small{color:var(--mute);font-size:.9rem}
+.mkcta small a{color:var(--lav)}
+/* "bring your images to life": plain-language pitch, a live demo (QR on a computer, open-the-camera on a phone)
+   and an animated phone that shows what happens: the image seen through the camera with the video on top of it */
+.mkhero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:56px;align-items:center;margin-bottom:64px}
+@media (max-width:900px){.mkhero{grid-template-columns:minmax(0,1fr);gap:40px}}
+.mktext h2{font-family:var(--fd);font-weight:700;font-size:clamp(2.3rem,5.6vw,4.2rem);line-height:1;margin:14px 0 18px;letter-spacing:-.01em;text-wrap:balance}
+.mktext h2 em{font-style:normal;background:linear-gradient(100deg,var(--lav),var(--sun));-webkit-background-clip:text;background-clip:text;color:transparent}
+.mktext>p{margin:0 0 26px;color:#ddd3f3;font-size:1.12rem;max-width:52ch}
+.try{display:flex;gap:18px;align-items:center;padding:16px 18px;border-radius:18px;border:1px solid rgba(255,190,85,.5);background:rgba(255,190,85,.08);margin-bottom:26px}
+.try canvas{width:128px;height:128px;border-radius:10px;background:#fff;flex:none}
+.try .tryq b{font-family:var(--fd);font-size:1.15rem;letter-spacing:.04em;color:var(--sun)}
+.try ol{margin:6px 0 0;padding-left:20px;display:grid;gap:2px;color:#ddd3f3;font-size:.98rem}
+.try .tryt{display:none;flex-direction:column;gap:10px;align-items:flex-start}
+.try .tryt small{color:var(--mute);font-size:.9rem}
+.try .tryt svg{width:20px;height:20px;fill:currentColor}
+.try.touch canvas,.try.touch .tryq{display:none}
+.try.touch .tryt{display:flex}
+.mkdemo{position:relative;aspect-ratio:1/1;max-width:560px;width:100%;justify-self:center}
+.mkdemo .poster{position:absolute;left:0;top:6%;width:74%;padding:14px;border-radius:14px;background:linear-gradient(160deg,rgba(40,16,74,.6),rgba(12,5,26,.7));border:1px solid var(--line2);box-shadow:0 30px 80px -30px rgba(139,63,214,.6);transform:rotate(-3deg)}
+.mkdemo .poster img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
+.mkdemo .poster::after{content:"";position:absolute;left:14px;right:14px;top:14px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--sun),transparent);box-shadow:0 0 18px var(--sun);animation:scan 3s var(--ease) infinite}
+@keyframes scan{0%,100%{top:14px;opacity:0}10%,90%{opacity:1}50%{top:calc(100% - 17px)}}
+.ptag,.stag{position:absolute;font-family:var(--fd);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;font-weight:600;padding:5px 12px;border-radius:999px}
+.ptag{left:18px;bottom:-14px;background:var(--surface-solid);border:1px solid var(--line2);color:var(--lav)}
+.mkdemo .phone{position:absolute;right:0;bottom:0;width:44%;aspect-ratio:9/18.5;border-radius:34px;padding:9px;background:linear-gradient(160deg,#2a1748,#0d0620);border:1px solid var(--line2);box-shadow:0 40px 90px -20px rgba(0,0,0,.9),0 0 50px rgba(139,63,214,.4);transform:rotate(4deg)}
+.mkdemo .screen{position:relative;width:100%;height:100%;border-radius:26px;overflow:hidden;background:#000}
+.mkdemo .cam{position:absolute;left:-30%;top:22%;width:160%;max-width:none;aspect-ratio:4/3;object-fit:cover;filter:brightness(.55) saturate(.8)}
+.mkdemo .vid{position:absolute;left:8%;right:8%;top:30%;aspect-ratio:16/10;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px var(--sun),0 12px 30px rgba(0,0,0,.7);animation:pop 9s var(--ease) infinite}
+.mkdemo .vid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;animation:frame 9s linear infinite}
+.mkdemo .vid img:nth-child(2){animation-delay:3s}.mkdemo .vid img:nth-child(3){animation-delay:6s}
+.mkdemo .vid i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--sun);transform-origin:0 50%;animation:prog 9s linear infinite}
+.stag{left:50%;bottom:16%;transform:translateX(-50%);white-space:nowrap;background:var(--sun);color:#1a0d00}
+@keyframes frame{0%{opacity:0}3%{opacity:1}33%{opacity:1}36%{opacity:0}100%{opacity:0}}
+@keyframes pop{0%{transform:scale(.4);opacity:0}6%{transform:scale(1);opacity:1}94%{transform:scale(1);opacity:1}100%{transform:scale(.4);opacity:0}}
+@keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* live demo: the image has to be fully visible so a phone can recognize it */
+.mkdemo.live .poster{transform:none;width:72%;top:0}
+.mkdemo.live .poster::after{display:none}
+.mkdemo.live .phone{width:38%;right:-2%;bottom:-4%}
+@media (max-width:900px){.mkdemo{max-width:440px}}
+.mkvideo{margin:0 auto 56px;max-width:900px;border-radius:18px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 30px 80px -30px rgba(139,63,214,.6);background:#000}
+.mkvideo video{width:100%;display:block;aspect-ratio:16/9;background:#000}
+.uses{display:flex;flex-direction:column;gap:14px;margin-bottom:52px}
+.uses .chips{display:flex;flex-wrap:wrap;gap:10px}
+.uses .chip{font-size:.9rem;padding:9px 16px}
+.mkplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px;margin-bottom:18px;align-items:stretch}
+.mkplan{position:relative;display:flex;flex-direction:column;padding:26px 24px 24px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(170deg,rgba(40,16,74,.55),rgba(12,5,26,.7));transition:transform .3s var(--ease),border-color .3s}
+.mkplans .mkplan:hover{transform:translateY(-4px);border-color:var(--line2)}
+/* Pro: a rotating gold-violet border and a breathing glow, so it is the one that catches the eye */
+@property --pa{syntax:"<angle>";initial-value:0deg;inherits:false}
+.mkplan.hot{position:relative;isolation:isolate;border-color:transparent!important;animation:proglow 3.2s ease-in-out infinite}
+.mkplan.hot::before{content:"";position:absolute;inset:-2px;border-radius:18px;padding:2px;background:conic-gradient(from var(--pa),#ffbe55,#fff3d1,#d2b8ff,#8b3fd6,#ffd27f,#ffbe55);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:proborder 4s linear infinite;z-index:-1;pointer-events:none}
+@keyframes proborder{to{--pa:360deg}}
+@keyframes proglow{0%,100%{box-shadow:0 0 26px rgba(255,190,85,.22)}50%{box-shadow:0 0 54px rgba(255,190,85,.5),0 0 90px rgba(139,63,214,.3)}}
+.pop{position:absolute;top:-12px;right:16px;font-family:var(--fd);font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:4px 12px;border-radius:999px;color:#1a0d00;background:linear-gradient(110deg,#ffd27f,#ffbe55,#ff9f3a);box-shadow:0 0 18px rgba(255,190,85,.6)}
+@media (prefers-reduced-motion:reduce){.mkplan.hot,.mkplan.hot::before{animation:none}}
+.mkplan h3{margin:0;font-family:var(--fd);font-size:1.35rem;letter-spacing:.01em}
+.mkplan .tagline{margin:4px 0 18px;color:var(--mute);font-size:.92rem;min-height:1.4em}
+.mkplan .price{font-family:var(--fd);font-weight:700;font-size:2.8rem;line-height:1;letter-spacing:-.02em}
+.mkplan .price small{font-size:1rem;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:4px}
+.mkplan .per{margin:8px 0 18px;color:var(--mute);font-size:.84rem;min-height:2.7em}
+.mkplan .per.save{color:#74e8ba}
+.mkplan .plancta{justify-content:center;width:100%;margin-bottom:22px;white-space:nowrap;padding-inline:14px;letter-spacing:.06em}
+.btn.ghost{background:rgba(139,63,214,.14)}
+.mkplan .feats{list-style:none;margin:0;padding:18px 0 0;border-top:1px solid var(--line);display:grid;gap:11px}
+.mkplan .feats li{position:relative;padding-left:28px;color:#ddd3f3;font-size:.94rem;line-height:1.4}
+.mkplan .feats li::before{content:"";position:absolute;left:0;top:.1em;width:18px;height:18px;border-radius:50%;background:rgba(116,232,186,.14) center/12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%2374e8ba' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.mkplan.hot .feats li::before{background-color:rgba(255,190,85,.16);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23ffbe55' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.mkplan .feats b{color:var(--ink);font-weight:600}
+.mkper{display:flex;width:max-content;max-width:100%;margin:0 auto 22px;gap:4px;padding:4px;border-radius:999px;border:1px solid var(--line2);background:rgba(5,2,11,.6)}
+.mkper button{font:600 .9rem var(--fb);color:var(--mute);background:transparent;border:0;border-radius:999px;padding:9px 18px;cursor:pointer}
+.mkper button[aria-pressed="true"]{background:var(--lav);color:#1a0d33}
+.mkper button b{font-size:.72rem;color:var(--sun);margin-left:4px}
+.mkper button[aria-pressed="true"] b{color:#6b279b}
+.mkplans .pa{display:none}
+.mkplans.yr .pa{display:block}
+.mkplans.yr .pm{display:none}
+.mknote{color:var(--mute);margin:0}
+.mknote a{color:var(--sun)}
+@media (prefers-reduced-motion:reduce){.mkdemo .poster::after,.mkdemo .vid,.mkdemo .vid i{animation:none}.mkdemo .vid img{animation:none}.mkdemo .vid img:first-child{opacity:1}}
+.lang{font:600 .78rem var(--fm);letter-spacing:.12em;min-width:46px;height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--ink);cursor:pointer;transition:background .3s,border-color .3s}
+.lang:hover{border-color:var(--lav);background:rgba(139,63,214,.25)}
+header.top nav{gap:clamp(10px,2vw,22px)}
+
+/* hero */
+.hero{position:relative;height:100svh;min-height:600px;overflow:hidden}
+#vortex{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+.hero .glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 55% at 68% 45%,rgba(139,63,214,.22),transparent 70%),radial-gradient(90% 70% at 50% 120%,rgba(90,31,143,.35),transparent 60%)}
+@media (max-width:760px){.hero .glow{background:radial-gradient(80% 45% at 50% 32%,rgba(139,63,214,.25),transparent 70%),radial-gradient(90% 70% at 50% 120%,rgba(90,31,143,.35),transparent 60%)}}
+.hero .fallback{position:absolute;right:12%;top:50%;width:min(34vw,320px);transform:translateY(-50%);filter:drop-shadow(0 0 60px rgba(139,63,214,.7))}
+@media (max-width:760px){.hero .fallback{right:50%;top:30%;transform:translate(50%,-50%);width:46vw}}
+.hero .content{position:absolute;left:0;right:0;bottom:0;pointer-events:none}
+.hero .content .wrap{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:20px;align-items:flex-start}
+.hero .content a,.hero .content button{pointer-events:auto}
+.hero h1{font-family:var(--fd);font-weight:700;font-size:clamp(2.3rem,6.4vw,5.2rem);line-height:.98;letter-spacing:-.01em;margin:0;max-width:13ch;text-wrap:balance;text-shadow:0 4px 40px rgba(5,2,11,.8)}
+.nw{white-space:nowrap}
+.hero h1 em{font-style:normal;background:linear-gradient(100deg,var(--lav),var(--sun));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0;max-width:52ch;color:#ddd3f3;font-size:1.06rem;text-shadow:0 2px 20px rgba(5,2,11,.9)}
+.word{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}
+.word>span{display:inline-block;transform:translateY(105%);transition:transform 1s var(--ease)}
+.ready .word>span{transform:none}
+.fade{opacity:0;transform:translateY(14px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.ready .fade{opacity:1;transform:none}
+.hud{position:absolute;inset:84px 20px 20px;pointer-events:none}
+.hud i{position:absolute;width:34px;height:34px;border:2px solid var(--line2)}
+.hud .a{left:0;top:0;border-right:0;border-bottom:0}.hud .b{right:0;top:0;border-left:0;border-bottom:0}
+.hud .c{left:0;bottom:0;border-right:0;border-top:0}.hud .d{right:0;bottom:0;border-left:0;border-top:0}
+.hud .tel{position:absolute;right:16px;top:14px;text-align:right;line-height:1.7}
+.hud .tel b{color:var(--ink);font-weight:500}
+@media (max-width:760px){.hud{inset:72px 12px 12px}.hud .tel{display:none}}
+.scrollhint{position:absolute;right:28px;bottom:calc(32px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+.scrollhint span{writing-mode:vertical-rl}
+.scrollhint i{width:1px;height:46px;background:linear-gradient(var(--lav),transparent);animation:drip 2s var(--ease) infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+@media (max-width:760px){.scrollhint{display:none}}
+
+/* buttons */
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.btn{position:relative;display:inline-flex;align-items:center;gap:10px;padding:15px 24px;border-radius:999px;font-family:var(--fd);font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:.84rem;text-decoration:none;border:1px solid var(--line2);color:var(--ink);background:rgba(20,9,40,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .3s,border-color .3s,box-shadow .3s;will-change:transform}
+.btn:hover{border-color:var(--lav);background:rgba(139,63,214,.3)}
+.btn.primary{background:linear-gradient(135deg,var(--vortex),var(--vortex-d));border-color:var(--lav);box-shadow:0 0 30px rgba(139,63,214,.45)}
+.btn.primary:hover{box-shadow:0 0 44px rgba(139,63,214,.75)}
+.btn.sun{background:linear-gradient(135deg,#ffd27f,#ff9f3a);color:#1a0d00;border-color:var(--sun);box-shadow:0 0 30px rgba(255,170,60,.35)}
+.btn svg{width:18px;height:18px;fill:currentColor;flex:none}
+
+/* marquee */
+.marquee{border-block:1px solid var(--line);overflow:hidden;background:linear-gradient(90deg,var(--void),var(--deep),var(--void));padding-block:18px}
+.marquee .track{display:flex;width:max-content;animation:mq 38s linear infinite}
+.marquee span{font-family:var(--fd);font-weight:600;font-size:clamp(1.3rem,3.2vw,2.2rem);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;padding-inline:22px;color:transparent;-webkit-text-stroke:1px var(--line2)}
+.marquee span:nth-child(4n+1){color:var(--ink);-webkit-text-stroke:0}
+.marquee span b{color:var(--sun);-webkit-text-stroke:0;font-weight:600}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* sections */
+section{position:relative;padding-block:110px}
+.shead{display:flex;flex-direction:column;gap:14px;margin-bottom:46px;max-width:760px}
+.shead h2{font-family:var(--fd);font-weight:700;font-size:clamp(2rem,5vw,3.6rem);line-height:1;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.shead p{margin:0;color:var(--mute);font-size:1.05rem;max-width:60ch}
+.reveal{opacity:0;transform:translateY(40px);filter:blur(6px);transition:opacity 1s var(--ease),transform 1s var(--ease),filter 1s var(--ease)}
+.reveal.in{opacity:1;transform:none;filter:none}
+
+/* experiences */
+.xgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px}
+.xcard{grid-column:span 6;perspective:1100px}
+.xcard.wide{grid-column:span 12}
+@media (max-width:860px){.xcard,.xcard.wide{grid-column:span 12}}
+.xin{position:relative;display:flex;flex-direction:column;height:100%;border-radius:18px;overflow:hidden;border:1px solid var(--line2);background:var(--surface-solid);text-decoration:none;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s var(--ease),border-color .3s,box-shadow .4s}
+.xin:hover{border-color:var(--lav);box-shadow:0 30px 80px -20px rgba(139,63,214,.55)}
+.xin.live{transition:transform .08s linear,border-color .3s,box-shadow .4s}
+.xin::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(500px circle at var(--gx,50%) var(--gy,50%),rgba(210,184,255,.16),transparent 45%);opacity:0;transition:opacity .3s}
+.xin:hover::after{opacity:1}
+.xmedia{position:relative;aspect-ratio:16/10;overflow:hidden;background:#000}
+.xcard.wide .xmedia{aspect-ratio:21/9}
+@media (max-width:860px){.xcard.wide .xmedia{aspect-ratio:16/10}}
+.xmedia img{width:100%;height:100%;object-fit:cover;transform:scale(1.04);transition:transform 1.2s var(--ease)}
+.xin:hover .xmedia img{transform:scale(1.1)}
+.xmedia::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(18,8,38,.95))}
+.xcard.split .xin{flex-direction:row}
+.xcard.split .xmedia{flex:0 0 46%;aspect-ratio:605/564}
+.xcard.split .xmedia::after{background:linear-gradient(90deg,transparent 60%,rgba(18,8,38,.95))}
+.xcard.split .xbody{margin-top:0;padding:32px 30px;justify-content:center}
+@media (max-width:860px){.xcard.split .xin{flex-direction:column}.xcard.split .xmedia{flex:none}.xcard.split .xmedia::after{background:linear-gradient(180deg,transparent 45%,rgba(18,8,38,.95))}.xcard.split .xbody{margin-top:-56px;padding:4px 24px 24px}}
+.xnum{position:absolute;left:18px;top:16px;z-index:2;font-family:var(--fm);font-size:.78rem;color:var(--ink);background:rgba(5,2,11,.6);border:1px solid var(--line2);border-radius:999px;padding:4px 10px;letter-spacing:.1em}
+.xbody{position:relative;display:flex;flex-direction:column;gap:12px;padding:4px 24px 24px;margin-top:-56px;z-index:1;flex:1}
+.xbody h3{font-family:var(--fd);font-weight:700;font-size:clamp(1.5rem,3vw,2.1rem);margin:0;line-height:1.05}
+.xbody p{margin:0;color:#ddd3f3;font-size:.98rem;max-width:62ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--fm);font-size:.7rem;letter-spacing:.06em;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--lav);background:rgba(139,63,214,.12)}
+.chip.sun{border-color:rgba(255,190,85,.5);color:#ffe2ad;background:rgba(255,190,85,.08)}
+.xgo{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;font-family:var(--fd);font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:.84rem}
+.xgo .arr{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);transition:transform .4s var(--ease),background .3s}
+.xin:hover .xgo .arr{transform:rotate(-45deg);background:var(--vortex)}
+.xgo small{font-family:var(--fm);font-size:.7rem;color:var(--mute);letter-spacing:.04em;text-transform:none;font-weight:400}
+
+/* services */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.svc{position:relative;padding:26px 22px 24px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(170deg,rgba(40,16,74,.5),rgba(12,5,26,.6));overflow:hidden;display:flex;flex-direction:column;gap:10px;min-width:0;transition:border-color .3s,transform .5s var(--ease)}
+.svc:hover{border-color:var(--line2);transform:translateY(-4px)}
+.svc::before{content:"";position:absolute;width:240px;height:240px;right:-120px;top:-120px;background:radial-gradient(circle,rgba(139,63,214,.35),transparent 65%);transition:transform .6s var(--ease)}
+.svc:hover::before{transform:scale(1.4)}
+.svc .tag{font-family:var(--fd);font-weight:700;font-size:2.4rem;line-height:1;color:transparent;-webkit-text-stroke:1px var(--lav)}
+.svc h3{margin:0;font-family:var(--fd);font-size:1.2rem;font-weight:600}
+.svc p{margin:0;color:var(--mute);font-size:.95rem}
+
+/* other projects */
+.plist{border-top:1px solid var(--line)}
+.prow{position:relative;display:grid;grid-template-columns:70px 180px 1fr;gap:20px;padding:26px 8px;border-bottom:1px solid var(--line);align-items:baseline;overflow:hidden}
+.prow::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(139,63,214,.18),transparent 70%);transform:scaleX(0);transform-origin:left;transition:transform .6s var(--ease)}
+.prow:hover::before{transform:scaleX(1)}
+.prow>*{position:relative}
+.prow .n{font-family:var(--fm);color:var(--mute);font-size:.8rem}
+.prow .kind{font-family:var(--fm);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--sun)}
+.prow h3{margin:0 0 4px;font-family:var(--fd);font-size:1.35rem;font-weight:600;transition:transform .5s var(--ease)}
+.prow:hover h3{transform:translateX(8px)}
+.prow p{margin:0;color:var(--mute);max-width:64ch}
+@media (max-width:700px){.prow{grid-template-columns:44px 1fr;gap:4px 12px}.prow .kind{grid-column:2}.prow>div{grid-column:2}}
+
+/* about */
+.about{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:56px;align-items:start}
+@media (max-width:900px){.about{grid-template-columns:minmax(0,1fr);gap:36px}}
+.about .big{font-family:var(--fd);font-weight:600;font-size:clamp(1.4rem,2.6vw,2rem);line-height:1.3;margin:0 0 22px;text-wrap:pretty}
+.about .big em{font-style:normal;color:var(--lav)}
+.about p{color:#ddd3f3;margin:0 0 14px;max-width:62ch}
+.principles{display:grid;gap:12px}
+.pr{display:grid;grid-template-columns:48px 1fr;gap:16px;padding:18px;border:1px solid var(--line);border-radius:14px;background:rgba(20,9,40,.5)}
+.pr .ic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:rgba(139,63,214,.2);border:1px solid var(--line2)}
+.pr .ic svg{width:24px;height:24px;stroke:var(--lav);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pr h3{margin:0 0 2px;font-family:var(--fd);font-size:1.05rem;font-weight:600}
+.pr p{margin:0;color:var(--mute);font-size:.93rem}
+.sign{display:flex;align-items:center;gap:14px;margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+.sign img{width:46px;height:46px}
+.sign b{display:block;font-family:var(--fd);font-weight:600}
+.sign span{color:var(--mute);font-size:.9rem}
+
+/* contact */
+.cta{text-align:center;display:flex;flex-direction:column;align-items:center;gap:26px;padding-block:120px;padding-inline:16px;overflow:hidden}
+.cta::before{content:"";position:absolute;left:50%;top:50%;width:900px;height:900px;max-width:160vw;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(139,63,214,.32),transparent 62%);pointer-events:none;animation:breathe 8s ease-in-out infinite}
+@keyframes breathe{50%{transform:translate(-50%,-50%) scale(1.15)}}
+.cta h2{position:relative;font-family:var(--fd);font-weight:700;font-size:clamp(2.2rem,7vw,5.4rem);line-height:.98;margin:0;max-width:14ch;text-wrap:balance}
+.cta h2 em{font-style:normal;color:var(--sun)}
+/* contact form: goes to hola@vorticevr.mx through /api/contact */
+.cform{position:relative;width:min(640px,100%);text-align:left;display:flex;flex-direction:column;gap:14px;padding:24px;border-radius:20px;border:1px solid var(--line2);background:rgba(13,6,32,.7);backdrop-filter:blur(8px)}
+.cform .cintro{margin:0;color:var(--mute)}
+.cf2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.cform label{display:flex;flex-direction:column;gap:6px;font-size:.8rem;font-family:var(--fd);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.cform input,.cform select,.cform textarea{font:400 1rem var(--fb);letter-spacing:0;text-transform:none;color:var(--ink);background:rgba(5,2,11,.75);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;width:100%}
+.cform input:focus,.cform select:focus,.cform textarea:focus{outline:none;border-color:var(--sun);box-shadow:0 0 0 3px rgba(255,190,85,.18)}
+.cform textarea{resize:vertical;min-height:110px}
+.cform .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.cform .cnote{margin:0;font-size:.85rem;color:var(--mute)}
+.cform .cnote a{color:var(--lav)}
+.cform .btn{align-self:flex-start}
+.cmsg{min-height:1.3em;font-size:.95rem}
+.cmsg.ok{color:#74e8ba}.cmsg.bad{color:#ff8a9e}
+.cta .actions{position:relative;justify-content:center}
+.cgrid{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;width:100%;max-width:820px;margin-top:10px}
+.cgrid a{display:flex;flex-direction:column;gap:2px;padding:18px;border-radius:14px;border:1px solid var(--line);background:rgba(20,9,40,.6);text-decoration:none;text-align:left;transition:border-color .3s,transform .4s var(--ease)}
+.cgrid a:hover{border-color:var(--lav);transform:translateY(-3px)}
+.cgrid .lbl{font-family:var(--fm);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.cgrid .val{font-family:var(--fd);font-weight:600;font-size:1.1rem;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);padding-block:30px calc(30px + env(safe-area-inset-bottom,0px));color:var(--mute);font-size:.85rem}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+footer img{height:22px;width:auto}
+footer .legal a{color:var(--mute);text-decoration:none}
+footer .legal a:hover{color:var(--ink)}
+footer .explore a{color:var(--mute);text-decoration:none}footer .explore a:hover{color:var(--ink)}
+.mkmore{margin:-8px 0 30px}.mkmore a{color:var(--lav);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line2)}.mkmore a:hover{color:var(--sun);border-color:var(--sun)}
+
+/* custom cursor (mouse only) */
+#cur,#cur2{position:fixed;left:0;top:0;pointer-events:none;z-index:40;border-radius:50%;opacity:0;transition:opacity .3s}
+#cur{width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--sun)}
+#cur2{width:38px;height:38px;margin:-19px 0 0 -19px;border:1px solid var(--lav);transition:opacity .3s,width .3s,height .3s,margin .3s,background .3s}
+#cur2.hot{width:70px;height:70px;margin:-35px 0 0 -35px;background:rgba(139,63,214,.18)}
+.has-cur #cur,.has-cur #cur2{opacity:1}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .word>span,.fade,.reveal{transform:none!important;opacity:1!important;filter:none!important;transition:none!important}
+  .marquee .track,.scrollhint i,.cta::before{animation:none}
+  .xin{transform:none!important}
+}
+
+
+/* experience catalog on the home page (same list as /crear/) */
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.xt{position:relative;display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:18px;border:1px solid var(--line2);background:linear-gradient(160deg,rgba(139,63,214,.24),rgba(18,8,38,.85) 55%);text-decoration:none;color:var(--ink);min-height:190px;transition:transform .3s var(--ease),border-color .3s,box-shadow .3s}
+a.xt:hover{transform:translateY(-5px);border-color:var(--lav);box-shadow:0 20px 44px -16px rgba(139,63,214,.75)}
+/* gold glow: mouse over, keyboard focus and a tap on the phone (.tap, the link opens a moment later) */
+a.xt{-webkit-tap-highlight-color:transparent}
+a.xt:hover,a.xt:focus-visible,a.xt.tap{border-color:var(--sun);background:linear-gradient(160deg,rgba(255,190,85,.2),rgba(139,63,214,.24) 42%,rgba(18,8,38,.85) 78%);box-shadow:0 0 0 1px rgba(255,190,85,.6),0 0 30px -4px rgba(255,190,85,.55),0 20px 44px -16px rgba(139,63,214,.75)}
+a.xt:hover .ic,a.xt:focus-visible .ic,a.xt.tap .ic{border-color:rgba(255,190,85,.75);background:rgba(255,190,85,.14);box-shadow:0 0 18px rgba(255,190,85,.4)}
+a.xt:hover h3,a.xt:focus-visible h3,a.xt.tap h3{color:#ffe1a3}
+a.xt.tap{transform:scale(.98);transition-duration:.1s;transition-delay:0s!important}
+.xt .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:1.9rem;background:rgba(5,2,11,.55);border:1px solid var(--line2)}
+.xt h3{margin:4px 0 0;font:700 1.15rem var(--fd)}
+.xt p{margin:0;color:var(--mute);font-size:.94rem;line-height:1.45}
+.xt .go{margin-top:auto;font:600 .78rem var(--fd);letter-spacing:.14em;text-transform:uppercase;color:var(--sun)}
+.xt .tags{position:absolute;top:14px;right:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+.xt .tag{font:600 .64rem var(--fd);letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);background:rgba(5,2,11,.7);color:var(--lav)}
+.xt .tag.new{border-color:rgba(116,232,186,.6);color:#74e8ba}
+.xt .tag.pro{border-color:rgba(255,190,85,.6);color:#ffd27f;background:rgba(255,190,85,.1)}
+/* favorites (RA, filter, shoot and win): gold star tag and a soft gold edge */
+.xt .tag.fav{border-color:rgba(255,190,85,.75);color:#1a0d00;background:linear-gradient(135deg,#ffe1a3,#ffbe55);box-shadow:0 0 14px rgba(255,190,85,.45)}
+.xt.fav{border-color:rgba(255,190,85,.45);box-shadow:0 0 0 1px rgba(255,190,85,.18),0 0 26px -10px rgba(255,190,85,.5)}
+.xt.soon{background:rgba(18,8,38,.5);border-style:dashed}
+.xt.soon .ic{filter:grayscale(.6);opacity:.7}.xt.soon h3,.xt.soon p{opacity:.62}
+/* mystery cards ("Experiencia secreta"): a light sweeps the card and the "?" floats; still with reduced motion */
+.xt.mys{overflow:hidden;border-color:rgba(210,184,255,.35)}
+.xt.mys::after{content:"";position:absolute;inset:-40% -60%;background:linear-gradient(105deg,transparent 42%,rgba(210,184,255,.13) 49%,rgba(255,190,85,.12) 52%,transparent 58%);transform:translateX(-60%);animation:mysSweep 5.5s ease-in-out infinite;pointer-events:none}
+.xt.mys:nth-child(4n+2)::after{animation-delay:1.3s}.xt.mys:nth-child(4n+3)::after{animation-delay:2.6s}.xt.mys:nth-child(4n)::after{animation-delay:3.9s}
+.xt.mys .ic{filter:none;opacity:1;background:radial-gradient(circle at 50% 40%,rgba(139,63,214,.45),rgba(5,2,11,.6) 70%);border-color:rgba(210,184,255,.4);box-shadow:0 0 22px rgba(139,63,214,.35)}
+.xt.mys .ic b{font:800 1.75rem var(--fd);background:linear-gradient(160deg,#fff,#d2b8ff 45%,#ffbe55);-webkit-background-clip:text;background-clip:text;color:transparent;animation:mysFloat 3.2s ease-in-out infinite;display:inline-block}
+.xt.mys h3{opacity:.85}
+.xt.mys .go{color:var(--lav);letter-spacing:.4em;animation:mysTwinkle 2.4s ease-in-out infinite}
+@keyframes mysSweep{0%,35%{transform:translateX(-60%)}75%,100%{transform:translateX(60%)}}
+@keyframes mysFloat{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-4px) rotate(6deg)}}
+@keyframes mysTwinkle{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.xt.mys::after,.xt.mys .ic b,.xt.mys .go{animation:none}}
+/* account button in the header (assets/cuenta-chip.js) */
+@media (max-width:480px){header.top nav .l2{display:none}}
+header.top nav a,header.top nav .pill{white-space:nowrap}
+header.top .brand{flex:none}
+@media (max-width:480px){header.top .wrap{gap:8px}header.top nav{gap:6px}header.top nav a.pill{padding:7px 10px;letter-spacing:.06em;font-size:.68rem}header.top nav .lang{padding-inline:6px;min-width:38px;height:34px}header.top .brand img{height:26px}}
+@media (max-width:400px){header.top .wrap{padding-inline:12px}header.top nav{gap:4px}header.top nav a.pill{padding:7px 9px}}
+@media (max-width:980px){header.top nav a:not(.pill){display:none}}
+.pill.acct{background:transparent}
+.pill.acct.in{padding:5px 14px 5px 5px;background:rgba(139,63,214,.18)}
+.pill.acct .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--vortex);font-size:.8rem;letter-spacing:0}
+@media (max-width:760px){header.top nav a.pill{padding:8px 12px;font-size:.72rem}.pill.acct.in{padding:4px}.pill.acct.in .nm{display:none}}
+
+/* home → /educacion/ card */
+.stz{padding-block:40px 90px}
+.stcard{display:grid;grid-template-columns:1fr 1.1fr;border:1px solid var(--line2);border-radius:18px;overflow:hidden;background:var(--surface-solid);text-decoration:none;transition:border-color .3s,box-shadow .3s}
+.stcard:hover{border-color:var(--lav);box-shadow:0 0 50px rgba(139,63,214,.35)}
+.stimgs{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;min-height:260px}
+.stimgs img{width:100%;height:100%;object-fit:cover}
+.stimgs img:first-child{grid-row:span 2}
+.stbody{display:flex;flex-direction:column;gap:14px;padding:32px 30px}
+.stbody h2{font-family:var(--fd);font-weight:700;font-size:clamp(1.6rem,3.4vw,2.4rem);line-height:1.05;margin:0;text-wrap:balance}
+.stbody p{margin:0;color:#ddd3f3}
+.stcard:hover .xgo .arr{transform:rotate(-45deg);background:var(--vortex)}
+@media (max-width:760px){.stcard{grid-template-columns:1fr}.stimgs{min-height:180px}.stbody{padding:24px}}
+
+/* "Pantalla mágica": the open experience everyone shares (pantalla-magica/), with the Vórtice VR text */
+#pantalla .pmx{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.pm-ph{position:relative;display:block;border-radius:22px;overflow:hidden;aspect-ratio:16/9;border:1px solid rgba(210,184,255,.25);box-shadow:0 30px 80px -30px rgba(139,63,214,.7),0 0 60px rgba(255,190,85,.12);text-decoration:none}
+.pm-ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.2s var(--ease)}
+.pm-ph:hover img{transform:scale(1.04)}
+.pm-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(5,2,11,.75))}
+.pm-ph>span{position:absolute;left:18px;bottom:16px;z-index:1;font:600 .78rem "Sora",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffbe55}
+.pm-tx h2{margin:.35em 0 .55em;font-size:clamp(2rem,4.2vw,3.3rem);line-height:1.05}
+.pm-tx blockquote{margin:0;padding:0 0 0 18px;border-left:2px solid rgba(255,190,85,.55)}
+.pm-tx blockquote p{margin:0 0 .8em;font:italic 500 clamp(1.08rem,1.6vw,1.28rem)/1.55 "Cormorant Garamond",Georgia,serif;color:#e9e0ff}
+.pm-tx cite{display:block;font:600 .85rem "Sora",system-ui,sans-serif;font-style:normal;color:#ffbe55;margin:.2em 0 1.2em}
+.pm-tx .xmore{justify-content:flex-start;margin-top:0}
+@media (max-width:860px){#pantalla .pmx{grid-template-columns:1fr}}
+
+/* "Galerías Vórtice VR": not one more card but its own corner (paid plans), golden and with framed pictures */
+.galx{position:relative;display:flex;align-items:center;gap:26px;margin-top:22px;padding:26px 28px;border-radius:22px;text-decoration:none;color:inherit;overflow:hidden;border:1px solid rgba(255,190,85,.55);background:radial-gradient(60% 140% at 0% 0%,rgba(255,220,160,.18),transparent 60%),linear-gradient(120deg,#1a0f2c,#0b0616 70%);box-shadow:0 24px 60px -30px rgba(255,190,85,.5)}
+.galx:hover{border-color:#ffd88a}
+.gx-ph{flex:none;width:230px;aspect-ratio:16/10;border-radius:14px;background:#120826 url(assets/galerias/galeria-espacio.webp) 50% 50%/cover;border:1px solid rgba(255,190,85,.45);box-shadow:0 14px 34px rgba(0,0,0,.55),0 0 40px rgba(255,190,85,.16);transition:transform .4s}
+.galx:hover .gx-ph{transform:scale(1.03)}
+.galx.rec{margin-top:16px}
+.galx.rec .gx-ph{background-image:url(recorridos/tabasco-inn/portada.jpg)}
+@media (max-width:640px){.gx-ph{width:100%}}
+.gx-tx{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gx-k{font:600 .72rem "Sora",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#ffbe55}
+.galx b{font:700 clamp(1.3rem,3vw,1.8rem)/1.1 "Sora",system-ui,sans-serif;background:linear-gradient(100deg,#fff,#d2b8ff 55%,#ffbe55);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gx-p{color:#b9addb;font-size:.95rem;line-height:1.5;max-width:62ch}
+.gx-go{font:600 .78rem "Sora",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffbe55;margin-top:4px}
+@media (max-width:640px){.galx{flex-direction:column;align-items:flex-start;padding:22px}}
+
+/* "Galerías Vórtice VR" card, before Educación: a gallery wall with spotlights and golden frames */
+.stcard.gal{margin-bottom:22px;border-color:rgba(255,190,85,.5)}
+.stcard.gal:hover{border-color:#ffd88a;box-shadow:0 0 50px rgba(255,190,85,.3)}
+.stcard.gal .kick{color:var(--sun)}
+.stgal{position:relative;min-height:240px;overflow:hidden;background:#120826}
+.stgal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.stcard.gal:hover .stgal img{transform:scale(1.05)}
+@media (max-width:760px){.stgal{min-height:200px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<style>
+/* #explora: public experiences (/api/explora; cards from assets/explora.js) */
+#explora .xgrid{margin-top:8px}
+.xempty{border:1px dashed rgba(210,184,255,.38);border-radius:18px;padding:36px 22px;text-align:center;color:#b3a4d2}
+.xempty b{display:block;color:#f4eeff;font:600 1.15rem Sora,sans-serif;margin-bottom:6px}
+.xmore{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:30px 0 40px}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="cur"></div><div id="cur2"></div>
+
+<header data-menu class="top" id="top"><div class="wrap">
+  <a class="brand" href="./" aria-label="Vórtice VR, inicio" data-en-aria="Vórtice VR, home"><img src="assets/logo-vorticevr-blanco.png" alt="Vórtice VR"></a>
+  <nav aria-label="Secciones" data-en-aria="Sections">
+    <a href="explora/" data-en="Explore">Explora</a><a href="galerias/" data-en="Galleries">Galerías</a><a href="educacion/" data-en="Education">Educación</a><a href="#nosotros" data-en="About">Nosotros</a><a class="pill sun mag" href="crear/" data-en="Create&lt;span class=&quot;l2&quot;&gt; experience&lt;/span&gt;">Crear<span class="l2"> experiencia</span></a>
+    <a class="pill acct mag" id="acct" href="cuenta/#entrar" data-en="Sign in">Entrar</a>
+    <button class="lang mag" id="lang" type="button" aria-label="Ver en inglés" data-en-aria="Ver en español"><span data-en="ES">EN</span></button>
+  </nav>
+</div></header>
+<script src="assets/navegacion.js?v=4"></script>
+
+<main>
+  <div class="hero" id="hero">
+    <canvas id="vortex" aria-hidden="true"></canvas>
+    <img class="fallback" id="fallback" src="assets/icono.png" alt="" hidden>
+    <div class="glow"></div>
+    <div class="hud" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>
+      <div class="tel mono"><span data-en="Immersive studio">Estudio inmersivo</span><br><span data-en="AR · VR · MR · AI">RA · RV · RM · IA</span><br><b id="ptxt" data-en="Move the cursor over the vortex">Mueve el cursor sobre el vórtice</b></div>
+    </div>
+    <div class="content"><div class="wrap">
+      <span class="kick fade" style="transition-delay:.1s" data-en="Immersive experiences platform">Plataforma de experiencias inmersivas</span>
+      <h1 id="h1" data-en="Create &lt;em&gt;experiences&lt;/em&gt; without coding.">Crea <em>experiencias</em> sin programar.</h1>
+      <p class="fade" style="transition-delay:.7s" data-en="Augmented reality, face filters, trivia, prize wheels and games. Fill in a few fields and share a link or a QR code: nobody has to install an app. Free to start.">Realidad aumentada, filtros para tu cara, trivias, ruletas de premios y juegos. Llenas unos campos y compartes un link o un código QR: nadie tiene que instalar apps. Empieza gratis.</p>
+      <div class="actions fade" style="transition-delay:.9s">
+        <a class="btn sun mag" href="cuenta/?siguiente=crear#registro" data-en="Create an experience free">Crear experiencia gratis</a>
+        <a class="btn primary mag" href="#explora" data-en="See experiences ↓">Ver experiencias ↓</a>
+        <a class="btn mag" href="#contacto"><svg viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1.6 2 7.4 5.6L19.4 7H4.6zM20 8.5l-7.4 5.6a1 1 0 0 1-1.2 0L4 8.5V17h16V8.5z"/></svg><span data-en="Let’s talk">Platiquemos</span></a>
+      </div>
+    </div></div>
+    <div class="scrollhint mono" aria-hidden="true"><span>Scroll</span><i></i></div>
+  </div>
+
+  <div class="marquee" aria-hidden="true"><div class="track">
+    <span data-en="Augmented reality">Realidad aumentada</span><span data-en="Virtual reality">Realidad virtual</span><span data-en="&lt;b&gt;✦&lt;/b&gt; Mixed reality"><b>✦</b> Realidad mixta</span><span data-en="Artificial intelligence">Inteligencia artificial</span><span data-en="Education">Educación</span><span data-en="Culture">Cultura</span><span data-en="&lt;b&gt;✦&lt;/b&gt; Tourism"><b>✦</b> Turismo</span><span data-en="Video games">Videojuegos</span>
+    <span data-en="Augmented reality">Realidad aumentada</span><span data-en="Virtual reality">Realidad virtual</span><span data-en="&lt;b&gt;✦&lt;/b&gt; Mixed reality"><b>✦</b> Realidad mixta</span><span data-en="Artificial intelligence">Inteligencia artificial</span><span data-en="Education">Educación</span><span data-en="Culture">Cultura</span><span data-en="&lt;b&gt;✦&lt;/b&gt; Tourism"><b>✦</b> Turismo</span><span data-en="Video games">Videojuegos</span>
+  </div></div>
+
+  <section id="explora"><div class="wrap">
+    <div class="shead reveal">
+      <span class="kick" data-en="Explore">Explora</span>
+      <h2 data-en="What the community is creating.">Lo que la comunidad está creando.</h2>
+      <p data-en="Experiences people made with Vórtice VR and chose to show. Open them on your phone, download their poster or make your own: no coding, with a link and a QR code.">Experiencias que la gente hizo con Vórtice VR y eligió mostrar. Ábrelas en tu celular, descarga su póster o crea la tuya: sin programar, con un link y un código QR.</p>
+    </div>
+    <div id="xkinds"></div>
+    <div class="xgrid" id="xlist"></div>
+    <div class="xempty reveal" id="xempty" hidden><b data-en="The first ones are coming">Muy pronto, las primeras</b><span id="xemptyT" data-en="Make an experience and, in My account, turn on «Show in Explore» so it appears here.">Crea una experiencia y, en Mi cuenta, activa «Mostrar en Explora» para que aparezca aquí.</span></div>
+    <div class="xmore reveal"><a class="btn primary mag" href="explora/" data-en="See all in Explore →">Ver todas en Explora →</a><a class="btn sun mag" href="crear/" data-en="Create mine">Crear la mía</a></div>
+    <a class="galx reveal" href="galerias/"><span class="gx-ph" aria-hidden="true"></span><span class="gx-tx"><span class="gx-k" data-en="Vórtice VR Galleries · Pro and Premium">Galerías Vórtice VR · Pro y Premium</span><b data-en="Mount your exhibition in 3D">Monta tu exposición en 3D</b><span class="gx-p" data-en="Your artworks at their real size in a museum, a classic room or a gallery in space. Several rooms, the exhibition text and a link to share it.">Tus obras a tamaño real en un museo, una sala clásica o una galería en el espacio. Varias salas, el texto de la exposición y un link para compartirla.</span><span class="gx-go" data-en="See the galleries →">Ver las galerías →</span></span></a>
+    <a class="galx rec reveal" href="recorridos/"><span class="gx-ph" aria-hidden="true"></span><span class="gx-tx"><span class="gx-k" data-en="Virtual tours · 360°">Recorridos virtuales · 360°</span><b data-en="Visit a place before you arrive">Visita un lugar antes de llegar</b><span class="gx-p" data-en="Hotels, event halls and restaurants you can walk through in 360° from your phone, computer or a VR headset. With your logo, your WhatsApp and a link to share.">Hoteles, salones y restaurantes que se recorren en 360° desde el celular, la computadora o un visor de realidad virtual. Con tu logo, tu WhatsApp y un link para compartir.</span><span class="gx-go" data-en="See the tours →">Ver los recorridos →</span></span></a>
+  </div></section>
+  <section id="pantalla"><div class="wrap">
+    <div class="pmx">
+      <a class="pm-ph reveal" href="pantalla-magica/"><img src="assets/proyectos/pantalla-magica.webp" alt="Pantalla mágica: farolitos y globos pintados por la gente suben en un cielo de noche" data-en-alt="Magic screen: lanterns and balloons painted by people rise in a night sky" loading="lazy"><span data-en="Open to everyone · Garden, Ocean and Sky">Abierta para todos · Jardín, Océano y Cielo</span></a>
+      <div class="pm-tx reveal">
+        <span class="kick" data-en="Magic screen · A shared experience">Pantalla mágica · Experiencia compartida</span>
+        <h2 data-en="We never wish alone.">Nunca deseamos solos.</h2>
+        <blockquote>
+          <p data-en="We all carry something we want to let go of and something we want to see grow. A wish kept to yourself weighs; a shared one flies.">Todos llevamos algo que queremos dejar ir y algo que queremos ver crecer. Un deseo guardado pesa; uno compartido vuela.</p>
+          <p data-en="This screen belongs to no one and to everyone. Every figure is painted by a different hand, in a different place, and still they fly together in the same sky. Nothing here lasts forever: they arrive, shine for a while and leave to make room for new ones. So do the moments worth living.">Esta pantalla no es de nadie y es de todos. Cada figura la pinta una mano distinta, en un lugar distinto, y aun así vuelan juntas en el mismo cielo. Nada aquí dura para siempre: llegan, brillan un rato y se van para dejarle lugar a las nuevas. Así son también los momentos que valen la pena.</p>
+          <p data-en="Paint yours, write what you want to bloom, and set it free among everyone else's.">Pinta la tuya, escribe lo que quieres que florezca y suéltala entre las de todos.</p>
+        </blockquote>
+        <cite>— Vórtice VR</cite>
+        <div class="xmore"><a class="btn sun mag" href="pantalla-magica/" data-en="Enter the screen →">Entrar a la pantalla →</a><a class="btn mag" href="pantalla-magica/pintar/?sala=PUBLICA" data-en="Paint mine">Pintar la mía</a></div>
+      </div>
+    </div>
+  </div></section>
+  <section id="crea" class="mk"><div class="wrap">
+    <div class="mkhero">
+      <div class="mktext reveal">
+        <span class="kick" data-en="What is augmented reality?">¿Qué es la realidad aumentada?</span>
+        <h2 data-en="Your printed image, &lt;em&gt;with a video on top&lt;/em&gt;.">Tu imagen impresa, <em>con un video encima</em>.</h2>
+        <p data-en="Augmented reality shows digital content on top of the real world, seen through your phone’s camera. With our platform, a printed image (your business card, a poster, a menu, an invitation) plays a video right on top of it when someone points their phone at it. Nothing to install: it opens with a QR code or a link.">La realidad aumentada muestra contenido digital encima del mundo real, visto a través de la cámara del celular. Con nuestra plataforma, una imagen impresa (tu tarjeta, un cartel, un menú, una invitación) reproduce un video justo encima cuando alguien le apunta con su celular. No hay que instalar nada: se abre con un código QR o un link.</p>
+        <div class="try" id="try" hidden>
+          <canvas id="tryQR" aria-label="Código QR de la prueba" data-en-aria="QR code for the demo"></canvas>
+          <div class="tryq">
+            <b data-en="Try it now">Pruébalo ya</b>
+            <ol><li data-en="Scan this QR with your phone.">Escanea este QR con tu celular.</li><li data-en="Tap &lt;i&gt;Open camera&lt;/i&gt;.">Toca <i>Abrir la cámara</i>.</li><li data-en="Point it at the image on this screen.">Apunta a la imagen de esta pantalla.</li></ol>
+          </div>
+          <div class="tryt">
+            <a class="btn primary" id="tryOpen" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span data-en="Open the camera">Abrir la cámara</span></a>
+            <small data-en="Then point it at this image on another screen, or on a friend’s phone.">Luego apunta a esta imagen en otra pantalla o en el celular de alguien más.</small>
+          </div>
+        </div>
+        <div class="mkcta">
+          <a class="btn sun mag" href="cuenta/?siguiente=crear#registro" data-en="Make mine free">Hacer la mía gratis</a>
+          <a class="btn mag" href="cuenta/" data-en="I already have an account">Ya tengo cuenta</a>
+        </div>
+      </div>
+      <div class="mkdemo reveal" id="mkdemo" aria-hidden="true">
+        <div class="poster"><img id="demoPoster" src="assets/proyectos/orbita.webp" alt=""><span class="ptag" data-en="Your image">Tu imagen</span></div>
+        <div class="phone"><div class="screen">
+          <img class="cam" id="demoCam" src="assets/proyectos/orbita.webp" alt="">
+          <div class="vid"><img src="assets/proyectos/observatorio.webp" alt=""><img src="assets/proyectos/deletreo-lsm.webp" alt=""><img src="assets/proyectos/observatorio.webp" alt=""><i></i></div>
+          <span class="stag" data-en="Your video">Tu video</span>
+        </div></div>
+      </div>
+    </div>
+
+    <p class="mkmore reveal"><a href="realidad-aumentada/" data-en="Everything about augmented reality →">Todo sobre la realidad aumentada →</a></p>
+    <div class="mkvideo reveal" id="mkvideo" hidden><video controls playsinline preload="metadata" src="assets/video-ra.mp4"></video></div>
+
+    <div class="mkgrid">
+      <div class="mkstep reveal"><span class="num">1</span><h3 data-en="Upload an image and a video">Sube una imagen y un video</h3><p data-en="The image people will point at (a card, a poster, a cover) and the video that will appear on it. You see a preview and adjust it.">La imagen que la gente va a enfocar (una tarjeta, un cartel, una portada) y el video que aparecerá encima. Ves cómo queda y lo ajustas.</p></div>
+      <div class="mkstep reveal"><span class="num">2</span><h3 data-en="Get your link and QR">Recibe tu link y tu QR</h3><p data-en="Your own link, yourname.vorticevr.mx, and a QR to print next to your image. Add your WhatsApp and social networks.">Tu link propio, tunombre.vorticevr.mx, y un QR para imprimir junto a tu imagen. Agrega tu WhatsApp y tus redes.</p></div>
+      <div class="mkstep reveal"><span class="num">3</span><h3 data-en="People point their camera">La gente apunta su cámara</h3><p data-en="They scan the QR, open the camera and your image comes to life on their phone. They can take a photo or record it.">Escanean el QR, abren la cámara y tu imagen cobra vida en su celular. Hasta pueden tomarle foto o grabarla.</p></div>
+    </div>
+
+    <div class="uses reveal">
+      <span class="kick" data-en="Where to use it">¿Dónde lo usas?</span>
+      <div class="chips"><span class="chip" data-en="Business cards">Tarjetas de presentación</span><span class="chip" data-en="Menus and products">Menús y productos</span><span class="chip" data-en="Invitations">Invitaciones</span><span class="chip" data-en="Books and homework">Libros y tareas escolares</span><span class="chip" data-en="Posters and events">Carteles y eventos</span><span class="chip" data-en="Photos and memories">Fotos y recuerdos</span></div>
+    </div>
+
+    <div class="mkper reveal" role="group" aria-label="Forma de pago" data-en-aria="Billing period"><button type="button" data-per="m" aria-pressed="true" data-en="Monthly">Mensual</button><button type="button" data-per="a" aria-pressed="false" data-en="Yearly &lt;b&gt;2 months free&lt;/b&gt;">Anual <b>2 meses gratis</b></button></div>
+    <div class="mkplans" id="mkplans">
+      <div class="mkplan reveal">
+        <h3 data-en="Free">Gratis</h3><p class="tagline" data-en="To try the magic">Para probar la magia</p>
+        <div class="price">$0</div><p class="per" data-en="Free to start, no card">Para siempre, sin tarjeta</p>
+        <a class="btn ghost plancta" href="cuenta/?siguiente=crear#registro" data-en="Start free">Crear gratis</a>
+        <ul class="feats"><li data-en="Up to &lt;b&gt;3&lt;/b&gt; experiences of any kind">Hasta <b>3</b> experiencias de cualquier tipo</li><li data-en="Augmented reality: up to &lt;b&gt;3&lt;/b&gt; elements per image (video, photo, text or 3D)">Realidad aumentada: hasta <b>3</b> elementos por imagen (video, foto, texto o 3D)</li><li data-en="Active for &lt;b&gt;15 days&lt;/b&gt;">Activa <b>15 días</b></li><li data-en="Up to &lt;b&gt;1,000&lt;/b&gt; views">Hasta <b>1,000</b> vistas</li><li data-en="Videos up to 25 MB">Videos de hasta 25 MB</li><li data-en="Your own link and QR code">Link propio y código QR</li></ul>
+      </div>
+      <div class="mkplan reveal hot"><span class="pop" data-en="Most popular">Más popular</span>
+        <h3 data-en="Pro">Pro</h3><p class="tagline" data-en="To create and sell experiences">Para crear y vender experiencias</p>
+        <div class="price pm">$499<small data-en="/month">/mes</small></div><div class="price pa">$4,990<small data-en="/year">/año</small></div>
+        <p class="per pm" data-en="MXN, VAT included">MXN, IVA incluido</p><p class="per pa save" data-en="Like $416 a month · save $998">Equivale a $416 al mes · ahorras $998</p>
+        <a class="btn sun plancta" href="cuenta/#planes" data-en="Choose Pro">Elegir Pro</a>
+        <ul class="feats"><li data-en="&lt;b&gt;100&lt;/b&gt; experiences of any kind"><b>100</b> experiencias de cualquier tipo</li><li data-en="Augmented reality: up to &lt;b&gt;15&lt;/b&gt; elements per image">Realidad aumentada: hasta <b>15</b> elementos por imagen</li><li data-en="Change them anytime">Cámbialas cuando quieras</li><li data-en="No expiration while you pay">Sin vencimiento mientras pagues</li><li data-en="Unlimited views">Vistas ilimitadas</li><li data-en="Videos up to &lt;b&gt;50 MB&lt;/b&gt;">Videos de hasta <b>50 MB</b></li></ul>
+      </div>
+      <div class="mkplan reveal">
+        <h3>Premium</h3><p class="tagline" data-en="Unlimited and with your brand">Ilimitado y con tu marca</p>
+        <div class="price pm">$1,499<small data-en="/month">/mes</small></div><div class="price pa">$14,990<small data-en="/year">/año</small></div>
+        <p class="per pm" data-en="MXN, VAT included">MXN, IVA incluido</p><p class="per pa save" data-en="Like $1,249 a month · save $2,998">Equivale a $1,249 al mes · ahorras $2,998</p>
+        <a class="btn ghost plancta" href="cuenta/#planes" data-en="Choose Premium">Elegir Premium</a>
+        <ul class="feats"><li data-en="&lt;b&gt;Unlimited&lt;/b&gt; experiences"><b>Experiencias ilimitadas</b></li><li data-en="&lt;b&gt;Your logo or no logo&lt;/b&gt; instead of Vórtice VR's, also in photos and videos"><b>Tu logo o ningún logo</b> en lugar del de Vórtice VR, también en fotos y videos</li><li data-en="Everything in Pro">Todo lo de Pro</li><li data-en="Priority support">Soporte prioritario</li></ul>
+      </div>
+    </div>
+    <p class="mknote" data-en="Need something bigger? &lt;a href=&quot;#contacto&quot; data-tema=&quot;empresa&quot;&gt;Ask us about a custom plan&lt;/a&gt;.">¿Necesitas algo más grande? <a href="#contacto" data-tema="empresa">Pregúntanos por un plan a tu medida</a>.</p>
+  </div></section>
+
+  <section id="estudio" class="stz"><div class="wrap">
+    <a class="stcard gal reveal" href="galerias/">
+      <div class="stgal" aria-hidden="true"><img src="assets/galerias/galeria-clasica-2.webp" alt="" loading="lazy"></div>
+      <div class="stbody">
+        <span class="kick" data-en="Vórtice VR Galleries">Galerías Vórtice VR</span>
+        <h2 data-en="Art you can walk through.">Arte que se recorre.</h2>
+        <p data-en="Exhibitions in 3D: artworks at their real size, museum halls and galleries floating in space. Visit them or mount yours with Pro and Premium.">Exposiciones en 3D: obras a tamaño real, salas de museo y galerías que flotan en el espacio. Visítalas o monta la tuya con Pro y Premium.</p>
+        <span class="xgo"><span data-en="See the galleries">Ver las galerías</span><span class="arr">→</span></span>
+      </div>
+    </a>
+    <a class="stcard reveal" href="educacion/">
+      <div class="stimgs" aria-hidden="true"><img src="assets/proyectos/observatorio.webp" alt="" loading="lazy"><img src="assets/proyectos/orbita.webp" alt="" loading="lazy"><img src="assets/proyectos/deletreo-lsm.webp" alt="" loading="lazy"></div>
+      <div class="stbody">
+        <span class="kick" data-en="Education">Educación</span>
+        <h2 data-en="What you live, you never forget.">Lo que se vive, no se olvida.</h2>
+        <p data-en="The solar system in 3D, sign language with artificial intelligence and virtual reality for schools, teachers and museums.">El sistema solar en 3D, lengua de señas con inteligencia artificial y realidad virtual para escuelas, docentes y museos.</p>
+        <span class="xgo"><span data-en="See our educational projects">Ver los proyectos educativos</span><span class="arr">→</span></span>
+      </div>
+    </a>
+  </div></section>
+
+
+
+  <section id="nosotros"><div class="wrap">
+    <div class="shead reveal"><span class="kick" data-en="About us">Nosotros</span><h2 data-en="A studio that builds what it imagines.">Un estudio que construye lo que imagina.</h2></div>
+    <div class="about">
+      <div class="reveal">
+        <p class="big" data-en="Since 2016 we have been creating immersive technology so people can &lt;em&gt;learn, discover and be moved&lt;/em&gt;.">Desde 2016 creamos tecnología inmersiva para que la gente <em>aprenda, descubra y se emocione</em>.</p>
+        <p data-en="We make augmented reality, virtual reality, mixed reality and artificial intelligence for education, culture, tourism and brands. We conceive, design and code every experience ourselves: from the idea to the moment someone uses it on their phone or a headset.">Hacemos realidad aumentada, realidad virtual, realidad mixta e inteligencia artificial para educación, cultura, turismo y marcas. Concebimos, diseñamos y programamos cada experiencia: desde la idea hasta que alguien la usa con su celular o con un visor.</p>
+        <p data-en="We like technology that gets out of the way: a link, a QR code or a card should be all it takes to step into the experience.">Nos gusta que la tecnología no estorbe: que baste un link, un código QR o una tarjeta para entrar a la experiencia.</p>
+        <div class="sign"><img src="assets/icono.png" alt=""><div><b>Vórtice VR</b><span data-en="Immersive technology studio">Estudio de tecnología inmersiva</span></div></div>
+      </div>
+      <div class="principles">
+        <div class="pr reveal"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><h3 data-en="Right in the browser">Directo en el navegador</h3><p data-en="Our web experiences open with a link or a QR code, no apps to install.">Nuestras experiencias web se abren con un link o un QR, sin instalar apps.</p></div></div>
+        <div class="pr reveal"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5-9-5z"/><path d="M7 10.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-5.5"/></svg></span><div><h3 data-en="Made for learning">Para aprender</h3><p data-en="Education is at the core: from the solar system to Mexican Sign Language.">La educación está en el centro: del sistema solar a la Lengua de Señas Mexicana.</p></div></div>
+        <div class="pr reveal"><span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><div><h3 data-en="Privacy first">Privacidad primero</h3><p data-en="When we use the camera and AI, we process on the user’s device whenever possible.">Cuando usamos la cámara y la IA, procesamos en el equipo del usuario siempre que se puede.</p></div></div>
+        <div class="pr reveal"><span class="ic"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span><div><h3 data-en="No borders">Sin fronteras</h3><p data-en="Our experiences travel with a link: they work anywhere in the world.">Nuestras experiencias viajan con un link: funcionan en cualquier lugar del mundo.</p></div></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="cta" id="contacto">
+    <span class="kick reveal" data-en="Contact">Contacto</span>
+    <h2 class="reveal" data-en="What experience do you want to &lt;em&gt;create&lt;/em&gt;?">¿Qué experiencia quieres <em>crear</em>?</h2>
+    <form class="cform reveal" id="cform" novalidate>
+      <p class="cintro" data-en="Leave us your details and we will write back by email:">Déjanos tus datos y te respondemos por correo:</p>
+      <div class="cf2"><label><span data-en="Name">Nombre</span><input name="name" required maxlength="80" autocomplete="name"></label>
+        <label><span data-en="Email">Correo</span><input name="email" type="email" required maxlength="190" autocomplete="email"></label></div>
+      <div class="cf2"><label><span data-en="Phone (optional)">Teléfono (opcional)</span><input name="phone" type="tel" maxlength="20" autocomplete="tel"></label>
+        <label><span data-en="I am interested in">Me interesa</span><select name="topic"><option value="plataforma" data-en="The augmented reality platform">La plataforma de realidad aumentada</option><option value="escuela" data-en="A plan for my school">Un plan para mi escuela</option><option value="empresa" data-en="A plan for my company">Un plan para mi empresa</option><option value="proyecto" data-en="A custom project">Un proyecto a la medida</option><option value="soporte" data-en="Help with my account">Ayuda con mi cuenta</option><option value="otro" data-en="Something else">Otra cosa</option></select></label></div>
+      <label><span data-en="Message">Mensaje</span><textarea name="message" rows="4" required maxlength="2000"></textarea></label>
+      <input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="cnote" data-en="By sending this you accept our &lt;a href=&quot;privacidad/&quot;&gt;privacy notice&lt;/a&gt;.">Al enviarlo aceptas nuestro <a href="privacidad/">aviso de privacidad</a>.</p>
+      <button class="btn sun" type="submit"><span data-en="Send message">Enviar mensaje</span></button>
+      <div class="cmsg" id="cmsg" role="status"></div>
+    </form>
+    <div class="cgrid reveal">
+      <a href="mailto:hola@vorticevr.mx"><span class="lbl" data-en="Email">Correo</span><span class="val">hola@vorticevr.mx</span></a>
+      <a href="https://instagram.com/vorticevr" target="_blank" rel="noopener"><span class="lbl">Instagram</span><span class="val">@vorticevr</span></a>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap"><img src="assets/logo-vorticevr-blanco.png" alt="Vórtice VR"><span>© Vórtice VR</span><nav class="explore" aria-label="Explora" data-en-aria="Explore"><a href="explora/" data-en="Community">Comunidad</a> · <a href="restaurantes/" data-en="Restaurants">Restaurantes</a> · <a href="eventos/" data-en="Events">Eventos</a> · <a href="escuelas/" data-en="Schools">Escuelas</a> · <a href="talleres/" data-en="Workshops">Talleres</a> · <a href="realidad-aumentada/" data-en="Augmented reality">Realidad aumentada</a> · <a href="filtros-para-la-cara/" data-en="Face filters">Filtros para la cara</a> · <a href="experiencias-inmersivas/" data-en="Immersive experiences">Experiencias inmersivas</a> · <a href="realidad-virtual/" data-en="Virtual reality">Realidad virtual</a> · <a href="educacion/" data-en="Education">Educación</a> · <a href="galerias/" data-en="Galleries">Galerías</a> · <a href="recorridos/" data-en="Virtual tours">Recorridos virtuales</a> · <a href="biblioteca/" data-en="Library">Biblioteca</a></nav><span class="legal"><a href="privacidad/" data-en="Privacy">Privacidad</a> · <a href="privacidad/#cookies">Cookies</a> · <a href="terminos/" data-en="Terms">Términos</a></span></div></footer>
+
+<script>
+// ---- UI effects (no dependencies) ----
+(function(){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine=matchMedia('(pointer: fine)').matches;
+
+  // ---- Spanish / English. Every translatable element carries its English in data-en (HTML allowed);
+  // the Spanish original is remembered from the page. Choice: ?lang=, saved choice, else the browser language.
+  const T=[...document.querySelectorAll("[data-en]")]; T.forEach(e=>e.dataset.es=e.innerHTML);
+  const A=[...document.querySelectorAll("[data-en-aria]")]; A.forEach(e=>e.dataset.esAria=e.getAttribute("aria-label")||"");
+  const I=[...document.querySelectorAll("[data-en-alt]")]; I.forEach(e=>e.dataset.esAlt=e.alt);
+  const META={es:{t:document.title,d:document.querySelector("meta[name=description]").content},
+    en:{t:"Vórtice VR · Create immersive experiences",d:"A platform to create immersive experiences without coding: augmented reality, face filters, trivia, prize wheels and games. Fill in a few fields and share a link or a QR code. Free to start."}};
+  let lang="es";
+  function setLang(l,first){ lang=l; const en=l==="en"; document.documentElement.lang=l;
+    T.forEach(e=>e.innerHTML=en?e.dataset.en:e.dataset.es);
+    A.forEach(e=>e.setAttribute("aria-label",en?e.dataset.enAria:e.dataset.esAria));
+    I.forEach(e=>e.alt=en?e.dataset.enAlt:e.dataset.esAlt);
+    document.title=META[l].t; document.querySelector("meta[name=description]").content=META[l].d;
+    split(h1); h1.querySelectorAll(".word>span").forEach((s,i)=>s.style.transitionDelay=first?(.15+i*.07)+"s":"0s");
+    if(!first){ try{localStorage.setItem("vvr-lang",l)}catch(e){} const u=new URL(location); u.searchParams.set("lang",l); history.replaceState(null,"",u); }
+  }
+  window.vvrLang=()=>lang;
+
+  // headline split into words for the rise-in
+  const h1=document.getElementById('h1');
+  const split=n=>{ if(n.nodeType===3){ const f=document.createDocumentFragment();
+      n.textContent.split(/(\s+)/).forEach(t=>{ if(!t) return; if(/^\s+$/.test(t)){f.appendChild(document.createTextNode(t));return;}
+        const w=document.createElement('span');w.className='word';const i=document.createElement('span');i.textContent=t;w.appendChild(i);f.appendChild(w);});
+      n.replaceWith(f);} else [...n.childNodes].forEach(split); };
+  let saved=null; try{saved=localStorage.getItem("vvr-lang")}catch(e){}
+  const q=new URLSearchParams(location.search).get("lang");
+  // search engines render in English (en-US): they always get the Spanish original, which is what we index
+  const bot=/bot|crawl|spider|slurp|lighthouse|inspection/i.test(navigator.userAgent);
+  const nav=bot?"es":(navigator.languages&&navigator.languages[0])||navigator.language||"es";
+  setLang(q==="en"||q==="es"?q:saved||(/^es/i.test(nav)?"es":"en"),true);
+  document.getElementById("lang").addEventListener("click",()=>setLang(lang==="en"?"es":"en"));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('ready')));
+
+  // reveal on scroll
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} }),{rootMargin:'0px 0px -8% 0px',threshold:.08});
+  document.querySelectorAll('.reveal').forEach((el,i)=>{ el.style.transitionDelay=((i%4)*.08)+'s'; io.observe(el); });
+
+  // header + progress
+  const top=document.getElementById('top'), bar=document.getElementById('progress');
+  const onScroll=()=>{ const y=scrollY, h=document.documentElement.scrollHeight-innerHeight;
+    top.classList.toggle('solid',y>40); bar.style.transform=`scaleX(${h>0?y/h:0})`; };
+  addEventListener('scroll',onScroll,{passive:true}); onScroll();
+
+  if(reduce) return;
+
+  // card tilt + glare
+  document.querySelectorAll('.xin').forEach(c=>{
+    c.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; const r=c.getBoundingClientRect(), x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+      c.classList.add('live'); c.style.setProperty('--ry',((x-.5)*8)+'deg'); c.style.setProperty('--rx',((.5-y)*6)+'deg');
+      c.style.setProperty('--gx',(x*100)+'%'); c.style.setProperty('--gy',(y*100)+'%'); });
+    c.addEventListener('pointerleave',()=>{ c.classList.remove('live'); c.style.setProperty('--rx','0deg'); c.style.setProperty('--ry','0deg'); });
+  });
+
+  if(!fine) return;
+  // magnetic buttons
+  document.querySelectorAll('.mag').forEach(b=>{
+    b.addEventListener('pointermove',e=>{ const r=b.getBoundingClientRect(); b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.25}px,${(e.clientY-r.top-r.height/2)*.35}px)`; });
+    b.addEventListener('pointerleave',()=>{ b.style.transition='transform .5s cubic-bezier(.2,.8,.2,1)'; b.style.transform=''; setTimeout(()=>b.style.transition='',500); });
+  });
+  // custom cursor
+  const c1=document.getElementById('cur'), c2=document.getElementById('cur2'); let mx=-99,my=-99,rx=-99,ry=-99;
+  addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; mx=e.clientX; my=e.clientY; document.body.classList.add('has-cur');
+    c2.classList.toggle('hot',!!e.target.closest('a,button')); },{passive:true});
+  document.addEventListener('pointerleave',()=>document.body.classList.remove('has-cur'));
+  (function loop(){ rx+=(mx-rx)*.18; ry+=(my-ry)*.18; c1.style.transform=`translate(${mx}px,${my}px)`; c2.style.transform=`translate(${rx}px,${ry}px)`; requestAnimationFrame(loop); })();
+})();
+</script>
+
+<script>
+// ---- "Pruébalo ya": live demo with the platform experience "ejemplo" (the admin's account, Pro plan). If it does not
+// exist, the section keeps only the animation. Computer: a QR to scan and the image to point at. Phone: open the camera.
+// contact form → /api/contact (sends it to hola@vorticevr.mx)
+document.getElementById("cform").addEventListener("submit",async e=>{
+  e.preventDefault(); const f=e.target, m=document.getElementById("cmsg"), en=window.vvrLang&&vvrLang()==="en", b=f.querySelector("button");
+  const d=Object.fromEntries(new FormData(f));
+  if(!d.name.trim()||!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(d.email.trim())||!d.message.trim()){ m.className="cmsg bad"; m.textContent=en?"Please write your name, a valid email and a message.":"Escribe tu nombre, un correo válido y tu mensaje."; return; }
+  b.disabled=true; m.className="cmsg"; m.textContent=en?"Sending…":"Enviando…";
+  try{ const r=await fetch("api/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}); const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||"");
+    f.reset(); m.className="cmsg ok"; m.textContent=en?"Thank you! We got your message and will write back soon.":"¡Gracias! Recibimos tu mensaje y te escribimos pronto."; }
+  catch(err){ m.className="cmsg bad"; m.textContent=err.message||(en?"It could not be sent. Write to hola@vorticevr.mx.":"No se pudo enviar. Escríbenos a hola@vorticevr.mx."); }
+  b.disabled=false;
+});
+// a ?ref=CODE link that lands here is remembered (60 days) for when the account is opened (see /cuenta/)
+{ const c=(new URLSearchParams(location.search).get("ref")||"").toUpperCase().replace(/[^A-Z0-9-]/g,""); if(c){ try{ localStorage.setItem("vvr-ref",JSON.stringify({code:c,t:Date.now()})); }catch(e){} } }
+// links with data-tema (and ?tema= from other pages) open the form with that topic chosen
+const pickTopic=t=>{ const s=document.querySelector("#cform select[name=topic]"); if(s&&[...s.options].some(o=>o.value===t)) s.value=t; };
+document.querySelectorAll("a[data-tema]").forEach(a=>a.addEventListener("click",()=>pickTopic(a.dataset.tema)));
+{ const t=new URLSearchParams(location.search).get("tema"); if(t) pickTopic(t); }
+// plans: monthly / yearly (a year costs 10 months)
+document.querySelectorAll(".mkper button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".mkper button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  document.getElementById("mkplans").classList.toggle("yr",b.dataset.per==="a"); }));
+// explainer video: drop it at assets/video-ra.mp4 and it appears in the section
+fetch("assets/video-ra.mp4",{method:"HEAD"}).then(r=>{ if(r.ok) document.getElementById("mkvideo").hidden=false; }).catch(()=>{});
+(async()=>{
+  const DEMO="ejemplo";
+  let ok=false; try{ ok=(await fetch(`api/exp/${DEMO}`,{cache:"no-store"})).ok; }catch(e){}
+  if(!ok) return;
+  const img=`m/${DEMO}/image`, onRoot=/(^|\.)vorticevr\.mx$/.test(location.hostname);
+  const url=onRoot?`https://${DEMO}.vorticevr.mx/`:new URL(`e/${DEMO}/`,location.href).href;
+  document.getElementById("demoPoster").src=img; document.getElementById("demoCam").src=img;
+  document.getElementById("mkdemo").classList.add("live");
+  document.getElementById("tryOpen").href=url;
+  const tr=document.getElementById("try"); tr.hidden=false;
+  if(matchMedia("(pointer:coarse)").matches){ tr.classList.add("touch"); return; }
+  const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
+  s.onload=()=>{ const qr=qrcode(0,"M"); qr.addData(url); qr.make(); const n=qr.getModuleCount(), c=document.getElementById("tryQR"), x=c.getContext("2d"), cell=8, m=16;
+    c.width=c.height=n*cell+2*m; x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.fillStyle="#1b0a36";
+    for(let r=0;r<n;r++) for(let k=0;k<n;k++) if(qr.isDark(r,k)) x.fillRect(m+k*cell,m+r*cell,cell,cell); };
+  s.onerror=()=>tr.classList.add("touch");
+  document.head.appendChild(s);
+})();
+</script>
+
+<script type="module">
+// ---- Hero: a vortex of particles that gathers into the Vórtice VR mark ----
+// Every particle has two homes: a place on a spinning galaxy disk and a pixel of the mark (sampled from icono.png,
+// keeping its original purple). uForm blends between them; scrolling down scatters the mark back into the vortex;
+// the pointer pushes particles away; a tap on the hero bursts the mark and lets it re-form.
+import * as THREE from "three";
+
+const canvas=document.getElementById("vortex"), hero=document.getElementById("hero");
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const small=innerWidth<760;
+
+function fallback(){ canvas.hidden=true; document.getElementById("fallback").hidden=false; }
+
+async function sampleMark(n){
+  const img=new Image(); img.src="assets/icono.png"; await img.decode();
+  const S=180, cv=document.createElement("canvas"); cv.width=cv.height=S; const x=cv.getContext("2d",{willReadFrequently:true});
+  x.drawImage(img,0,0,S,S); const d=x.getImageData(0,0,S,S).data; const px=[];
+  for(let y=0;y<S;y++) for(let i=0;i<S;i++){ const k=(y*S+i)*4; if(d[k+3]>200) px.push([i,y,d[k],d[k+1],d[k+2]]); }
+  const out=[]; for(let j=0;j<n;j++){ const p=px[(Math.random()*px.length)|0]; out.push({x:(p[0]+Math.random()-.5)/S-.5, y:.5-(p[1]+Math.random()-.5)/S, r:p[2]/255, g:p[3]/255, b:p[4]/255}); }
+  return out;
+}
+
+async function init(){
+  let renderer;
+  try{ renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:true,powerPreference:"high-performance"}); }catch(e){ fallback(); return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio,small?1.5:1.75));
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(45,1,.1,100); camera.position.set(0,0,7);
+
+  const N=small?8000:14000;
+  const mark=await sampleMark(N);
+  const pos=new Float32Array(N*3), tgt=new Float32Array(N*3), orb=new Float32Array(N*4), cL=new Float32Array(N*3), cV=new Float32Array(N*3), rnd=new Float32Array(N);
+  const pal=[[.545,.247,.839],[.824,.722,1],[1,.745,.333],[.95,.92,1],[.35,.12,.56]];
+  for(let i=0;i<N;i++){
+    const m=mark[i]; tgt.set([m.x*2.7,m.y*2.7,(Math.random()-.5)*.08],i*3); cL.set([m.r,m.g,m.b],i*3);
+    const r=.35+Math.pow(Math.random(),.65)*4.6; // denser towards the core
+    orb.set([r,Math.random()*Math.PI*2,(.45+Math.random()*.55)*(Math.random()<.04?-1:1),(Math.random()-.5)*.35*(1+r*.25)],i*4);
+    const c=pal[Math.random()<.08?2:Math.random()<.5?0:Math.random()<.7?1:Math.random()<.5?3:4]; cV.set(c,i*3);
+    rnd[i]=Math.random();
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.BufferAttribute(pos,3));
+  g.setAttribute("aTarget",new THREE.BufferAttribute(tgt,3)); g.setAttribute("aOrbit",new THREE.BufferAttribute(orb,4));
+  g.setAttribute("aColL",new THREE.BufferAttribute(cL,3)); g.setAttribute("aColV",new THREE.BufferAttribute(cV,3)); g.setAttribute("aRand",new THREE.BufferAttribute(rnd,1));
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),10);
+
+  const U={uTime:{value:0},uForm:{value:0},uScatter:{value:0},uPx:{value:renderer.getPixelRatio()},uMouse:{value:new THREE.Vector2(9,9)},uPush:{value:0},uOff:{value:new THREE.Vector2()},uBurst:{value:0},uScale:{value:1}};
+  const mat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute vec3 aTarget; attribute vec4 aOrbit; attribute vec3 aColL; attribute vec3 aColV; attribute float aRand;
+      uniform float uTime,uForm,uScatter,uPx,uPush,uBurst,uScale; uniform vec2 uMouse,uOff; varying vec3 vC; varying float vA;
+      void main(){
+        float r=aOrbit.x*mix(1.,.7,step(.68,aRand)*uForm), a=aOrbit.y+uTime*aOrbit.z*(.9/(r+.4));
+        r*=1.0+.06*sin(uTime*.7+aRand*20.0);
+        vec3 vp=vec3(cos(a)*r+uOff.x, sin(a)*r*.32+aOrbit.w+uOff.y, sin(a)*r*.95);            // tilted galaxy disk
+        float f=clamp(uForm*1.6-aRand*.6,0.,1.); f=f*f*(3.-2.*f); f*=1.-uScatter;   // staggered gathering
+        f*=1.-uBurst*(.6+.4*aRand);
+        f*=step(aRand,.68);                                                         // a third keep orbiting the mark
+        vec3 tp=aTarget*uScale+vec3(uOff,0.)+.012*vec3(sin(uTime*1.3+aRand*40.),cos(uTime*1.1+aRand*31.),0.);
+        vec3 p=mix(vp,tp,f);
+        vec2 d=p.xy-uMouse; float k=exp(-dot(d,d)*5.0)*uPush;                     // pointer pushes particles away
+        p.xy+=normalize(d+1e-4)*k*.55; p.z+=k*.6;
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*mv;
+        float sz=mix(1.6+aRand*2.2, 2.6, f);
+        gl_PointSize=sz*uPx*(7.0/-mv.z);
+        vC=mix(aColV,aColL,f); vA=mix(.55+.45*aRand,1.,f);
+      }`,
+    fragmentShader:`
+      varying vec3 vC; varying float vA;
+      void main(){ vec2 c=gl_PointCoord-.5; float d=length(c); if(d>.5) discard; float a=smoothstep(.5,.1,d)*vA; gl_FragColor=vec4(vC,a); }`
+  });
+  const pts=new THREE.Points(g,mat); const group=new THREE.Group(); group.add(pts); scene.add(group);
+
+  // faint far stars
+  const SN=small?500:900, sp=new Float32Array(SN*3); for(let i=0;i<SN;i++) sp.set([(Math.random()-.5)*30,(Math.random()-.5)*18,-6-Math.random()*10],i*3);
+  const sg=new THREE.BufferGeometry(); sg.setAttribute("position",new THREE.BufferAttribute(sp,3));
+  scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xd2b8ff,size:.04,transparent:true,opacity:.55,depthWrite:false})));
+
+  // layout: mark to the right on wide screens, above the text on phones
+  function resize(){ const w=hero.clientWidth,h=hero.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+    const vh=2*Math.tan(camera.fov*Math.PI/360)*camera.position.z, vw=vh*camera.aspect;
+    if(w/h>1.1){ U.uScale.value=1; U.uOff.value.set(Math.min(vw*.22,2.6),.15); group.position.set(vw*.12,0,0); }
+    else { U.uScale.value=Math.min(1,vw*.62/2.7); U.uOff.value.set(0,vh*.17); group.position.set(0,vh*.1,0); }
+    U.uPx.value=renderer.getPixelRatio(); }
+  resize(); addEventListener("resize",resize);
+
+  // pointer → point on the z=0 plane in group space
+  const ray=new THREE.Raycaster(), plane=new THREE.Plane(new THREE.Vector3(0,0,1),0), hit=new THREE.Vector3(), ndc=new THREE.Vector2();
+  let pushT=0, tiltX=0, tiltY=0, tx=0, ty=0;
+  const ptxt=document.getElementById("ptxt");
+  hero.addEventListener("pointermove",e=>{ const r=canvas.getBoundingClientRect(); ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    ray.setFromCamera(ndc,camera); if(ray.ray.intersectPlane(plane,hit)){ hit.sub(group.position); U.uMouse.value.set(hit.x,hit.y); pushT=1; }
+    tx=ndc.x; ty=ndc.y; if(ptxt) ptxt.textContent=(window.vvrLang&&vvrLang()==="en")?"Click the vortex to scatter it":"Toca el vórtice para dispersarlo"; },{passive:true});
+  hero.addEventListener("pointerleave",()=>{ pushT=0; tx=ty=0; });
+  let burstT=0;
+  hero.addEventListener("click",e=>{ if(e.target.closest("a,button")) return; burstT=1; });
+  // phone tilt (Android; iOS needs a permission prompt, so it simply uses touch there)
+  addEventListener("deviceorientation",e=>{ if(e.gamma==null) return; tx=Math.max(-1,Math.min(1,e.gamma/30)); ty=Math.max(-1,Math.min(1,(e.beta-45)/30)); },{passive:true});
+
+  // only render while the hero is visible and the tab is active
+  let visible=true; new IntersectionObserver(es=>{ visible=es[0].isIntersecting; },{threshold:0}).observe(hero);
+  const clock=new THREE.Clock(); const t0=performance.now();
+  function frame(){
+    const dt=Math.min(clock.getDelta(),.05);
+    if(reduce){ U.uForm.value=1; renderer.render(scene,camera); return; }
+    U.uTime.value+=dt;
+    const since=(performance.now()-t0)/1000; U.uForm.value=Math.min(1,Math.max(0,(since-.4)/2.6));
+    U.uScatter.value=Math.min(1,Math.max(0,scrollY/(hero.clientHeight*.75)));
+    U.uPush.value+=(pushT-U.uPush.value)*.08;
+    burstT=Math.max(0,burstT-dt*.55); U.uBurst.value=Math.sin(Math.min(1,burstT)*Math.PI*.5);
+    tiltX+=(ty*.18-tiltX)*.05; tiltY+=(tx*.28-tiltY)*.05; group.rotation.set(-tiltX,tiltY,0);
+    pts.rotation.z=U.uScatter.value*.6;
+    renderer.render(scene,camera);
+  }
+  if(reduce){ frame(); addEventListener("resize",frame); return; }
+  renderer.setAnimationLoop(()=>{ if(visible && !document.hidden) frame(); });
+}
+init().catch(e=>{ console.error(e); fallback(); });
+</script>
+<script src="assets/origen.js"></script>
+<script src="assets/cuenta-chip.js"></script>
+<script src="assets/magia.js" defer></script>
+
+<script>
+// a tap on a phone shows the gold glow of the card for a moment before opening it (there is no mouse over on a phone)
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a.xt"); if(!a||a.classList.contains("tap")||e.ctrlKey||e.metaKey||e.shiftKey||!matchMedia("(hover: none)").matches) return;
+  e.preventDefault(); a.classList.add("tap"); setTimeout(()=>{ location.href=a.href; setTimeout(()=>a.classList.remove("tap"),600); },320);
+});
+</script>
+
+<script>
+// "Nuevo" lasts until the last day of the month after the experience went live (data-hasta, Mexico time)
+(()=>{ const hoy=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Mexico_City"});
+  document.querySelectorAll(".tag.new[data-hasta]").forEach(t=>{ if(hoy>t.dataset.hasta) t.remove(); }); })();
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="assets/poster.js?v=7"></script>
+<script src="assets/explora.js?v=11"></script>
+<script>
+// #explora: the 8 newest public experiences, by type if one is picked; "Ver todas" keeps the type
+function xload(k){ const all=document.querySelector("#explora .xmore a[href^=\"explora/\"]"); if(all) all.href="explora/"+(k?"?tipo="+k:"");
+  VVRExplora.load("?n=8"+(k?"&tipo="+k:"")).then(j=>{ VVRExplora.render(document.getElementById("xlist"),j.experiences); const e=document.getElementById("xempty"); e.hidden=!!j.experiences.length;
+      e.querySelector("b").textContent=k?"Todavía no hay de este tipo":"Muy pronto, las primeras"; document.getElementById("xemptyT").textContent=k?"¡Crea la primera y muéstrala aquí!":"Crea una experiencia y, en Mi cuenta, activa «Mostrar en Explora» para que aparezca aquí."; })
+    .catch(()=>{ document.getElementById("xlist").replaceChildren(); document.getElementById("xempty").hidden=false; }); }
+VVRExplora.kinds(document.getElementById("xkinds"),"",xload); xload("");
+</script>
+</body>
+</html>
