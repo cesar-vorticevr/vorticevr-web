@@ -80,6 +80,8 @@ const PERSONALIZADAS = [
     ["Johara De Leija · Portal (tarjeta NFC)", "johara/"],
     ["OCV Tabasco · Realidad aumentada en la tarjeta", "ra/ocv-johara/"],
     ["Mi tarjeta digital", "tarjeta/"] ] },
+  { grupo: "Presentaciones de venta", items: [
+    ["Recorridos virtuales 360 · Propuesta con precios", "recorridos/propuesta/"] ] },
   { grupo: "Wellness Business Summit", items: [
     ["Wellness Business Summit", "wbs/"] ] },
   { grupo: "Activaciones para expos", items: [

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Recorridos virtuales 360 · Propuesta | Vórtice VR</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Propuesta de recorrido virtual 360 de Vórtice VR.">
+<meta property="og:title" content="Tu espacio en 360° · Vórtice VR">
+<meta property="og:description" content="Propuesta de recorrido virtual 360: qué incluye, ejemplos e inversión.">
+<meta property="og:image" content="https://vorticevr.mx/recorridos/tabasco-inn/portada.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05020b">
+<link rel="icon" href="../../assets/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Presentación de venta de los recorridos virtuales 360 (oculta: noindex, sin enlaces desde el sitio ni sitemap).
+   Se manda por link a un prospecto. Láminas a pantalla completa (scroll con imán; flechas del teclado en computadora).
+   LOS PRECIOS VIVEN EN EL OBJETO `P` DEL SCRIPT DE ABAJO: cambiar ahí y nada más.
+   ?cliente=Nombre pone "Propuesta para Nombre" en la portada. ?precios=0 esconde la lámina de inversión. */
+:root{--void:#05020b;--line:rgba(210,184,255,.16);--line2:rgba(210,184,255,.38);--vortex:#8b3fd6;--lav:#d2b8ff;--ink:#f4eeff;--mute:#b3a4d2;--sun:#ffbe55;
+  --fd:"Sora",system-ui,sans-serif;--fb:"IBM Plex Sans",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-snap-type:y proximity;scroll-behavior:smooth}
+body{margin:0;background:var(--void);color:var(--ink);font-family:var(--fb);line-height:1.55;overflow-x:hidden}
+a{color:var(--lav)}
+:focus-visible{outline:2px solid var(--lav);outline-offset:3px}
+.top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 20px 14px;background:linear-gradient(180deg,rgba(5,2,11,.9),rgba(5,2,11,0))}
+.top img{height:28px;display:block}
+.top .n{font:600 .72rem var(--fd);letter-spacing:.18em;color:var(--mute)}
+.bar{position:fixed;top:0;left:0;height:3px;width:0;z-index:21;background:linear-gradient(90deg,var(--vortex),var(--sun))}
+.s{position:relative;min-height:100vh;min-height:100svh;scroll-snap-align:start;display:flex;align-items:center;padding:84px 20px 70px;overflow:hidden}
+.s>.in{width:100%;max-width:1080px;margin:0 auto;position:relative;z-index:1}
+.s:nth-of-type(even){background:radial-gradient(70% 60% at 85% 10%,rgba(139,63,214,.16),transparent 70%)}
+.s:nth-of-type(odd){background:radial-gradient(70% 60% at 10% 90%,rgba(139,63,214,.13),transparent 70%)}
+.kick{font:600 .76rem var(--fd);letter-spacing:.3em;text-transform:uppercase;color:var(--sun);margin-bottom:12px}
+h1{font:700 clamp(2.4rem,8vw,5rem)/1 var(--fd);margin:0 0 18px;letter-spacing:-.02em}
+h2{font:700 clamp(1.7rem,4.6vw,2.8rem)/1.08 var(--fd);margin:0 0 12px;letter-spacing:-.01em}
+h1 em,h2 em{font-style:normal;background:linear-gradient(100deg,#fff 10%,var(--lav) 50%,var(--sun));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mute);font-size:clamp(1rem,2.2vw,1.18rem);max-width:58ch;margin:0 0 28px}
+/* portada */
+.cover{text-align:center;background:#05020b!important}
+.cover .ph{position:absolute;inset:0;background:url(../fondo.jpg) 0 50%/auto 100% repeat-x;opacity:.55;animation:pano 140s linear infinite}
+.cover .ph::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 65% 55% at 50% 50%,rgba(5,2,11,.86),rgba(5,2,11,.4) 70%,rgba(5,2,11,.2)),linear-gradient(180deg,rgba(5,2,11,.6),transparent 30%,transparent 70%,var(--void))}
+@keyframes pano{from{background-position-x:0}to{background-position-x:var(--vuelta,-3600px)}}
+.cover .lead{margin-left:auto;margin-right:auto}
+.para{display:inline-block;font:600 .8rem var(--fd);letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line2);border-radius:999px;padding:8px 16px;margin-bottom:22px;background:rgba(20,9,40,.6)}
+.para:empty{display:none}
+.down{display:inline-flex;align-items:center;gap:10px;font:600 .78rem var(--fd);letter-spacing:.18em;text-transform:uppercase;color:var(--sun);text-decoration:none}
+.down i{width:34px;height:34px;border-radius:50%;border:1px solid var(--sun);display:grid;place-items:center;font-style:normal;animation:baja 1.8s ease-in-out infinite}
+@keyframes baja{50%{transform:translateY(6px)}}
+/* tarjetas */
+.g{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.c{border:1px solid var(--line);border-radius:18px;padding:20px;background:linear-gradient(160deg,rgba(139,63,214,.14),rgba(18,8,38,.75) 60%)}
+.c b{display:block;font:600 1.04rem var(--fd);margin:0 0 4px}
+.c p{margin:0;color:var(--mute);font-size:.93rem}
+.c .num{font:700 .78rem var(--fd);letter-spacing:.16em;color:var(--sun);margin-bottom:10px;display:block}
+.ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(255,190,85,.12);color:var(--sun);margin-bottom:12px}
+.ic svg{width:21px;height:21px}
+/* demo */
+.demo{position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--line2);aspect-ratio:16/9;background:#120826;box-shadow:0 30px 80px -30px rgba(139,63,214,.7)}
+.demo img,.demo iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;display:block}
+.demo button{all:unset;cursor:pointer;position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,2,11,.38)}
+.demo button span{font:700 .88rem var(--fd);letter-spacing:.14em;text-transform:uppercase;border-radius:999px;padding:16px 26px;color:#1b0f00;background:linear-gradient(135deg,#ffe0a0,var(--sun));box-shadow:0 12px 40px rgba(255,190,85,.4)}
+.otros{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.otros a{font:600 .82rem var(--fd);text-decoration:none;color:var(--ink);border:1px solid var(--line2);border-radius:999px;padding:9px 15px;background:rgba(20,9,40,.6)}
+.otros a small{color:var(--mute);font-weight:500}
+@media (min-width:641px){.demo{max-height:58vh}}
+@media (max-width:640px){.demo{aspect-ratio:4/5}}
+/* inversión */
+.pk{position:relative;display:flex;flex-direction:column}
+.pk.pop{border-color:var(--sun);box-shadow:0 0 0 1px rgba(255,190,85,.35),0 24px 60px -28px rgba(255,190,85,.5)}
+.pk .tag{position:absolute;top:-11px;left:18px;font:700 .64rem var(--fd);letter-spacing:.14em;text-transform:uppercase;color:#1b0f00;background:var(--sun);border-radius:999px;padding:4px 10px}
+.pk .pr{font:700 clamp(1.7rem,4vw,2.1rem) var(--fd);margin:8px 0 0;color:#fff}
+.pk .pr small{font:500 .8rem var(--fb);color:var(--mute)}
+.pk .esc{font:600 .84rem var(--fd);color:var(--sun);margin:2px 0 10px}
+.ul{list-style:none;margin:0;padding:0;color:var(--mute);font-size:.93rem}
+.ul li{padding-left:22px;position:relative;margin:5px 0}
+.ul li::before{content:"";position:absolute;left:2px;top:.5em;width:10px;height:6px;border-left:2px solid var(--sun);border-bottom:2px solid var(--sun);transform:rotate(-45deg)}
+.plan{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:.95rem}
+.plan>div{padding:14px 16px;border-top:1px solid var(--line)}
+.plan>div:nth-child(-n+3){border-top:0;font:600 .7rem var(--fd);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);background:rgba(20,9,40,.6)}
+.plan b{font:700 1.15rem var(--fd);color:#fff}
+.plan small{display:block;color:var(--sun);font-size:.78rem}
+.nota{color:var(--mute);font-size:.84rem;margin:14px 0 0}
+h3{font:600 1.1rem var(--fd);margin:30px 0 12px}
+/* preguntas */
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font:600 1.02rem var(--fd);list-style:none;display:flex;justify-content:space-between;gap:14px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--sun);font-weight:700}
+details[open] summary::after{content:"–"}
+details p{color:var(--mute);margin:8px 0 0;max-width:70ch}
+.big{display:inline-block;font:700 .9rem var(--fd);letter-spacing:.14em;text-transform:uppercase;text-decoration:none;border-radius:999px;padding:17px 30px;color:#1b0f00;background:linear-gradient(135deg,#ffe0a0,var(--sun));box-shadow:0 12px 40px rgba(255,190,85,.35)}
+.fin{text-align:center}
+.fin .lead{margin-left:auto;margin-right:auto}
+.fin .pie{margin-top:46px;color:var(--mute);font-size:.84rem}
+.fin .pie img{height:26px;display:block;margin:0 auto 10px}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}
+.rv.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.cover .ph,.down i{animation:none}html{scroll-behavior:auto}}
+@media print{.top,.bar,.down{display:none}.s{min-height:0;page-break-inside:avoid;padding:30px 20px}.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="top"><a href="../" aria-label="Recorridos virtuales de Vórtice VR"><img src="../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR"></a><span class="n" id="cuenta">01 / 08</span></div>
+
+<section class="s cover"><div class="ph" aria-hidden="true"></div><div class="in">
+  <div class="para" id="para"></div>
+  <div class="kick">Recorridos virtuales 360°</div>
+  <h1>Tu espacio, abierto <em>las 24 horas</em></h1>
+  <p class="lead">Que tus clientes caminen por tu lugar antes de llegar: desde su celular, su computadora o un visor de realidad virtual. Sin descargar nada.</p>
+  <a class="down" href="#porque"><i>↓</i>Ver la propuesta</a>
+</div></section>
+
+<section class="s" id="porque"><div class="in">
+  <div class="kick rv">Por qué</div>
+  <h2 class="rv">Las fotos enseñan un rincón.<br><em>Un recorrido enseña el lugar.</em></h2>
+  <p class="lead rv">Quien va a reservar una habitación, apartar un salón o visitar una propiedad quiere saber cómo es de verdad. Un recorrido 360 se lo muestra completo y sin que tengas que estar ahí.</p>
+  <div class="g g3">
+    <div class="c rv"><b>Decide con confianza</b><p>Ve los espacios reales, su tamaño y cómo se conectan. Llega sabiendo lo que va a encontrar.</p></div>
+    <div class="c rv"><b>Vende mientras duermes</b><p>Un solo link que mandas por WhatsApp, pones en tu página y en tus redes. Siempre disponible.</p></div>
+    <div class="c rv"><b>Menos visitas en vano</b><p>Quien te escribe después de recorrerlo ya vio el lugar: la plática empieza en fechas y precios.</p></div>
+  </div>
+</div></section>
+
+<section class="s" id="demo"><div class="in">
+  <div class="kick rv">Pruébalo</div>
+  <h2 class="rv">Así se ve <em>uno de verdad</em></h2>
+  <p class="lead rv">Arrastra para mirar alrededor y toca las flechas del piso para caminar.</p>
+  <div class="demo rv" id="demoBox">
+    <img src="../tabasco-inn/portada.jpg" alt="Recepción del Hotel Tabasco Inn en 360°">
+    <button id="demoBtn" aria-label="Entrar al recorrido del Hotel Tabasco Inn"><span>▶ Entrar al recorrido</span></button>
+  </div>
+  <div class="otros rv">
+    <a href="../tabasco-inn/" target="_blank" rel="noopener">Hotel Tabasco Inn <small>· 171 escenas</small></a>
+    <a href="../holbox-magico/" target="_blank" rel="noopener">Holbox Mágico <small>· beach club</small></a>
+    <a href="../casa-luha/" target="_blank" rel="noopener">Casa Luhá <small>· casa vacacional</small></a>
+  </div>
+</div></section>
+
+<section class="s" id="incluye"><div class="in">
+  <div class="kick rv">Qué incluye</div>
+  <h2 class="rv">Hecho con <em>tu marca</em>, listo para compartir</h2>
+  <div class="g g4" style="margin-top:22px">
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l6 7h-4v9h-4v-9H6z"/></svg></span><b>Se camina</b><p>Flechas en el piso para ir de un punto a otro, con transición suave.</p></div>
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><b>Menú de lugares</b><p>Habitaciones, salones, restaurante: cada área a un toque, con su foto.</p></div>
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg></span><b>Botón de WhatsApp</b><p>Quien está recorriendo te escribe en ese momento para reservar.</p></div>
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span><b>Recorrido guiado</b><p>Pasa solo por tus mejores espacios. Ideal para una pantalla en recepción.</p></div>
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h18v9h-6l-3-3-3 3H3z"/></svg></span><b>Realidad virtual</b><p>En un visor Meta Quest se abre desde el navegador y te rodea por completo.</p></div>
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM18 18h2v2h-2z"/></svg></span><b>Link corto y QR</b><p>Para tu recepción, tus impresos y tus redes. Cada vista se comparte con su link.</p></div>
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></span><b>En tu página web</b><p>Te damos el código para ponerlo dentro de tu sitio, y un botón a Google Maps.</p></div>
+    <div class="c rv"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg></span><b>Fotos cuidadas</b><p>Alta resolución, color realzado y sin tripié a la vista. Tu logo al entrar.</p></div>
+  </div>
+</div></section>
+
+<section class="s" id="como"><div class="in">
+  <div class="kick rv">Cómo trabajamos</div>
+  <h2 class="rv">De la visita al link, <em>en tres pasos</em></h2>
+  <div class="g g3" style="margin-top:22px">
+    <div class="c rv"><span class="num">PASO 01</span><b>Levantamiento</b><p>Vamos a tu espacio y lo fotografiamos en 360°, punto por punto. Tú solo lo dejas listo como quieres que se vea.</p></div>
+    <div class="c rv"><span class="num">PASO 02</span><b>Armado</b><p>Conectamos las escenas, armamos tu menú de lugares y ponemos tu logo, tus colores y tu WhatsApp.</p></div>
+    <div class="c rv"><span class="num">PASO 03</span><b>Entrega</b><p>Recibes tu link, tu QR y el código para tu página. <span id="entrega"></span></p></div>
+  </div>
+</div></section>
+
+<section class="s" id="inversion"><div class="in">
+  <div class="kick rv">Inversión</div>
+  <h2 class="rv">Un pago por hacerlo, <em>un plan por tenerlo en línea</em></h2>
+  <h3 class="rv">1 · Levantamiento y armado <small style="color:var(--mute);font-weight:500">· pago único</small></h3>
+  <div class="g g3" id="paquetes"></div>
+  <p class="nota rv" id="notaLev"></p>
+  <h3 class="rv">2 · Plan en línea <small style="color:var(--mute);font-weight:500">· mensual o anual</small></h3>
+  <div class="plan rv" id="planes"></div>
+  <p class="nota rv" id="notaPlan"></p>
+</div></section>
+
+<section class="s" id="preguntas"><div class="in">
+  <div class="kick rv">Preguntas</div>
+  <h2 class="rv">Lo que nos preguntan <em>siempre</em></h2>
+  <div class="rv" style="margin-top:18px">
+    <details open><summary>¿Cuántas escenas necesito?</summary><p>Una escena es un punto donde te paras a mirar. Un café se cubre con 8 a 15; un restaurante o salón, con 20 a 40; un hotel con habitaciones, salones y áreas comunes, de 60 en adelante. En la visita lo definimos contigo.</p></details>
+    <details><summary>¿Qué pasa si cambio algo en mi espacio?</summary><p>Los cambios de datos (WhatsApp, logo, nombres del menú) van incluidos en tu plan. Si remodelas o agregas áreas, hacemos una visita de actualización y solo se pagan las escenas nuevas.</p></details>
+    <details><summary>¿Necesito una aplicación o un equipo especial?</summary><p>No. Se abre en cualquier navegador con un link o un QR. Si tienes un visor de realidad virtual, también funciona ahí.</p></details>
+    <details><summary>¿Y si dejo de pagar el plan?</summary><p>El recorrido se pausa y se reactiva cuando quieras, sin volver a pagar el levantamiento. Las fotos de tu espacio son tuyas.</p></details>
+    <details><summary>¿Lo puedo poner en mi página y en mis redes?</summary><p>Sí. Te entregamos el link, el QR y un código para incrustarlo en tu sitio.</p></details>
+  </div>
+</div></section>
+
+<section class="s fin" id="siguiente"><div class="in">
+  <div class="kick rv">Siguiente paso</div>
+  <h2 class="rv">Agendemos <em>la visita</em></h2>
+  <p class="lead rv">Cuéntanos qué espacio quieres mostrar y te confirmamos el paquete y la fecha del levantamiento.</p>
+  <a class="big rv" href="../../?tema=proyecto#contacto">Quiero mi recorrido</a>
+  <div class="pie"><img src="../../assets/logo-vorticevr-blanco.png" alt="Vórtice VR">Estudio de tecnología inmersiva · desde 2016<br><a href="mailto:hola@vorticevr.mx">hola@vorticevr.mx</a></div>
+</div></section>
+
+<script>
+// ───────────── PRECIOS (MXN). Cambiar aquí y nada más. ─────────────
+const P = {
+  iva: "Precios en pesos mexicanos, más IVA.",
+  entrega: "Entrega en 7 días hábiles después de la sesión.",
+  mesesIncluidos: 3,                       // meses en línea que van incluidos con el levantamiento
+  paquetes: [
+    { n: "Esencial", esc: "Hasta 15 escenas", precio: 4900, para: "Cafés, tiendas, consultorios, departamentos",
+      inc: ["Sesión de fotos 360 en alta resolución", "Tu logo, menú de lugares y WhatsApp", "Link corto y QR"] },
+    { n: "Profesional", esc: "Hasta 40 escenas", precio: 9900, para: "Restaurantes, salones de eventos, casas vacacionales, hoteles boutique", pop: true,
+      inc: ["Todo lo del Esencial", "Recorrido guiado por tus mejores espacios", "Código para tu página web y modo realidad virtual"] },
+    { n: "Hotel y corporativo", esc: "Hasta 100 escenas", precio: 19900, para: "Hoteles, escuelas, plazas, desarrollos, oficinas",
+      inc: ["Todo lo del Profesional", "Menú por categorías (habitaciones, salones, áreas)", "Edición de reflejos de la cámara en espejos"] },
+  ],
+  escenaExtra: 150,                        // por escena arriba de 100
+  planes: [
+    { n: "Hasta 40 escenas", mes: 499, anio: 4990 },
+    { n: "Más de 40 escenas", mes: 899, anio: 8990 },
+  ],
+  actualizacion: { visita: 1500, escenas: 10 },   // visita de actualización: incluye hasta N escenas
+};
+// ─────────────────────────────────────────────────────────────────────
+const $ = n => "$" + n.toLocaleString("es-MX");
+const q = new URLSearchParams(location.search);
+const cli = (q.get("cliente") || "").slice(0, 60);
+if (cli) document.getElementById("para").textContent = "Propuesta para " + cli;
+document.getElementById("entrega").textContent = P.entrega;
+document.getElementById("paquetes").innerHTML = P.paquetes.map(p => `<div class="c pk rv${p.pop ? " pop" : ""}">${p.pop ? '<span class="tag">El más pedido</span>' : ""}
+  <b>${p.n}</b><div class="pr">${$(p.precio)} <small>MXN</small></div><div class="esc">${p.esc}</div>
+  <p style="margin-bottom:10px">${p.para}</p><ul class="ul">${p.inc.map(i => `<li>${i}</li>`).join("")}</ul></div>`).join("");
+document.getElementById("notaLev").textContent = `Incluye los primeros ${P.mesesIncluidos} meses en línea. Más de 100 escenas: ${$(P.escenaExtra)} por escena adicional. Fuera de la ciudad se suman viáticos.`;
+document.getElementById("planes").innerHTML = "<div>Tu recorrido</div><div>Mensual</div><div>Anual</div>" + P.planes.map(p =>
+  `<div>${p.n}</div><div><b>${$(p.mes)}</b></div><div><b>${$(p.anio)}</b><small>2 meses gratis</small></div>`).join("");
+document.getElementById("notaPlan").textContent = `Mantiene tu recorrido publicado, con su link, su QR, soporte y cambios de datos. Visita de actualización: ${$(P.actualizacion.visita)} (hasta ${P.actualizacion.escenas} escenas nuevas). ${P.iva}`;
+if (q.get("precios") === "0") document.getElementById("inversion").remove();
+
+// la panorámica de la portada da una vuelta completa
+const ph = document.querySelector(".cover .ph");
+const vuelta = () => ph.style.setProperty("--vuelta", -4.5 * ph.offsetHeight + "px");
+vuelta(); addEventListener("resize", vuelta);
+// el recorrido de ejemplo se carga hasta que lo piden
+document.getElementById("demoBtn").onclick = () => {
+  document.getElementById("demoBox").innerHTML = '<iframe src="../tabasco-inn/" allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking" allowfullscreen title="Hotel Tabasco Inn · Recorrido virtual 360"></iframe>';
+};
+// avance, número de lámina y flechas del teclado
+const S = [...document.querySelectorAll(".s")], bar = document.getElementById("bar"), cuenta = document.getElementById("cuenta");
+const dos = n => String(n).padStart(2, "0");
+const actual = () => { let i = 0; S.forEach((s, k) => { if (s.getBoundingClientRect().top <= innerHeight * .5) i = k; }); return i; };
+const pinta = () => {
+  const h = document.documentElement.scrollHeight - innerHeight;
+  bar.style.width = (h > 0 ? scrollY / h * 100 : 0) + "%";
+  cuenta.textContent = dos(actual() + 1) + " / " + dos(S.length);
+};
+addEventListener("scroll", pinta, { passive: true }); pinta();
+addEventListener("keydown", e => {
+  if (e.target.closest("iframe,input,textarea")) return;
+  const d = ["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key) ? 1 : ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key) ? -1 : 0;
+  if (!d) return; e.preventDefault();
+  S[Math.max(0, Math.min(S.length - 1, actual() + d))].scrollIntoView();
+});
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .1 });
+document.querySelectorAll(".rv").forEach(el => io.observe(el));
+</script>
+</body>
+</html>
