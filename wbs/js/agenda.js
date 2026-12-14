@@ -25,16 +25,16 @@ const ESCENARIOS = /auditorio|escenario/i;
 // la lista ordenada de lo que viene (los próximos `dias`), con todo lo que se muestra ya en texto
 export function agendaSummit(marcas, eventos, dias = 7) {
   const porId = (id) => marcas.find((m) => m.id === id) || null, lista = [];
-  for (let d = 0; d < dias; d++) eventos.forEach((e) => lista.push({ t: instanteMx(d, e.h), titulo: e.titulo, marca: porId(e.marca), lugar: e.lugar }));
-  marcas.forEach((m) => (m.agenda || []).forEach((e) => e.dia < dias && lista.push({ t: instanteMx(e.dia, e.h), titulo: e.titulo, marca: m, lugar: /local/i.test(e.lugar) ? `Local de ${m.nombre}` : e.lugar })));
+  for (let d = 0; d < dias; d++) eventos.forEach((e) => lista.push({ t: instanteMx(d, e.h), titulo: e.titulo, marca: porId(e.marca), lugar: e.lugar, video: e.video || "", dura: (e.dur || 0) * 6e4 || DURA }));
+  marcas.forEach((m) => (m.agenda || []).forEach((e) => e.dia < dias && lista.push({ t: instanteMx(e.dia, e.h), titulo: e.titulo, marca: m, lugar: /local/i.test(e.lugar) ? `Local de ${m.nombre}` : e.lugar, video: e.video || "", dura: (e.dur || 0) * 6e4 || DURA })));
   const ahora = Date.now();
-  return lista.filter((e) => e.t + DURA > ahora).sort((a, b) => a.t - b.t).map((e) => textos(e));
+  return lista.filter((e) => e.t + e.dura > ahora).sort((a, b) => a.t - b.t).map((e) => textos(e));
 }
 // los textos de un evento: hora de México y, si es distinta, la de quien lo ve
 export function textos(e, tz = tuZona()) {
   const d = new Date(e.t), ahora = Date.now(), hoyMx = dia(new Date(), TZ_MX), mananaMx = dia(new Date(ahora + 864e5), TZ_MX), dMx = dia(d, TZ_MX);
   const escenario = ESCENARIOS.test(e.lugar);
-  return { ...e, vivo: e.t <= ahora && ahora < e.t + DURA,
+  return { ...e, vivo: e.t <= ahora && ahora < e.t + (e.dura || DURA),
     diaMx: dMx === hoyMx ? "Hoy" : dMx === mananaMx ? "Mañana" : cap(diaCorto(d, TZ_MX)), diaLargo: cap(dMx),
     horaMx: hora(d, TZ_MX), tuHora: mismaHora(tz) ? null : `${hora(d, tz)}${dia(d, tz) !== dMx ? ` del ${diaCorto(d, tz)}` : ""}`, tuCiudad: ciudad(tz),
     lugarTxt: escenario ? "Auditorio WBS y Escenario Wellness" : e.lugar, transmite: escenario };

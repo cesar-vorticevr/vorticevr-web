@@ -3062,7 +3062,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
     for (let k = 0; k < 24; k++) { const a = 30 + 120 * Math.abs(Math.sin(t * 2.2 + k * 0.7)); g.fillStyle = hexMix("#c9a25a", "#a07ab8", k / 24); g.fillRect(36 + k * 24, h - 40 - a, 16, a); }
     g.fillStyle = Math.floor(t * 1.5) % 2 ? "#e04848" : "#7a2a2a"; g.beginPath(); g.arc(44, 40, 11, 0, 7); g.fill();
     g.fillStyle = "#ffffff"; g.textBaseline = "middle"; g.font = "600 26px Jost, system-ui, sans-serif"; g.textAlign = "left"; g.fillText("EN VIVO", 64, 41);
-    const an = evento.anuncio;
+    const an = evento.anuncio || evento.vivo;   // vivo: la conferencia en YouTube o Facebook (app.js)
     g.textAlign = "center"; g.font = "600 44px Jost, system-ui, sans-serif"; g.fillText(an ? an.titulo : "Evento de prueba", w / 2, 116, w * 0.92);
     g.font = "500 24px Jost, system-ui, sans-serif"; g.fillStyle = "#e9dcc8"; g.fillText(an ? an.sub : "Aquí se transmiten los eventos en vivo del Wellness Business Summit", w / 2, 160, w * 0.92);
     ev.tex.needsUpdate = true;

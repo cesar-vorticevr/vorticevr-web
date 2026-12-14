@@ -26,6 +26,7 @@ import { crearChat } from "./chat.js";
 import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bienvenida.js";
 import { crearVR } from "./vr.js";
 import { crearVivo } from "./vivo.js";
+import { crearYoutube, incrustable } from "./youtube.js";
 import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe, conPropios } from "./espacios.js";
 const metricas = crearMetricas();
 
@@ -431,7 +432,7 @@ function tocar(cx, cy) {
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
     if (u.tipo === "agenda") return verAgenda();
-    if (u.tipo === "evento") { metricas.clic("pantalla", "evento"); return verGrande({ cv: u.cv, L: { m: null }, evento: true }); }   // como en los locales: la pantalla centrada en grande
+    if (u.tipo === "evento") { metricas.clic("pantalla", "evento"); if (yt.abrirGrande()) return; return verGrande({ cv: u.cv, L: { m: null }, evento: true }); }   // como en los locales: la pantalla centrada en grande
   }
   // el suelo tiene desniveles (gradas, playa): se busca el punto en dos pasos
   sueloPlano.constant = -yo.g.position.y;
@@ -651,6 +652,25 @@ function pintarSala() {
   bp.textContent = sala.personas ? "Escuchar personas" : "Silenciar personas"; bp.classList.toggle("off", sala.personas);
 }
 salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sala[b.dataset.s] = !sala[b.dataset.s]; localStorage.setItem("wcb-sala", JSON.stringify(sala)); metricas.clic(`silenciar_${b.dataset.s}`); activarAudio(); pintarSala(); };
+// Conferencias en vivo (14 dic 2026, César: "hago un meet que se conecta al canal de youtube y ese link lo pongo en el auditorio"):
+// el evento del Auditorio o del Escenario que está en curso y trae enlace de YouTube o Facebook (panel → Agenda) se ve en las
+// dos pantallas (js/youtube.js). Se revisa cada 15 s; suena solo dentro de la sala, como el video del evento.
+const yt = crearYoutube({ camara: camera });
+let tYt = 0;
+function conferenciaYT(dt) {
+  if ((tYt -= dt) <= 0) {
+    tYt = 15;
+    const ahora = Date.now(), e = agendaSummit(MARCAS, EVENTOS).find((e) => e.transmite && e.video && e.t <= ahora && ahora < e.t + e.dura);
+    const info = e && incrustable(e.video);
+    yt.poner(info ? { ...info, titulo: e.titulo } : null);
+    mundo.evento.vivo = info ? { titulo: e.titulo, sub: e.marca ? `Presenta ${e.marca.nombre}` : "Wellness Business Summit" } : null;
+    salasPt.forEach((pt) => (pt.conVideo = !!info));   // sin el sonido de prueba del evento: suena el video
+  }
+  const id = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;
+  const mesh = id && $("#modal").hidden && !mirador ? mundo.evento.pantallas[id] : null;
+  const sonar = yt.grande || (!!id && !sala.video && !vgPt && !miPt && !paginaAbierta());
+  yt.cuadro(mesh?.visible ? mesh : null, { sonar, vr: renderer.xr.isPresenting });
+}
 window.silencioPersonas = () => sala.personas || !!vgPt || !!miPt || paginaAbierta();   // con un video en grande no se oye a nadie
 $("#lb-2d").onclick = () => zona?.L && micrositio(zona.L.m);
 
@@ -1700,6 +1720,7 @@ function cuadro(ahora) {
   if (!vr.activo) calidadAuto(dt);
   if (aro.visible) aro.rotation.z += dt * 2;
   sonidos(dt);
+  conferenciaYT(dt);
   // (13 dic 2026) las posiciones de los ~5 mil objetos se calculan una vez por cuadro: con la sombra de contacto la escena se
   // dibuja dos veces y three las recalculaba en cada pase (~2 ms cada vez)
   scene.matrixWorldAutoUpdate = true; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;

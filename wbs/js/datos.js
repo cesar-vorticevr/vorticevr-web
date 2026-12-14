@@ -178,7 +178,7 @@ export function aplicarContenido(m, d) {
   if (d.frases?.length) m.frases = d.frases;
   if (d.productos?.length) m.productos = d.productos.map((p, i) => ({ id: `${m.id}-${p.id || i + 1}`, pid: p.id, icono: m.icono, nombre: p.nombre, cat: p.cat, precio: p.precio, desc: p.desc, img: p.img || null }));
   if (d.galeria?.length) m.galeria = d.galeria.map((g) => ({ titulo: g.titulo || "", icono: m.icono, img: g.img || null }));
-  if (d.agenda) m.agenda = d.agenda.map((e) => { const [h, mi] = e.hora.split(":").map(Number); return { dia: diasDesdeHoy(e.fecha), h: h + mi / 60, titulo: e.titulo, lugar: e.lugar }; }).filter((e) => e.dia >= 0);
+  if (d.agenda) m.agenda = d.agenda.map((e) => { const [h, mi] = e.hora.split(":").map(Number); return { dia: diasDesdeHoy(e.fecha), h: h + mi / 60, titulo: e.titulo, lugar: e.lugar, video: e.video || "", dur: e.dur || 0 }; }).filter((e) => e.dia >= 0);
   if (d.contacto) m.contacto = { ...m.contacto, ...d.contacto };
   if (d.dj?.video) m.dj = { video: d.dj.video, nombre: d.dj.nombre || "" };   // el set de su DJ para la fiesta de la terraza (musica.js)
   m.real = true;

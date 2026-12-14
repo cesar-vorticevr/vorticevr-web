@@ -850,7 +850,7 @@ function limpiar(c, v) {
   switch (c) {
     case "productos": return v.map((p) => ({ id: p.id, nombre: s(p.nombre, 80), cat: s(p.cat, 40), precio: s(p.precio, 30), desc: s(p.desc, 600), ...(p.img ? { img: p.img } : {}) }));
     case "galeria": return v.map((g) => ({ titulo: s(g.titulo, 80), ...(g.img ? { img: g.img } : {}) }));
-    case "agenda": return [...v].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map((a) => ({ fecha: a.fecha, hora: a.hora, titulo: s(a.titulo, 100), lugar: a.lugar }));
+    case "agenda": return [...v].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map((a) => ({ fecha: a.fecha, hora: a.hora, titulo: s(a.titulo, 100), lugar: a.lugar, video: s(a.video, 300), dur: Math.min(480, Math.max(15, +a.dur || 60)) }));
     case "frases": return v.map((f) => s(f, 80)).filter(Boolean);
     case "videos": return v.filter(Boolean);
     case "contacto": return { correo: s(v.correo, 120), whatsapp: s(v.whatsapp, 40), web: s(v.web, 200), instagram: s(v.instagram, 60) };
@@ -1113,12 +1113,15 @@ function secGaleria() {
   });
 }
 
+// un enlace de YouTube o Facebook que se puede poner en las pantallas (el mismo criterio que js/youtube.js en la isla)
+const enlaceVivo = (u) => { try { const x = new URL(u), h = x.hostname.replace(/^(www|m)\./, ""); return h === "youtu.be" || (h === "youtube.com" && (x.searchParams.get("v") || /^\/(live|embed|shorts)\/[\w-]{6,}/.test(x.pathname))) || h === "facebook.com" || h === "fb.watch"; } catch { return false; } };
 const LUGARES = ["En su local", "Auditorio", "Escenario chico"];
 function secAgenda() {
   return seccion({
     titulo: "Agenda", campos: ["agenda"],
     ayuda: "Hasta 30 eventos. La hora es la de México (Ciudad de México); cada visitante la ve también en su hora.",
-    validar: (b) => (b.agenda.some((a) => !a.fecha || !/^\d{2}:\d{2}$/.test(a.hora || "") || !String(a.titulo || "").trim()) ? "Cada evento necesita fecha, hora y título." : ""),
+    validar: (b) => (b.agenda.some((a) => !a.fecha || !/^\d{2}:\d{2}$/.test(a.hora || "") || !String(a.titulo || "").trim()) ? "Cada evento necesita fecha, hora y título."
+      : b.agenda.some((a) => a.video && !enlaceVivo(a.video)) ? "El enlace en vivo debe ser de un video de YouTube (youtube.com/live/…, youtube.com/watch?v=… o youtu.be/…) o de Facebook." : ""),
     pintar: function p(cu, b, tocar) {
       const as = b.agenda;
       cu.innerHTML = `<div class="barra-herr"><span class="nota">${as.length} de 30</span>${as.length < 30 ? `<button type="button" class="btn sec fino" data-mas>Agregar evento</button>` : ""}</div>
@@ -1127,8 +1130,10 @@ function secAgenda() {
           <label class="campo"><span>Hora de México</span><input type="time" data-k="hora" value="${esc(a.hora)}" step="300"></label>
           <label class="campo ancho"><span>Título</span><input data-k="titulo" maxlength="100" value="${esc(a.titulo)}"></label>
           <label class="campo"><span>Lugar</span><select data-k="lugar">${LUGARES.map((l) => `<option${l === a.lugar ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label class="campo"><span>Dura (minutos)</span><input type="number" data-k="dur" min="15" max="480" step="15" value="${esc(a.dur || 60)}"></label>
+          <label class="campo ancho"><span>Enlace en vivo de YouTube o Facebook (opcional)</span><input type="url" data-k="video" maxlength="300" placeholder="https://youtube.com/live/…" value="${esc(a.video || "")}"></label>
           <button type="button" class="btn sec fino" data-quitar>Quitar</button></li>`).join("") || vacio("Sin eventos.")}</ul>
-        <p class="nota">Al guardar se ordenan por fecha y hora. Auditorio y escenario chico los confirma la organización.</p>`;
+        <p class="nota">Al guardar se ordenan por fecha y hora. Auditorio y escenario chico los confirma la organización. Con enlace en vivo, mientras dura el evento la pantalla del Auditorio WBS y la del Escenario Wellness muestran ese video (por ejemplo, tu Google Meet transmitiendo a YouTube; YouTube te da el enlace al programar la transmisión).</p>`;
       cu.querySelectorAll(".agenda li").forEach((li) => {
         const a = as[+li.dataset.i];
         li.querySelectorAll("[data-k]").forEach((i) => (i.oninput = i.onchange = () => { a[i.dataset.k] = i.value; tocar("agenda"); }));

@@ -68,6 +68,11 @@ function limpiarMarca(b = {}) {
   return { nombre: txt(b.nombre, 60), giro: txt(b.giro, 80), categoria: txt(b.categoria, 40),
     data: { descripcion: largo(c.descripcion, 1500), logo: url(c.logo), web: txt(c.web, 120), instagram: txt(c.instagram, 60), correo: txt(c.correo, 120).toLowerCase(), whatsapp: txt(c.whatsapp, 30), pais: txt(c.pais, 60), ciudad: txt(c.ciudad, 60), color: COLOR.test(c.color || "") ? c.color.toLowerCase() : "" } };
 }
+// solo enlaces de YouTube o Facebook (los que la isla sabe poner en las pantallas, wbs/js/youtube.js)
+function enlaceVivo(u) {
+  try { const x = new URL(String(u || "").trim()); if (x.protocol !== "https:") return ""; const h = x.hostname.replace(/^(www|m)\./, "");
+    return h === "youtu.be" || h === "youtube.com" || h === "facebook.com" || h === "fb.watch" ? x.href.slice(0, 300) : ""; } catch { return ""; }
+}
 const ARREGLOS = new Set(["tienda", "videos", "doble", "medios"]);
 export function limpiarContenido(d = {}) {
   const o = {};
@@ -85,6 +90,8 @@ export function limpiarContenido(d = {}) {
   if (Array.isArray(d.galeria)) o.galeria = d.galeria.slice(0, 24).map((g) => ({ titulo: txt(g.titulo, 60), img: url(g.img) })).filter((g) => g.img || g.titulo);
   if (Array.isArray(d.agenda)) o.agenda = d.agenda.slice(0, 30).map((e) => ({
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(e.fecha) ? e.fecha : "", hora: /^\d{1,2}:\d{2}$/.test(e.hora) ? e.hora : "", titulo: txt(e.titulo, 80), lugar: txt(e.lugar, 40),
+    // la conferencia en vivo por YouTube o Facebook (14 dic 2026): se ve en las pantallas del Auditorio y el Escenario mientras dura
+    video: enlaceVivo(e.video), dur: Math.min(480, Math.max(15, Math.round(+e.dur || 60))),
   })).filter((e) => e.fecha && e.hora && e.titulo);
   if (d.contacto && typeof d.contacto === "object") {
     const c = d.contacto; o.contacto = { correo: txt(c.correo, 120), whatsapp: txt(c.whatsapp, 30), web: txt(c.web, 120), instagram: txt(c.instagram, 60) };
