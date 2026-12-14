@@ -23,7 +23,7 @@
 {"@context":"https://schema.org","@graph":[
 {"@type":"Service","name":"Recorridos virtuales 360","serviceType":"Recorrido virtual 360","provider":{"@type":"Organization","name":"Vórtice VR","url":"https://vorticevr.mx/"},"areaServed":"MX","url":"https://vorticevr.mx/recorridos/informes/","description":"Fotografía 360 y recorrido virtual con marca propia, menú de lugares, botón de WhatsApp, link, QR, realidad virtual y para incrustar en la página web."},
 {"@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"¿Cuánto cuesta un recorrido virtual?","acceptedAnswer":{"@type":"Answer","text":"Depende del tamaño de tu espacio y de cuántos lugares quieras mostrar. Platicamos 15 minutos, vemos tu lugar y te mandamos la cotización sin compromiso."}},
+{"@type":"Question","name":"¿Cuánto cuesta un recorrido virtual?","acceptedAnswer":{"@type":"Answer","text":"Depende de cuántas escenas tenga tu lugar: el paquete Esencial (hasta 12 escenas) cuesta $4,900, Negocio (hasta 35) $9,900, Pro (hasta 80) $19,900 y Gran espacio desde $34,900, con IVA y el primer año de hospedaje incluidos."}},
 {"@type":"Question","name":"¿Tengo que cerrar mi negocio para las fotos?","acceptedAnswer":{"@type":"Answer","text":"No. Elegimos contigo el horario con menos gente y, si alguien sale en una foto, lo podemos retocar."}},
 {"@type":"Question","name":"¿Mis clientes tienen que descargar algo?","acceptedAnswer":{"@type":"Answer","text":"No. Se abre con un link o un QR en cualquier celular, computadora o visor de realidad virtual."}},
 {"@type":"Question","name":"¿Lo puedo poner en mi página web?","acceptedAnswer":{"@type":"Answer","text":"Sí. Te damos el código para incrustarlo en tu página, y el link para tus redes, Google Maps, WhatsApp y anuncios."}},
@@ -33,7 +33,7 @@
 <style>
 /* "Tu recorrido": la página de informes de los recorridos virtuales 360 (a donde llevan "Quiero mi recorrido" y el
    "Powered by Vórtice VR" de cada recorrido). Vende sola: demo en vivo, beneficios, ejemplos por giro, cómo funciona,
-   preguntas y "Agenda" (POST /api/recorrido-cita) o WhatsApp. Sin precios: se cotiza en la llamada.
+   paquetes con precios (13 de diciembre de 2026, César), preguntas y "Agenda" (POST /api/recorrido-cita) o WhatsApp.
    Los ejemplos por giro salen de GET /api/recorridos: solo se enlazan los recorridos públicos (GIROS, abajo). */
 :root{--void:#05020b;--line:rgba(210,184,255,.16);--line2:rgba(210,184,255,.38);--vortex:#8b3fd6;--lav:#d2b8ff;--ink:#f4eeff;--mute:#b3a4d2;--sun:#ffbe55;--wa:#25d366;
   --fd:"Sora",system-ui,sans-serif;--fb:"IBM Plex Sans",system-ui,sans-serif;color-scheme:dark}
@@ -63,7 +63,7 @@ section{padding:90px 0}
 .hero::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 70% at 30% 40%,rgba(5,2,11,.55),var(--void) 85%),linear-gradient(180deg,rgba(5,2,11,.4),var(--void))}
 @keyframes pano{from{background-position-x:0}to{background-position-x:-3600px}}
 .hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1.08fr;gap:46px;align-items:center}
-.hero h1{font:700 clamp(2.4rem,5.6vw,4.4rem)/1 var(--fd);margin:14px 0 18px;letter-spacing:-.02em}
+.hero h1{font:700 clamp(2.2rem,5vw,3.9rem)/1.02 var(--fd);margin:14px 0 18px;letter-spacing:-.02em}
 .hero p.sub{color:var(--mute);font-size:clamp(1.02rem,2vw,1.18rem);max-width:50ch;margin:0 0 28px}
 .mini{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:26px;color:var(--mute);font-size:.9rem}
 .mini span::before{content:"✓ ";color:var(--sun);font-weight:700}
@@ -146,6 +146,24 @@ a.giro:hover .ph img{transform:scale(1.06)}
 .pasos div::before{counter-increment:p;content:counter(p);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font:700 1.05rem var(--fd);color:#1b0f00;background:linear-gradient(135deg,#ffe0a0,var(--sun));margin-bottom:14px}
 .pasos b{display:block;font:600 1.05rem var(--fd);margin-bottom:6px}
 .pasos p{margin:0;color:var(--mute);font-size:.93rem}
+/* paquetes */
+.paq{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:stretch}
+.paq>div{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:20px;padding:26px 22px 22px;background:linear-gradient(160deg,rgba(139,63,214,.14),rgba(18,8,38,.8) 60%)}
+.paq>div.top{border-color:var(--sun);box-shadow:0 24px 70px -30px rgba(255,190,85,.55);background:linear-gradient(160deg,rgba(255,190,85,.12),rgba(18,8,38,.85) 60%)}
+.paq .star{position:absolute;top:-12px;left:22px;font:700 .66rem var(--fd);letter-spacing:.12em;text-transform:uppercase;color:#1b0f00;background:linear-gradient(135deg,#ffe0a0,var(--sun));border-radius:999px;padding:5px 11px}
+.paq .pn{font:700 1.25rem var(--fd)}
+.paq .pe{font:600 .78rem var(--fd);letter-spacing:.08em;text-transform:uppercase;color:var(--sun);margin-top:2px}
+.paq p{color:var(--mute);font-size:.93rem;margin:12px 0 16px;flex:1}
+.paq .pr{font:700 2rem var(--fd);line-height:1}
+.paq .pr small{font:500 .8rem var(--fb);color:var(--mute)}
+.paq .ph{color:var(--mute);font-size:.84rem;margin:8px 0 18px}
+.paq .big{justify-content:center;padding:13px 18px;font-size:.78rem}
+.ext{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.ext div{border:1px dashed var(--line2);border-radius:16px;padding:18px 20px;background:rgba(20,9,40,.45)}
+.ext b{display:block;font:600 1rem var(--fd);margin-bottom:4px}
+.ext span{color:var(--mute);font-size:.92rem}
+@media (max-width:960px){.paq{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.paq,.ext{grid-template-columns:1fr}}
 /* faq */
 .faq{max-width:820px}
 .faq details{border-bottom:1px solid var(--line);padding:4px 0}
@@ -215,9 +233,9 @@ footer img{height:24px}
 <main>
   <div class="hero"><div class="wrap">
     <div>
-      <div class="kick">Recorridos virtuales 360°</div>
-      <h1>Que te conozcan <em>antes de llegar</em></h1>
-      <p class="sub">Tus clientes caminan por tu hotel, restaurante, casa o local desde su celular, ven cada rincón tal como es y te escriben en ese momento. Hecho con tu marca, listo para tu página, tus redes y Google Maps.</p>
+      <div class="kick">Que te conozcan antes de llegar</div>
+      <h1>Tu negocio en un <em>recorrido virtual 360°</em></h1>
+      <p class="sub">Fotografiamos tu hotel, restaurante, casa o local en 360° y lo convertimos en un recorrido que tus clientes caminan desde su celular, como si estuvieran ahí: miran hacia todos lados, pasan de un lugar a otro y te escriben por WhatsApp en ese momento.</p>
       <div class="cta"><a class="big" href="#agenda">Agenda una llamada</a><a class="big wa" data-wa href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.6 14.2c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5.1-4.5-.1-.2-1.2-1.6-1.2-3.1s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.9 2.1c.1.1.1.3 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z"/></svg>WhatsApp</a></div>
       <div class="mini"><span>Sin apps</span><span>Celular, compu y visor VR</span><span>Con tu logo y tu WhatsApp</span></div>
     </div>
@@ -228,16 +246,7 @@ footer img{height:24px}
     </div>
   </div></div>
 
-  <section style="padding-top:20px"><div class="wrap">
-    <div class="nums rv">
-      <div><b>12</b><span>recorridos hechos</span></div>
-      <div><b>430+</b><span>escenas en 360°</span></div>
-      <div><b>4</b><span>estados de México</span></div>
-      <div><b>8K</b><span>fotos de alta resolución</span></div>
-    </div>
-  </div></section>
-
-  <section style="padding-top:30px"><div class="wrap">
+  <section style="padding-top:40px"><div class="wrap">
     <div class="kick rv">El problema</div>
     <h2 class="rv">Las fotos ya no alcanzan para <em>decidir</em></h2>
     <p class="lead rv">Antes de reservar, comprar o visitar, la gente quiere saber cómo es el lugar de verdad. Si no lo puede ver, pregunta, duda… o se va con quien sí se lo enseña.</p>
@@ -288,7 +297,7 @@ footer img{height:24px}
       <h2 class="rv">Todo listo, <em>tú solo compártelo</em></h2>
       <p class="lead rv">Nosotros vamos, tomamos las fotos y te entregamos el recorrido funcionando.</p>
       <ul class="rv">
-        <li><b>Fotos 360° en 8K</b><span>Con cámara profesional, en el horario que te acomode</span></li>
+        <li><b>Fotos 360° en 4K</b><span>Con cámara profesional, en el horario que te acomode</span></li>
         <li><b>Recorrido con flechas</b><span>Se camina de un lugar a otro, como en persona</span></li>
         <li><b>Menú de lugares</b><span>Habitaciones, salones, terraza… a un toque</span></li>
         <li><b>Tu marca</b><span>Tu logo en la entrada, en la barra y en el piso</span></li>
@@ -312,21 +321,38 @@ footer img{height:24px}
     <h2 class="rv">De la llamada a tu recorrido, <em>en 4 pasos</em></h2>
     <div class="pasos">
       <div class="rv"><b>Platicamos</b><p>15 minutos por llamada o WhatsApp: qué quieres mostrar y a quién le vendes.</p></div>
-      <div class="rv"><b>Cotización</b><p>Te mandamos la propuesta a la medida de tu espacio, sin compromiso.</p></div>
+      <div class="rv"><b>Tu paquete</b><p>Vemos cuántos lugares quieres mostrar y te confirmamos el paquete, sin compromiso.</p></div>
       <div class="rv"><b>Sesión de fotos</b><p>Vamos a tu lugar el día y la hora que elijas. No tienes que cerrar.</p></div>
       <div class="rv"><b>Lo compartes</b><p>Te entregamos tu recorrido con link, QR y código para tu página.</p></div>
     </div>
+  </div></section>
+
+  <section id="paquetes" style="padding-top:20px"><div class="wrap">
+    <div class="kick rv">Paquetes</div>
+    <h2 class="rv">Un paquete para <em>cada tamaño</em></h2>
+    <p class="lead rv">El precio va según las escenas: cada punto de tu lugar donde tomamos una foto 360°. Todos incluyen lo de arriba y el <b style="color:var(--ink)">primer año de hospedaje</b>. Precios en pesos mexicanos, con IVA incluido.</p>
+    <div class="paq">
+      <div class="rv"><span class="pn">Esencial</span><span class="pe">Hasta 12 escenas</span><p>Café, local, consultorio o departamento.</p><b class="pr">$4,900</b><span class="ph">Desde el 2.º año: $1,490 al año</span><a class="big ghost" href="#agenda" data-size="Chico: hasta 15 espacios">Lo quiero</a></div>
+      <div class="rv"><span class="pn">Negocio</span><span class="pe">Hasta 35 escenas</span><p>Restaurante, casa vacacional, casa en venta u oficina.</p><b class="pr">$9,900</b><span class="ph">Desde el 2.º año: $2,490 al año</span><a class="big ghost" href="#agenda" data-size="Mediano: 15 a 40 espacios">Lo quiero</a></div>
+      <div class="rv top"><span class="star">Más completo</span><span class="pn">Pro</span><span class="pe">Hasta 80 escenas</span><p>Hotel boutique, salón de eventos, club de playa o escuela.</p><b class="pr">$19,900</b><span class="ph">Desde el 2.º año: $3,990 al año</span><a class="big" href="#agenda" data-size="Grande: 40 a 100 espacios">Lo quiero</a></div>
+      <div class="rv"><span class="pn">Gran espacio</span><span class="pe">Más de 80 escenas</span><p>Hotel grande, universidad, plaza o parque.</p><b class="pr"><small>desde</small> $34,900</b><span class="ph">Desde el 2.º año: $5,990 al año</span><a class="big ghost" href="#agenda" data-size="Muy grande: más de 100 espacios">Cotizar</a></div>
+    </div>
+    <div class="ext rv">
+      <div><b>Día de producción · $1,500</b><span>Hasta 12 escenas nuevas o rehechas, para cuando cambies algo de tu lugar (remodelación, decoración, temporada) o quieras sumar áreas.</span></div>
+      <div><b>Publicación en Google Street View · $1,500</b><span>Subimos tus fotos 360° a Google Maps para que te encuentren y te recorran desde ahí.</span></div>
+    </div>
+    <p class="rv" style="color:var(--mute);font-size:.88rem;margin-top:16px">Fuera de Villahermosa se suman los viáticos del viaje.</p>
   </div></section>
 
   <section style="padding-top:20px"><div class="wrap">
     <div class="kick rv">Preguntas frecuentes</div>
     <h2 class="rv">Lo que siempre nos preguntan</h2>
     <div class="faq rv">
-      <details><summary>¿Cuánto cuesta?</summary><p>Depende del tamaño de tu espacio y de cuántos lugares quieras mostrar: no es lo mismo un café que un hotel con salones. Platicamos 15 minutos, vemos tu lugar y te mandamos la cotización sin compromiso.</p></details>
+      <details><summary>¿Cuánto cuesta?</summary><p>Depende de cuántas escenas tenga tu lugar: desde $4,900 un local o café hasta $19,900 un hotel boutique, con IVA y el primer año de hospedaje incluidos. <a href="#paquetes">Mira los paquetes</a>. Si no sabes cuántas escenas necesitas, platicamos 15 minutos y te decimos cuál te queda.</p></details>
       <details><summary>¿Tengo que cerrar mi negocio para las fotos?</summary><p>No. Elegimos contigo el horario con menos gente y, si alguien sale en una foto, lo podemos retocar.</p></details>
       <details><summary>¿Mis clientes tienen que descargar algo?</summary><p>No. Se abre con un link o un QR en cualquier celular (iPhone o Android), computadora o visor de realidad virtual.</p></details>
       <details><summary>¿Lo puedo poner en mi página web y en mis redes?</summary><p>Sí. Te damos el código para incrustarlo en tu página y un link corto para Instagram, Facebook, WhatsApp, Google y tus anuncios.</p></details>
-      <details><summary>¿Y si cambio algo de mi lugar?</summary><p>Volvemos a fotografiar solo lo que cambió y lo actualizamos en el mismo link: no tienes que volver a imprimir tu QR.</p></details>
+      <details><summary>¿Y si cambio algo de mi lugar?</summary><p>Con un día de producción ($1,500, hasta 12 escenas) volvemos a fotografiar lo que cambió y lo actualizamos en el mismo link: no tienes que volver a imprimir tu QR.</p></details>
       <details><summary>¿Trabajan fuera de Tabasco?</summary><p>Sí. Hemos hecho recorridos en Tabasco, Quintana Roo, Morelos y Nuevo León. Cuéntanos dónde estás.</p></details>
       <details><summary>Ya tengo un recorrido con otra empresa, ¿me ayudan?</summary><p>Sí. Si ya tienes fotos 360 de tu lugar, podemos pasarlas a Vórtice VR con tu marca y sin mensualidades de plataformas de terceros.</p></details>
     </div>
@@ -425,6 +451,9 @@ const GIROS=[
     box.appendChild(el);
   }
 })();
+
+// "Lo quiero" de un paquete deja elegido su tamaño en la agenda
+document.querySelectorAll("[data-size]").forEach(a=>a.addEventListener("click",()=>{ const i=[...document.querySelectorAll("#fcita input[name=size]")].find(x=>x.value===a.dataset.size); if(i) i.checked=true; }));
 
 // la cita: POST /api/recorrido-cita
 const F=document.getElementById("fcita"), M=document.getElementById("fmsg");
