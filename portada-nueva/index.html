@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Propuesta de portada · Vórtice VR</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05020b">
+<link rel="icon" href="../assets/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* PROPUESTA (13 de diciembre de 2026): portada centrada en el estudio que hace el trabajo por el cliente.
+   Página aparte para revisarla; la portada real (/index.html) no se toca hasta que César la apruebe. */
+:root{
+  --void:#05020b; --deep:#0d0620; --line:rgba(190,150,255,.18); --line2:rgba(190,150,255,.42);
+  --vortex:#8b3fd6; --lav:#d2b8ff; --ink:#f2ecff; --mute:#a99bcb; --sun:#ffbe55;
+  --fd:"Sora",ui-sans-serif,system-ui,sans-serif; --fb:"IBM Plex Sans",system-ui,sans-serif; --fm:"IBM Plex Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--void);color:var(--ink);font:17px/1.6 var(--fb);overflow-x:hidden}
+img{max-width:100%;display:block}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--lav);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:20px}
+.kick{font:600 .78rem var(--fd);letter-spacing:.28em;text-transform:uppercase;color:var(--sun)}
+h2.t{font:700 clamp(2rem,4.6vw,3.4rem)/1.05 var(--fd);margin:.4em 0 .3em;text-wrap:balance}
+h2.t em{font-style:normal;color:var(--sun)}
+.lead{color:var(--mute);font-size:1.1rem;max-width:62ch;margin:0}
+section{position:relative;padding-block:96px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;border:1px solid var(--line2);background:rgba(139,63,214,.16);color:var(--ink);font:600 .95rem var(--fd);text-decoration:none;transition:transform .25s var(--ease),background .25s,border-color .25s;cursor:pointer}
+.btn:hover{transform:translateY(-2px);border-color:var(--lav);background:rgba(139,63,214,.3)}
+.btn.sun{background:linear-gradient(135deg,#ffd27f,#ff9f3a);border-color:var(--sun);color:#1a0d00}
+.btn.sun:hover{filter:brightness(1.07)}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+
+/* ---- menú propuesto: 4 cosas y un solo botón dorado ---- */
+header{position:fixed;inset:0 0 auto;z-index:40;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+header.solid{background:rgba(5,2,11,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:var(--line)}
+header .bar{display:flex;align-items:center;gap:14px;max-width:1240px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) clamp(16px,3vw,32px) 12px}
+header .brand img{height:36px;width:auto}
+header nav{display:flex;align-items:center;gap:4px;margin-left:10px}
+header nav a,header nav button{padding:9px 12px;border:0;border-radius:999px;background:none;color:#b9acd6;font:600 .8rem var(--fd);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+header nav a:hover,header nav button:hover,.dd.on>button{color:var(--ink);background:rgba(139,63,214,.18)}
+.dd{position:relative}
+.dd>button{display:inline-flex;align-items:center;white-space:nowrap}
+.dd>button::after{content:"";display:inline-block;width:6px;height:6px;margin-left:8px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-3px) rotate(45deg)}
+.ddp{position:absolute;top:calc(100% + 8px);left:-8px;min-width:300px;padding:8px;border-radius:18px;background:rgba(14,7,30,.97);border:1px solid var(--line2);box-shadow:0 24px 60px rgba(0,0,0,.5);opacity:0;transform:translateY(-6px);pointer-events:none;transition:.2s}
+.dd.on .ddp{opacity:1;transform:none;pointer-events:auto}
+.ddp a{display:block;padding:11px 14px!important;border-radius:12px!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important;font-size:.92rem!important}
+.ddp a small{display:block;font:400 .78rem var(--fb);color:var(--mute)}
+header .acts{display:flex;align-items:center;gap:8px;margin-left:auto}
+header .cta{padding:10px 18px;border-radius:999px;background:linear-gradient(135deg,#ffd27f,#ff9f3a);color:#1a0d00;font:700 .78rem var(--fd);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+header .acct{padding:9px 16px;border-radius:999px;border:1px solid var(--line2);color:var(--ink);font:600 .78rem var(--fd);letter-spacing:.1em;text-transform:uppercase;text-decoration:none}
+.burger{display:none;width:40px;height:40px;border-radius:999px;border:1px solid var(--line2);background:none;color:var(--ink);font-size:1.1rem;cursor:pointer}
+.mnav{display:none}
+@media (max-width:900px){
+  header nav,header .acct{display:none}
+  .burger{display:inline-grid;place-items:center}
+  .mnav.on{background:#0b0518;display:flex;flex-direction:column;gap:2px;padding:8px 16px 18px;max-height:calc(100vh - 70px);overflow:auto}
+  .mnav a{padding:12px 10px;border-radius:12px;text-decoration:none;font:600 1rem var(--fd)}
+  .mnav a small{display:block;font:400 .8rem var(--fb);color:var(--mute)}
+  .mnav .g{font:500 .7rem var(--fm);letter-spacing:.16em;text-transform:uppercase;color:var(--sun);padding:14px 10px 4px}
+}
+
+/* ---- hero: el horizonte 360 que gira (una foto real de un recorrido) ---- */
+.hero{min-height:100svh;display:flex;align-items:center;padding-block:140px 80px;overflow:hidden}
+.hero .pano{position:absolute;inset:0;background:url(../recorridos/fondo.jpg) 0 50%/auto 100% repeat-x;animation:pan 140s linear infinite;opacity:.55}
+@keyframes pan{to{background-position:-3600px 50%}}
+@media (max-height:700px),(max-width:700px){.hero .pano{background-size:auto 70%}}
+.hero::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 50%,rgba(5,2,11,.35),rgba(5,2,11,.92) 70%),linear-gradient(180deg,rgba(5,2,11,.5),transparent 30%,transparent 70%,var(--void))}
+.hero .wrap{position:relative;z-index:1}
+.hero h1{font:700 clamp(2.6rem,7.4vw,6rem)/.98 var(--fd);margin:.35em 0 .35em;max-width:13ch;text-wrap:balance}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--sun),#ff8fd0,var(--lav));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{font-size:clamp(1.05rem,2vw,1.3rem);color:#d8cdf0;margin-bottom:34px}
+.hero .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:40px}
+.hero .chips span{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(13,6,32,.6);font:500 .74rem var(--fm);letter-spacing:.12em;text-transform:uppercase;color:var(--lav)}
+
+/* ---- servicios ---- */
+.svc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:46px}
+@media (max-width:820px){.svc{grid-template-columns:minmax(0,1fr)}}
+.card{position:relative;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(170deg,rgba(40,16,74,.55),rgba(12,5,26,.75));text-decoration:none;transition:transform .35s var(--ease),border-color .35s}
+.card:hover{transform:translateY(-4px);border-color:var(--line2)}
+.card .img{aspect-ratio:16/8.4;overflow:hidden;position:relative;background:#140828}
+.card .img img{width:100%;height:100%;object-fit:cover;transition:transform .8s var(--ease)}
+.card:hover .img img{transform:scale(1.04)}
+.card .body{padding:22px 24px 24px;display:flex;flex-direction:column;gap:10px;flex:1}
+.card h3{margin:0;font:700 1.45rem/1.15 var(--fd)}
+.card p{margin:0;color:var(--mute)}
+.card .price{font:500 .8rem var(--fm);letter-spacing:.08em;color:var(--sun)}
+.card .go{margin-top:auto;padding-top:8px;font:600 .9rem var(--fd);color:var(--lav)}
+.card .tag{position:absolute;left:14px;top:14px;padding:6px 12px;border-radius:999px;background:rgba(5,2,11,.75);border:1px solid var(--line2);font:500 .7rem var(--fm);letter-spacing:.14em;text-transform:uppercase}
+/* ilustración del empaque que cobra vida (no hay foto pública de un cliente de marca) */
+.ar{display:grid;place-items:center;background:radial-gradient(circle at 50% 60%,rgba(139,63,214,.45),transparent 60%),#0d0620}
+.ar .phone{position:relative;width:34%;max-width:150px;aspect-ratio:9/18;border-radius:20px;border:3px solid #cbb6ef;background:linear-gradient(170deg,#1b0d36,#0b0518);box-shadow:0 20px 60px rgba(0,0,0,.6);display:grid;place-items:center;transform:rotate(-6deg)}
+.ar .box{width:62%;aspect-ratio:3/4;border-radius:6px;background:linear-gradient(160deg,#ffbe55,#ff6fae);position:relative}
+.ar .box::before{content:"";position:absolute;inset:-40% -30% 40%;background:radial-gradient(circle,rgba(255,255,255,.9) 0 3%,transparent 4%) 20% 30%/30% 30%,radial-gradient(circle,rgba(255,215,120,.95) 0 3%,transparent 4%) 70% 10%/26% 26%;animation:float 3s ease-in-out infinite}
+.ar .box::after{content:"";position:absolute;left:50%;top:-56%;width:70%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:conic-gradient(from 0deg,var(--sun),#ff6fae,var(--vortex),var(--sun));filter:blur(.5px);animation:spin 4s linear infinite;mask:radial-gradient(circle,transparent 45%,#000 47%)}
+@keyframes spin{to{transform:translateX(-50%) rotate(1turn)}}
+@keyframes float{50%{transform:translateY(-8px)}}
+
+/* ---- cómo trabajamos ---- */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px;counter-reset:s}
+@media (max-width:820px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{padding:24px 22px;border-radius:18px;border:1px solid var(--line);background:rgba(20,9,40,.5)}
+.step::before{counter-increment:s;content:"0" counter(s);display:block;font:700 2.6rem/1 var(--fd);color:transparent;-webkit-text-stroke:1px var(--sun);margin-bottom:10px}
+.step h3{margin:0 0 6px;font:700 1.15rem var(--fd)}
+.step p{margin:0;color:var(--mute)}
+
+/* ---- trabajos ---- */
+.work{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:40px}
+@media (max-width:900px){.work{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.work{grid-template-columns:minmax(0,1fr)}}
+.work a{position:relative;display:block;border-radius:16px;overflow:hidden;aspect-ratio:1200/680;border:1px solid var(--line);text-decoration:none}
+.work img{width:100%;height:100%;object-fit:cover;transition:transform .8s var(--ease)}
+.work a:hover img{transform:scale(1.05)}
+.work a::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(5,2,11,.9))}
+.work .cap{position:absolute;left:16px;right:16px;bottom:14px;z-index:1}
+.work .cap b{display:block;font:700 1.05rem var(--fd)}
+.work .cap span{font:500 .7rem var(--fm);letter-spacing:.12em;text-transform:uppercase;color:var(--sun)}
+
+/* ---- plataforma (secundaria) ---- */
+.plat{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center;padding:34px;border-radius:24px;border:1px solid var(--line2);background:linear-gradient(135deg,rgba(139,63,214,.2),rgba(13,6,32,.7))}
+@media (max-width:820px){.plat{grid-template-columns:minmax(0,1fr);padding:24px}}
+.plat h3{margin:.3em 0 .3em;font:700 clamp(1.5rem,3vw,2.1rem)/1.1 var(--fd)}
+.plat ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.plat li{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;background:rgba(5,2,11,.55);border:1px solid var(--line)}
+.plat li b{font-family:var(--fd)}
+.plat li span{color:var(--mute);font-size:.9rem;text-align:right}
+.comm{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.comm a{padding:8px 14px;border-radius:999px;border:1px solid var(--line);font:600 .82rem var(--fd);text-decoration:none;color:var(--lav)}
+.comm a:hover{border-color:var(--lav)}
+
+/* ---- contacto ---- */
+.cta{text-align:center;overflow:hidden}
+.cta::before{content:"";position:absolute;left:50%;top:50%;width:900px;height:900px;max-width:160vw;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(139,63,214,.3),transparent 62%);pointer-events:none}
+.cta .wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px}
+.cform{width:min(640px,100%);text-align:left;display:flex;flex-direction:column;gap:14px;padding:24px;border-radius:20px;border:1px solid var(--line2);background:rgba(13,6,32,.75)}
+.cf2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.cform label{display:flex;flex-direction:column;gap:6px;font:600 .78rem var(--fd);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.cform input,.cform select,.cform textarea{font:400 1rem var(--fb);color:var(--ink);background:rgba(5,2,11,.75);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;width:100%}
+.cform input:focus,.cform select:focus,.cform textarea:focus{outline:none;border-color:var(--sun)}
+.cform textarea{min-height:110px;resize:vertical}
+.cform .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.cform .note{margin:0;font-size:.85rem;color:var(--mute)}
+.cform .note a{color:var(--lav)}
+.cform .btn{align-self:flex-start}
+.cmsg{min-height:1.3em}.cmsg.ok{color:#74e8ba}.cmsg.bad{color:#ff8a9e}
+
+footer{border-top:1px solid var(--line);padding-block:40px calc(30px + env(safe-area-inset-bottom,0px));color:var(--mute);font-size:.88rem}
+footer .cols{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:24px}
+@media (max-width:760px){footer .cols{grid-template-columns:1fr 1fr}}
+footer h4{margin:0 0 10px;font:500 .7rem var(--fm);letter-spacing:.16em;text-transform:uppercase;color:var(--sun)}
+footer a{display:block;color:var(--mute);text-decoration:none;padding:3px 0}
+footer a:hover{color:var(--ink)}
+footer img{height:24px;width:auto;margin-bottom:10px}
+
+/* etiqueta de propuesta */
+.prop{position:fixed;left:14px;bottom:14px;z-index:50;padding:8px 14px;border-radius:999px;background:#ffbe55;color:#1a0d00;font:700 .72rem var(--fd);letter-spacing:.1em;text-transform:uppercase;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.hero .pano,.ar .box::before,.ar .box::after{animation:none}.reveal{opacity:1;transform:none;transition:none}}
+</style>
+</head>
+<body>
+
+<header id="top">
+  <div class="bar">
+    <a class="brand" href="./" aria-label="Vórtice VR, inicio"><img src="../assets/logo-vorticevr-blanco.png" alt="Vórtice VR"></a>
+    <nav aria-label="Principal">
+      <div class="dd"><button type="button" aria-expanded="false">Servicios</button>
+        <div class="ddp">
+          <a href="../recorridos/informes/">Recorridos virtuales 360°<small>Tu negocio, visitado antes de llegar</small></a>
+          <a href="#servicios">Realidad aumentada para marcas<small>Empaques y pósters que cobran vida</small></a>
+          <a href="#servicios">Activaciones para eventos<small>Pantallas y juegos con cámara</small></a>
+          <a href="../educacion/">Educación y museos<small>Aprender viviéndolo</small></a>
+        </div>
+      </div>
+      <a href="#trabajos">Trabajos</a>
+      <a href="#plataforma">Plataforma</a>
+      <a href="#contacto">Contacto</a>
+    </nav>
+    <div class="acts">
+      <a class="cta" href="#contacto">Cotiza tu proyecto</a>
+      <a class="acct" href="../cuenta/#entrar">Entrar</a>
+      <button class="burger" type="button" aria-label="Menú" aria-expanded="false">☰</button>
+    </div>
+  </div>
+  <div class="mnav" id="mnav">
+    <span class="g">Servicios</span>
+    <a href="../recorridos/informes/">Recorridos virtuales 360°<small>Tu negocio, visitado antes de llegar</small></a>
+    <a href="#servicios">Realidad aumentada para marcas</a>
+    <a href="#servicios">Activaciones para eventos</a>
+    <a href="../educacion/">Educación y museos</a>
+    <span class="g">Vórtice VR</span>
+    <a href="#trabajos">Trabajos</a>
+    <a href="#plataforma">Plataforma: hazlo tú mismo</a>
+    <a href="#contacto">Contacto</a>
+    <a href="../cuenta/#entrar">Entrar a mi cuenta</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="pano" aria-hidden="true"></div>
+    <div class="wrap">
+      <span class="kick">Estudio de experiencias inmersivas · desde 2016</span>
+      <h1>Que la gente <em>viva</em> tu marca.</h1>
+      <p class="lead">Recorridos virtuales 360°, realidad aumentada, realidad virtual y activaciones para eventos. Nosotros lo hacemos todo; tú solo compartes un link o un QR.</p>
+      <div class="actions">
+        <a class="btn sun" href="#contacto">Cotiza tu proyecto</a>
+        <a class="btn" href="#trabajos">Ver trabajos</a>
+      </div>
+      <div class="chips"><span>Sin descargar apps</span><span>Celular, computadora y visores</span><span>Hecho en México</span></div>
+    </div>
+  </section>
+
+  <section id="servicios">
+    <div class="wrap">
+      <span class="kick reveal">Qué hacemos</span>
+      <h2 class="t reveal">Cuatro formas de <em>sorprender</em></h2>
+      <p class="lead reveal">Tú nos cuentas qué quieres lograr. Nosotros hacemos las fotos, el 3D, el diseño y la programación.</p>
+      <div class="svc">
+        <a class="card reveal" href="../recorridos/informes/">
+          <div class="img"><img src="../recorridos/tabasco-inn/portada.jpg" alt="Recorrido virtual del Hotel Tabasco Inn" loading="lazy"><span class="tag">El que más se pide</span></div>
+          <div class="body">
+            <h3>Recorridos virtuales 360°</h3>
+            <p>Hoteles, restaurantes, escuelas, casas en renta y museos: que te visiten antes de llegar, desde el celular, la computadora o un visor.</p>
+            <span class="price">Desde $4,900 · IVA y primer año de hospedaje incluidos</span>
+            <span class="go">Ver paquetes →</span>
+          </div>
+        </a>
+        <a class="card reveal" href="#contacto" data-tema="marca">
+          <div class="img ar" aria-hidden="true"><div class="phone"><div class="box"></div></div></div>
+          <div class="body">
+            <h3>Realidad aumentada para marcas</h3>
+            <p>Empaques, etiquetas, tarjetas y pósters que cobran vida con la cámara del celular: animaciones 3D, video, sonido y foto para compartir.</p>
+            <span class="price">Proyecto a la medida</span>
+            <span class="go">Cotizar →</span>
+          </div>
+        </a>
+        <a class="card reveal" href="#contacto" data-tema="evento">
+          <div class="img"><img src="../assets/proyectos/pantalla-magica.webp" alt="Pantalla mágica: figuras pintadas por el público volando en una pantalla grande" loading="lazy"></div>
+          <div class="body">
+            <h3>Activaciones para eventos y expos</h3>
+            <p>Pantallas donde el público pinta y suelta su figura, juegos con la cámara y cabinas de foto con QR. Que tu stand sea el que todos recuerdan.</p>
+            <span class="price">Por evento o renta</span>
+            <span class="go">Cotizar →</span>
+          </div>
+        </a>
+        <a class="card reveal" href="../educacion/">
+          <div class="img"><img src="../assets/proyectos/cacao-chocolate.webp" alt="Del Cacao al Chocolate, realidad virtual" loading="lazy"></div>
+          <div class="body">
+            <h3>Educación y museos</h3>
+            <p>Experiencias de realidad virtual y aumentada para aprender haciéndolo, y talleres para docentes con un año de la plataforma incluido.</p>
+            <span class="price">Talleres desde $14,990 · con un año de Premium</span>
+            <span class="go">Ver proyectos educativos →</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="como">
+    <div class="wrap">
+      <span class="kick reveal">Cómo trabajamos</span>
+      <h2 class="t reveal">Tú lo imaginas, <em>nosotros lo hacemos</em></h2>
+      <div class="steps">
+        <div class="step reveal"><h3>Nos cuentas</h3><p>Qué quieres lograr, para quién y cuándo. Te mandamos propuesta y precio.</p></div>
+        <div class="step reveal"><h3>Lo producimos</h3><p>Fotos 360°, modelos 3D, animación, sonido y programación. Lo revisas antes de publicarlo.</p></div>
+        <div class="step reveal"><h3>Lo compartes</h3><p>Un link, un QR y un póster listo para imprimir. Sin apps: se abre en cualquier celular.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="trabajos">
+    <div class="wrap">
+      <span class="kick reveal">Trabajos</span>
+      <h2 class="t reveal">Pruébalos <em>ahora</em></h2>
+      <p class="lead reveal">Todos se abren aquí mismo, sin instalar nada.</p>
+      <div class="work">
+        <a class="reveal" href="../recorridos/tabasco-inn/"><img src="../recorridos/tabasco-inn/portada.jpg" alt="" loading="lazy"><div class="cap"><span>Recorrido 360°</span><b>Hotel Tabasco Inn</b></div></a>
+        <a class="reveal" href="../recorridos/holbox-magico/"><img src="../recorridos/holbox-magico/portada.jpg" alt="" loading="lazy"><div class="cap"><span>Recorrido 360°</span><b>Holbox Mágico</b></div></a>
+        <a class="reveal" href="../recorridos/casa-luha/"><img src="../recorridos/casa-luha/portada.jpg" alt="" loading="lazy"><div class="cap"><span>Recorrido 360°</span><b>Casa Luhá</b></div></a>
+        <a class="reveal" href="../pantalla-magica/"><img src="../assets/proyectos/pantalla-magica.webp" alt="" loading="lazy"><div class="cap"><span>Activación</span><b>Pantalla mágica</b></div></a>
+        <a class="reveal" href="../realidad-virtual/cacao/"><img src="../assets/proyectos/cacao-chocolate.webp" alt="" loading="lazy"><div class="cap"><span>Realidad virtual</span><b>Del Cacao al Chocolate</b></div></a>
+        <a class="reveal" href="../proyectos/observatorio/"><img src="../assets/proyectos/observatorio.webp" alt="" loading="lazy"><div class="cap"><span>Educación</span><b>Observatorio</b></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="plataforma">
+    <div class="wrap">
+      <div class="plat reveal">
+        <div>
+          <span class="kick">¿Prefieres hacerlo tú?</span>
+          <h3>La plataforma de Vórtice VR</h3>
+          <p class="lead">La misma herramienta con la que trabajamos: realidad aumentada, filtros para la cara, juegos y libros, sin programar.</p>
+          <div class="actions" style="margin-top:20px"><a class="btn" href="../crear/">Crear una experiencia</a></div>
+          <div class="comm"><a href="../explora/">Explora</a><a href="../galerias/">Galerías</a><a href="../biblioteca/">Biblioteca</a><a href="../cursos/">Cursos</a></div>
+        </div>
+        <ul>
+          <li><b>Gratis</b><span>3 experiencias · 15 días</span></li>
+          <li><b>Pro · $499/mes</b><span>100 experiencias</span></li>
+          <li><b>Premium · $1,499/mes</b><span>Ilimitadas y con tu logo</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta" id="contacto">
+    <div class="wrap">
+      <span class="kick reveal">Contacto</span>
+      <h2 class="t reveal">¿Qué quieres que la gente <em>viva</em>?</h2>
+      <form class="cform reveal" id="cform" novalidate>
+        <div class="cf2"><label>Nombre<input name="name" required maxlength="80" autocomplete="name"></label>
+          <label>Correo<input name="email" type="email" required maxlength="190" autocomplete="email"></label></div>
+        <div class="cf2"><label>Teléfono (opcional)<input name="phone" type="tel" maxlength="20" autocomplete="tel"></label>
+          <label>Me interesa<select name="tema">
+            <option value="recorrido">Un recorrido virtual 360°</option>
+            <option value="marca">Realidad aumentada para mi marca</option>
+            <option value="evento">Una activación para un evento</option>
+            <option value="escuela">Algo para mi escuela o museo</option>
+            <option value="plataforma">La plataforma (hacerlo yo)</option>
+            <option value="otro">Otra cosa</option>
+          </select></label></div>
+        <label>Cuéntanos tu idea<textarea name="message" rows="4" required maxlength="2000"></textarea></label>
+        <input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="note">Te respondemos por correo. Al enviarlo aceptas nuestro <a href="../privacidad/">aviso de privacidad</a>.</p>
+        <button class="btn sun" type="submit">Enviar</button>
+        <div class="cmsg" id="cmsg" role="status"></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <div><img src="../assets/logo-vorticevr-blanco.png" alt="Vórtice VR"><div>© Vórtice VR</div><a href="mailto:hola@vorticevr.mx">hola@vorticevr.mx</a><a href="https://instagram.com/vorticevr" target="_blank" rel="noopener">Instagram</a></div>
+    <div><h4>Servicios</h4><a href="../recorridos/">Recorridos 360°</a><a href="../realidad-aumentada/">Realidad aumentada</a><a href="../realidad-virtual/">Realidad virtual</a><a href="../educacion/">Educación</a><a href="../talleres/">Talleres</a></div>
+    <div><h4>Comunidad</h4><a href="../explora/">Explora</a><a href="../galerias/">Galerías</a><a href="../biblioteca/">Biblioteca</a><a href="../cursos/">Cursos</a><a href="../crear/">Crear experiencia</a></div>
+    <div><h4>Legal</h4><a href="../privacidad/">Privacidad</a><a href="../terminos/">Términos</a></div>
+  </div>
+</footer>
+
+<div class="prop">Propuesta · no publicada</div>
+
+<script>
+// encabezado sólido al bajar
+const H=document.getElementById("top");
+const solid=()=>H.classList.toggle("solid",scrollY>30); addEventListener("scroll",solid,{passive:true}); solid();
+// Servicios ▾
+const dd=document.querySelector(".dd"), ddb=dd.querySelector("button");
+ddb.addEventListener("click",e=>{ e.stopPropagation(); const on=dd.classList.toggle("on"); ddb.setAttribute("aria-expanded",on); });
+document.addEventListener("click",()=>{ dd.classList.remove("on"); ddb.setAttribute("aria-expanded","false"); });
+// celular
+const bg=document.querySelector(".burger"), mn=document.getElementById("mnav");
+bg.addEventListener("click",()=>{ const on=mn.classList.toggle("on"); bg.setAttribute("aria-expanded",on); bg.textContent=on?"✕":"☰"; H.classList.add("solid"); });
+mn.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{ mn.classList.remove("on"); bg.textContent="☰"; }));
+// aparecer al bajar
+const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }),{threshold:.12});
+document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+// "Cotizar" de cada servicio deja elegido el tema
+const sel=document.querySelector("#cform select[name=tema]");
+document.querySelectorAll("[data-tema]").forEach(a=>a.addEventListener("click",()=>{ sel.value=a.dataset.tema; }));
+// Formulario → /api/contact (el mismo de la portada). El worker solo conoce sus temas; el que se eligió aquí va
+// al inicio del mensaje. Si se aprueba la portada, se agregan estos temas en worker.js.
+const LBL={recorrido:"Recorrido virtual 360°",marca:"Realidad aumentada para mi marca",evento:"Activación para un evento",escuela:"Escuela o museo",plataforma:"La plataforma",otro:"Otra cosa"};
+const TOPIC={recorrido:"proyecto",marca:"proyecto",evento:"proyecto",escuela:"escuela",plataforma:"plataforma",otro:"otro"};
+document.getElementById("cform").addEventListener("submit",async e=>{
+  e.preventDefault(); const f=e.target, m=document.getElementById("cmsg"), b=f.querySelector("button");
+  const d=Object.fromEntries(new FormData(f));
+  if(!d.name.trim()||!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(d.email.trim())||!d.message.trim()){ m.className="cmsg bad"; m.textContent="Escribe tu nombre, un correo válido y tu idea."; return; }
+  const body={name:d.name,email:d.email,phone:d.phone,web:d.web,topic:TOPIC[d.tema]||"otro",message:`[${LBL[d.tema]||"Otra cosa"}]\n${d.message}`};
+  b.disabled=true; m.className="cmsg"; m.textContent="Enviando…";
+  try{ const r=await fetch("../api/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||""); f.reset(); m.className="cmsg ok"; m.textContent="¡Gracias! Te escribimos pronto."; }
+  catch(err){ m.className="cmsg bad"; m.textContent=err.message||"No se pudo enviar. Escríbenos a hola@vorticevr.mx."; }
+  b.disabled=false;
+});
+</script>
+</body>
+</html>
