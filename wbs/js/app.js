@@ -43,7 +43,9 @@ const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 
 // ---------- escena ----------
 const canvas = $("#escena");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+// alpha: la pantalla con YouTube se dibuja como un hueco transparente y el video va detrás del lienzo (youtube.js)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+renderer.setClearColor(0x000000, 1);   // todo lo demás, opaco
 prepararCargador(renderer);   // texturas KTX2 de los modelos: el formato que sirve a esta tarjeta de video
 renderer.setPixelRatio(Math.min(devicePixelRatio, tactil ? 1.6 : 1.5));   // más no se nota y cuesta mucho
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -431,6 +433,7 @@ function tocar(cx, cy) {
       const { m, A, i } = u, D = A.D, k = A.k;
       return verImagen([{ titulo: m.nombre, src: m.vertical, recorte: { cv: A.cv, x: (i % D.c) * D.cw * k, y: Math.floor(i / D.c) * D.ch * k, w: D.cw * k, h: D.ch * k } }], 0, m);
     }
+    if (u.tipo === "pantalla" && u.pt.yt && yt.abrirGrande()) { metricas.clic("pantalla", u.pt.L?.m?.id); return; }   // con su video de YouTube: en grande
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
     if (u.tipo === "agenda") return verAgenda();
     if (u.tipo === "evento") { metricas.clic("pantalla", "evento"); if (yt.abrirGrande()) return; return verGrande({ cv: u.cv, L: { m: null }, evento: true }); }   // como en los locales: la pantalla centrada en grande
@@ -657,19 +660,34 @@ salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) ret
 // el evento del Auditorio o del Escenario que está en curso y trae enlace de YouTube o Facebook (panel → Agenda) se ve en las
 // dos pantallas (js/youtube.js). Se revisa cada 15 s; suena solo dentro de la sala, como el video del evento.
 const yt = crearYoutube({ camara: camera });
-let tYt = 0;
+let tYt = 0, confSala = null, ytPt = null;
+const ytLocal = new Map();   // marca → su evento «en su local» con enlace, en curso (14 dic 2026, César: cada marca pone videos por enlace)
 function conferenciaYT(dt) {
   if ((tYt -= dt) <= 0) {
     tYt = 15;
-    const ahora = Date.now(), e = agendaSummit(MARCAS, EVENTOS).find((e) => e.transmite && e.video && e.t <= ahora && ahora < e.t + e.dura);
-    const info = e && incrustable(e.video);
-    yt.poner(info ? { ...info, titulo: e.titulo } : null);
+    const ahora = Date.now(), lista = agendaSummit(MARCAS, EVENTOS).filter((e) => e.video && e.t <= ahora && ahora < e.t + e.dura);
+    const e = lista.find((e) => e.transmite), info = e && incrustable(e.video);
+    confSala = info ? { ...info, titulo: e.titulo } : null;
     mundo.evento.vivo = info ? { titulo: e.titulo, sub: e.marca ? `Presenta ${e.marca.nombre}` : "Wellness Business Summit" } : null;
     salasPt.forEach((pt) => (pt.conVideo = !!info));   // sin el sonido de prueba del evento: suena el video
+    ytLocal.clear();
+    for (const x of lista) if (!x.transmite && x.marca && /^Local de /.test(x.lugar) && !ytLocal.has(x.marca.id)) { const i = incrustable(x.video); if (i) ytLocal.set(x.marca.id, { ...i, titulo: x.titulo }); }
   }
+  const libre = $("#modal").hidden && !mirador;
   const id = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;
-  const mesh = id && $("#modal").hidden && !mirador ? mundo.evento.pantallas[id] : null;
-  const sonar = yt.grande || (!!id && !sala.video && !vgPt && !miPt && !paginaAbierta());
+  let mesh = null, info = null, pt = null;
+  if (id && confSala) { info = confSala; mesh = libre ? mundo.evento.pantallas[id] : null; }
+  else if (zona?.L?.m && ytLocal.has(zona.L.m.id)) {
+    // en el local de una marca con su evento en vivo: la pantalla que te toca según dónde estás (adentro la principal, en el
+    // portal la de la fachada, en la terraza la suya); el iframe se pega a ella como en el auditorio
+    info = ytLocal.get(zona.L.m.id);
+    const ok = (p) => p.mesh.geometry.parameters?.width && (zona.parte === "terraza" ? p.terraza : zona.parte === "portal" ? p.exterior && !p.terraza : !p.exterior);
+    const c = zona.L.pantallas.filter(ok); pt = c.find((p) => p.variante === 0) || c[0] || null;
+    if (pt && libre) mesh = pt.mesh;
+  }
+  if (ytPt !== pt) { if (ytPt) ytPt.yt = false; ytPt = pt; if (pt) pt.yt = true; }
+  yt.poner(info);
+  const sonar = yt.grande || (!!mesh && !vgPt && !miPt && !paginaAbierta() && (id ? !sala.video : audioActivo === pt));
   yt.cuadro(mesh?.visible ? mesh : null, { sonar, vr: renderer.xr.isPresenting });
 }
 window.silencioPersonas = () => sala.personas || !!vgPt || !!miPt || paginaAbierta();   // con un video en grande no se oye a nadie

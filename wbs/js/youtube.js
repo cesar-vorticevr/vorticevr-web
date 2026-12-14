@@ -58,23 +58,34 @@ export function crearYoutube({ camara }) {
     ifr.src = actual.src;
   }
 
+  // (14 dic 2026, César: la pantalla quedaba encima del personaje y se veía raro) el iframe va DETRÁS del mundo (z-index -1) y la
+  // pantalla 3D se dibuja como un hueco transparente (alfa 0): lo que está delante de ella (tú, la gente, los cojines) la tapa
+  // como en la vida real. El renderer tiene alpha y el pase de color conserva el alfa (luz.js).
+  const HUECO = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending });
+  let perforada = null;
+  function perforar(mesh) {
+    if (perforada === mesh) return;
+    if (perforada) { perforada.material = perforada.userData.matYt; delete perforada.userData.matYt; }
+    perforada = mesh || null;
+    if (perforada) { perforada.userData.matYt = perforada.material; perforada.material = HUECO; }
+  }
   // cada cuadro: mesh = la pantalla de la sala donde estás (o null), sonar = si debe oírse
   function cuadro(mesh, { sonar = false, vr = false } = {}) {
     deseaSonido = !!actual && sonar && (grande || !!mesh);
-    if (!actual || vr || (!mesh && !grande)) { capa.hidden = true; if (actual) sonido(); return; }
+    if (!actual || vr || (!mesh && !grande)) { capa.hidden = true; perforar(null); if (actual) sonido(); return; }
     capa.hidden = false;
-    if (grande) { marco.style.transform = ""; sonido(); return; }
+    if (grande) { perforar(null); marco.style.transform = ""; sonido(); return; }
     const w = mesh.geometry.parameters.width, h = mesh.geometry.parameters.height;
     mesh.getWorldDirection(nor); camara.getWorldDirection(dir);
-    if (nor.dot(dir) > -0.15) { capa.hidden = true; return; }   // de lado o por detrás
+    if (nor.dot(dir) > -0.15) { capa.hidden = true; perforar(null); return; }   // de lado o por detrás
     const r = innerWidth, a = innerHeight, pts = [];
     for (const [ex, ey] of esq) {
       v.set(ex * w, ey * h, 0); mesh.localToWorld(v); v.project(camara);
-      if (v.z > 1 || v.z < -1) { capa.hidden = true; return; }
+      if (v.z > 1 || v.z < -1) { capa.hidden = true; perforar(null); return; }
       pts.push([(v.x + 1) / 2 * r, (1 - v.y) / 2 * a]);
     }
-    const m = homografia(pts); if (!m) { capa.hidden = true; return; }
-    marco.style.transform = m; sonido();
+    const m = homografia(pts); if (!m) { capa.hidden = true; perforar(null); return; }
+    marco.style.transform = m; perforar(mesh); sonido();
   }
   function abrirGrande() { if (!actual) return false; grande = true; capa.classList.add("grande"); capa.hidden = false; marco.style.transform = ""; return true; }
   function cerrarGrande() { grande = false; capa.classList.remove("grande"); }

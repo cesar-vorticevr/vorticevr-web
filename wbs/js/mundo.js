@@ -2991,6 +2991,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
     mt.map = tex; mt.needsUpdate = true;
   }
   function pintarPantalla(pt, t) {
+    if (pt.yt) { pt.vd = null; return; }   // tiene encima el video de YouTube de la marca (app.js, youtube.js)
     const g = pt.g, w = 512, h = 288, m = pt.L.m, v = pt.variante;
     pt.vivo = !!m?.vivo;
     // el set del DJ de la marca (panel, «DJ de la terraza»): la pantalla de la terraza muestra el video que suena en la fiesta

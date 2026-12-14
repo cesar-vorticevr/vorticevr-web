@@ -1133,7 +1133,7 @@ function secAgenda() {
           <label class="campo"><span>Dura (minutos)</span><input type="number" data-k="dur" min="15" max="480" step="15" value="${esc(a.dur || 60)}"></label>
           <label class="campo ancho"><span>Enlace en vivo de YouTube o Facebook (opcional)</span><input type="url" data-k="video" maxlength="300" placeholder="https://youtube.com/live/…" value="${esc(a.video || "")}"></label>
           <button type="button" class="btn sec fino" data-quitar>Quitar</button></li>`).join("") || vacio("Sin eventos.")}</ul>
-        <p class="nota">Al guardar se ordenan por fecha y hora. Auditorio y escenario chico los confirma la organización. Con enlace en vivo, mientras dura el evento la pantalla del Auditorio WBS y la del Escenario Wellness muestran ese video (por ejemplo, tu Google Meet transmitiendo a YouTube; YouTube te da el enlace al programar la transmisión).</p>`;
+        <p class="nota">Al guardar se ordenan por fecha y hora. Auditorio y escenario chico los confirma la organización. Con enlace de YouTube o Facebook, mientras dura el evento ese video sale en las pantallas: en el Auditorio WBS y el Escenario Wellness, o en la pantalla principal de tu local si es «En su local». Sirve un video normal o una transmisión en vivo (por ejemplo, tu Google Meet transmitiendo a YouTube; YouTube te da el enlace al programar la transmisión).</p>`;
       cu.querySelectorAll(".agenda li").forEach((li) => {
         const a = as[+li.dataset.i];
         li.querySelectorAll("[data-k]").forEach((i) => (i.oninput = i.onchange = () => { a[i.dataset.k] = i.value; tocar("agenda"); }));
