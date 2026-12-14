@@ -40,3 +40,20 @@ export function conectarHls(vd, url) {
   }).catch(() => {});
 }
 export function cerrarHls(vd) { vd.cerrado = true; try { vd.hls?.destroy(); } catch {} vd.removeAttribute("src"); vd.load(); }
+
+// La cámara de una marca por Cloudflare Realtime (panel → En vivo → Transmitir con mi cámara; js/rtc.js). Todas las cámaras que
+// ves comparten una sola conexión; cada una se recibe mientras alguna pantalla de su local se ve (mundo.js la suelta al minuto).
+let verConn = null;
+const conexionVer = () => (verConn ||= import("./rtc.js").then((x) => x.conexion()).catch((e) => { verConn = null; throw e; }));
+export function conectarRtc(vd, rtc) {
+  conexionVer().then(async (c) => {
+    if (vd.cerrado) return;
+    const rec = await c.recibir(rtc.pistas.map((pista) => ({ sid: rtc.sid, pista })));
+    if (vd.cerrado) { c.soltar(rec); return; }
+    vd.rtc = { c, rec }; vd.srcObject = new MediaStream(rec.map((x) => x.track)); vd.play().catch(() => {});
+  }).catch(() => { vd.fallo = true; });
+}
+export function cerrarVivo(vd) {
+  if (vd.rtc) { vd.cerrado = true; vd.rtc.c.soltar(vd.rtc.rec); vd.srcObject = null; vd.rtc = null; return; }
+  cerrarHls(vd);
+}

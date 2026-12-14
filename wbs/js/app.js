@@ -27,6 +27,7 @@ import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bi
 import { crearVR } from "./vr.js";
 import { crearVivo } from "./vivo.js";
 import { crearYoutube, incrustable } from "./youtube.js";
+import { crearVoz } from "./voz.js";
 import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe, conPropios } from "./espacios.js";
 const metricas = crearMetricas();
 
@@ -791,9 +792,9 @@ canvas.addEventListener("pointerdown", () => { panelGestos.hidden = true; });
 fotoBoton();
 // Los 4 botones (chat, buzón, ir a y tu personaje) son puntos blancos (13 dic 2026, César: "son muy grandes y distraen"). Al tocar
 // uno crecen todos y se quedan 30 s; si estás usando algo (una ventana, el chat, tu menú) siguen grandes hasta que lo cierres.
-const HUD = "#chat-btn, #buzon, #ir, #expresar";
+const HUD = "#voz-btn, #chat-btn, #buzon, #ir, #expresar";
 let hudHasta = 0;
-const hudEnUso = () => !$("#modal").hidden || !panelGestos.hidden || $(".chat-panel")?.hidden === false;
+const hudEnUso = () => !$("#modal").hidden || !panelGestos.hidden || $(".chat-panel")?.hidden === false || $(".voz-panel")?.hidden === false;
 function hudAbrir() { hudHasta = performance.now() + 30000; document.body.classList.remove("hud-mini"); }
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.(HUD)) return;
@@ -1300,6 +1301,11 @@ const recepcion = crearRecepcion({ metricas, MARCAS, dev: prueba && params.has("
 if (/marca=/.test(location.hash)) trasCerrar = () => recepcion.iniciar(); else recepcion.iniciar();
 // chats en vivo: el de toda la isla y el de los auditorios (js/chat.js)
 var chatIsla = crearChat({ esc, aviso, metricas, entrar: (cb) => buzon.entrar(cb), uid: () => metricas.uid });
+// voz por salas con Cloudflare Realtime (js/voz.js): la sala es el lugar donde estás (cada local, cada piso, el auditorio…)
+const voz = crearVoz({ esc, aviso, metricas, entrar: (cb) => buzon.entrar(cb),
+  sesion: () => { try { const s = JSON.parse(localStorage.getItem("vvr-sesion") || "null"); return s?.token ? s : null; } catch { return null; } },
+  sala: () => { const Lz = zona?.L, M = Lz?.gran ? Lz.gran.m : Lz?.m;
+    return { clave: Lz && M ? (Lz.gran ? `gran:${M.id}:${Lz.piso}` : `local:${M.id}`) : `zona:${String(zona?.id || "isla").replace(/[^\w.-]/g, "")}`, nombre: zona?.nombre || "el Summit" }; } });
 chatIsla.sala(zona?.id === "auditorio" || zona?.id === "escenario");
 
 const PREGUNTAS = [
@@ -1721,6 +1727,7 @@ function cuadro(ahora) {
   if (aro.visible) aro.rotation.z += dt * 2;
   sonidos(dt);
   conferenciaYT(dt);
+  voz.update(dt);
   // (13 dic 2026) las posiciones de los ~5 mil objetos se calculan una vez por cuadro: con la sombra de contacto la escena se
   // dibuja dos veces y three las recalculaba en cada pase (~2 ms cada vez)
   scene.matrixWorldAutoUpdate = true; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;

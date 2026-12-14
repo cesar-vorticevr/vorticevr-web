@@ -20,7 +20,7 @@ import { crearMirador, nivelMirador, bloqueaMirador, MIRADOR } from "./mirador.j
 import { mata, lavanda, copa, mallaBarro, matBarro, guia, flor, cojin as cojinGeo } from "./follaje.js";
 import { texBanderola, alfaBanderola, texViga, texMedallon } from "./marca-evento.js";
 import { clone as clonarEsqueleto } from "three/addons/utils/SkeletonUtils.js";
-import { conectarHls, cerrarHls } from "./vivo.js";
+import { conectarHls, conectarRtc, cerrarVivo } from "./vivo.js";
 
 // La tienda: la caja de adentro (muros, nichos, pantalla del fondo; interior.js). P y hP: la puerta.
 export const TIPOS = {
@@ -2951,12 +2951,14 @@ vec4 pasto(sampler2D m, vec2 uv) {
     return vd;
   }
   // transmisión en vivo de la marca (js/vivo.js): un <video> por transmisión, con HLS; si nadie la ve en un minuto se cierra
-  function videoVivo(url) {
+  // (14 dic 2026) o la cámara desde el panel por Cloudflare Realtime (v.rtc: sesión y pistas; conectarRtc en vivo.js)
+  function videoVivo(v) {
+    const url = v.hls || "rtc:" + v.rtc?.sid;
     let vd = vidMarca.get("vivo:" + url);
     if (!vd) {
       vd = document.createElement("video"); Object.assign(vd, { muted: true, playsInline: true, autoplay: true, crossOrigin: "anonymous" });
       vd.setAttribute("playsinline", ""); vd.visto = performance.now(); vd.suena = 0; vd.vivo = true; vidMarca.set("vivo:" + url, vd);
-      conectarHls(vd, url);
+      if (v.rtc) conectarRtc(vd, v.rtc); else conectarHls(vd, url);
     }
     return vd;
   }
@@ -2964,7 +2966,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
     const ahora = performance.now();
     vidMarca.forEach((vd, k) => {
       vd.muted = ahora > vd.suena; if (ahora - vd.visto > 3000 && !vd.paused) vd.pause();
-      if (vd.vivo && ahora - vd.visto > 60000) { cerrarHls(vd); vidMarca.delete(k); }
+      if (vd.vivo && ahora - vd.visto > 60000) { cerrarVivo(vd); vidMarca.delete(k); }
     });
   }
   // el letrero rojo de «En vivo» y el título de la transmisión, encima del cuadro
@@ -3001,7 +3003,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
     if (m?.vivo) {
       usarMapa(pt, pt.tex); pt.vd = null;
       // la marca está transmitiendo: todas las pantallas de su local muestran la transmisión
-      const vd = videoVivo(m.vivo.hls), ahora = performance.now();
+      const vd = videoVivo(m.vivo), ahora = performance.now();
       vd.visto = ahora; if (pt.sonando) { vd.suena = ahora + 600; vd.muted = false; vd.volume = pt.exterior ? 0.6 : 1; }
       if (vd.paused) vd.play().catch(() => {});
       pt.conVideo = true; pt.fase = 0;

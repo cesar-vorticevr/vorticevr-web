@@ -467,3 +467,10 @@ textarea { resize: vertical; min-height: 80px; }
 .ley.pendiente { background: transparent; border: 2px dashed #e0943a; margin-left: 8px; }
 .esp-sols { margin: 6px 0; } .esp-sols a { color: inherit; text-decoration: none; } .esp-sols b { font-size: 1.05rem; } .esp-sols em { color: #b56b16; font-style: normal; font-weight: 600; }
 .resumen-sols .bloque { margin-top: 10px; }
+
+/* Transmitir con mi cámara (14 dic 2026) */
+.cam-sec h3 { margin: 0 0 4px; }
+.cam-vista { width: 100%; max-width: 640px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: #111; display: block; }
+.cam-vista[hidden] { display: none; }
+.vivo-obs { margin-top: 18px; }
+.vivo-obs > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }

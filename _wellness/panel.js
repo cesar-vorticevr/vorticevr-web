@@ -14,6 +14,7 @@
 // Métricas (wc_ev): las manda la isla (js/metricas.js) en lotes. Contactos (wc_contactos): a qué marcas les llegó la tarjeta de
 // cada cuenta; la marca solo los ve mientras el visitante tenga el permiso prendido (wc_tarjetas.permiso).
 // Archivos de las marcas en R2: wbs/<espacio>/<nombre>, servidos en /api/wellness/archivo/<espacio>/<nombre> (con Range).
+import { rtcListo } from "./rtc.js";
 import { BUZONES } from "./buzon.js";
 
 const ESPACIOS = new Set([...BUZONES].filter((b) => b !== "summit"));
@@ -43,6 +44,9 @@ async function migrar(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS wc_miembros_email ON wc_miembros (email)"),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS wc_solicitudes (id INTEGER PRIMARY KEY AUTOINCREMENT, marca TEXT NOT NULL, paquete TEXT, espacio TEXT, mensaje TEXT, email TEXT, user_id INTEGER,
       at INTEGER, estado TEXT DEFAULT 'pendiente', terminos INTEGER, resuelto_por TEXT, resuelto_at INTEGER, nota TEXT)`),
+    // la cámara del local por Cloudflare Realtime (_wellness/rtc.js): quién transmite y con qué pistas; vive mientras el panel avisa
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_camara (espacio TEXT PRIMARY KEY, sid TEXT NOT NULL, pistas TEXT, titulo TEXT, desde INTEGER, at INTEGER, por TEXT)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_rtc_ses (sid TEXT PRIMARY KEY, user_id INTEGER, ip TEXT, at INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_vivo (espacio TEXT PRIMARY KEY, uid TEXT NOT NULL, rtmps TEXT, clave TEXT, titulo TEXT, estado TEXT, desde INTEGER, revisado INTEGER, por TEXT, at INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_contactos (espacio TEXT NOT NULL, user_id INTEGER NOT NULL, primera INTEGER, ultima INTEGER, veces INTEGER DEFAULT 1, producto TEXT, origen TEXT, PRIMARY KEY (espacio, user_id))"),
   ]);
@@ -107,6 +111,7 @@ export function limpiarContenido(d = {}) {
 // en su local?... sí, constrúyela"). Cloudflare Stream: cada espacio tiene su entrada en vivo (live input); la marca transmite con
 // RTMPS desde OBS o una app del celular y la isla la ve por HLS. Secretos: STREAM_ACCOUNT_ID y STREAM_API_TOKEN (permiso Stream:Edit);
 // STREAM_CUSTOMER_CODE opcional (el subdominio customer-<code>.cloudflarestream.com). Sin ellos y con DEV_CODES se simula.
+const CAMARA_VIVA = 30e3;   // sin aviso del panel en 30 s, la cámara se da por apagada
 const VIVO_CADA = 20e3;   // cada cuánto se pregunta a Stream si una entrada está conectada
 const streamListo = (env) => !!(env.STREAM_ACCOUNT_ID && env.STREAM_API_TOKEN);
 const streamSimulado = (env) => !streamListo(env) && !!env.DEV_CODES;
@@ -168,6 +173,9 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   if (path === "/api/wellness/vivo" && M === "GET") {
     const vivo = {};
     for (const r of await enVivo(env)) if (r.estado === "vivo") vivo[r.espacio] = { hls: r.uid.startsWith("prueba-") ? HLS_PRUEBA : hlsDe(env, r.uid), titulo: r.titulo || "", desde: r.desde || null };
+    // la cámara desde el panel (Cloudflare Realtime) le gana a Stream: está al aire mientras el panel avisa (cada 10 s)
+    const { results: cams } = await env.DB.prepare("SELECT * FROM wc_camara WHERE at > ?").bind(Date.now() - CAMARA_VIVA).all();
+    for (const c of cams) { let p = []; try { p = JSON.parse(c.pistas || "[]"); } catch {} vivo[c.espacio] = { rtc: { sid: c.sid, pistas: p }, titulo: c.titulo || "", desde: c.desde || null }; }
     return new Response(JSON.stringify({ vivo }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=10" } });
   }
   // ---------- público: qué espacios están ocupados (página «Expón tu marca», Aurora) ----------
@@ -539,6 +547,25 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
       ]);
       await anotar(esp, "espacio_asignar", { nombre, email: e, antes: antes?.data || null });
       return json({ ok: true });
+    }
+    // transmitir con la cámara desde el panel (Cloudflare Realtime, _wellness/rtc.js): el panel publica sus pistas en el SFU y
+    // aquí las anuncia; repite el aviso cada 10 s mientras transmite. DELETE la apaga.
+    if (resto === "/camara") {
+      if (M === "GET") { const c = await env.DB.prepare("SELECT titulo, desde, at FROM wc_camara WHERE espacio = ?").bind(esp).first(); return json({ activo: rtcListo(env), puedeAdmin, alAire: !!c && c.at > Date.now() - CAMARA_VIVA, titulo: c?.titulo || "" }); }
+      if (!puedeAdmin) return json({ error: "Solo los administradores del espacio transmiten." }, 403);
+      if (M === "DELETE") { const c = await env.DB.prepare("DELETE FROM wc_camara WHERE espacio = ? RETURNING espacio").bind(esp).first(); if (c) await anotar(esp, "camara_fin", {}); return json({ ok: true }); }
+      if (M === "POST") {
+        if (!rtcListo(env)) return json({ error: "La cámara en vivo todavía no está activada en el Summit. Avísale a los organizadores." }, 503);
+        const b = await request.json().catch(() => ({}));
+        const sid = String(b.sid || ""), pistas = (Array.isArray(b.pistas) ? b.pistas : []).filter((p) => /^[\w-]{1,60}$/.test(p)).slice(0, 2);
+        const s = await env.DB.prepare("SELECT user_id FROM wc_rtc_ses WHERE sid = ?").bind(sid).first();
+        if (!s || s.user_id !== me.id || !pistas.length) return json({ error: "Esa conexión no es tuya." }, 403);
+        const antes = await env.DB.prepare("SELECT sid, desde FROM wc_camara WHERE espacio = ?").bind(esp).first(), ahora = Date.now();
+        const nueva = !antes || antes.sid !== sid;
+        await env.DB.prepare("INSERT OR REPLACE INTO wc_camara (espacio, sid, pistas, titulo, desde, at, por) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(esp, sid, JSON.stringify(pistas), txt(b.titulo, 80), nueva ? ahora : antes.desde, ahora, email).run();
+        if (nueva) await anotar(esp, "camara_inicio", { titulo: txt(b.titulo, 80) });
+        return json({ ok: true });
+      }
     }
     // transmitir en vivo: la entrada del espacio (liga y clave para OBS o el celular) y si está al aire
     if (resto === "/vivo" || resto === "/vivo/simular") {

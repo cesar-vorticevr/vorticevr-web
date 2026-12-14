@@ -13,6 +13,7 @@ import { mensajesApi } from "./_mensajes/api.js";
 import { buzonApi } from "./_wellness/buzon.js";
 import { salaApi } from "./_wellness/sala.js";
 import { panelApi } from "./_wellness/panel.js";
+import { rtcApi } from "./_wellness/rtc.js";
 import { pantallaApi, pantallaLimpieza } from "./_pantalla/api.js";
 import { cabinaApi, cabinaLimpieza } from "./_cabina/api.js";
 import { librosApi, librosWebhook, cleanLibro, publicLibro, lockedMediaOk, newBookId, LIBRO } from "./_libros/api.js";
@@ -753,6 +754,7 @@ async function api(request, env, ctx, url) {
   { const r = await mensajesApi(request, env, ctx, url, path, me, { json, limit, isAdmin, avatarUrl }); if (r) return r; }   // messages between accounts (_mensajes/api.js)
   { const r = await buzonApi(request, env, ctx, url, path, me, { json, limit, isAdmin }); if (r) return r; }   // buzón del Wellness Business Summit (_wellness/buzon.js)
   { const r = await salaApi(request, env, ctx, url, path, me, { json, limit, isAdmin }); if (r) return r; }   // chats en vivo del Wellness Business Summit (_wellness/sala.js)
+  { const r = await rtcApi(request, env, ctx, url, path, me, { json, limit, isAdmin }); if (r) return r; }   // voz y cámara en vivo por Cloudflare Realtime (_wellness/rtc.js)
   { const r = await panelApi(request, env, ctx, url, path, me, { json, limit, isAdmin, sendMail }); if (r) return r; }   // panel de marcas, métricas y contactos del Wellness Business Summit (_wellness/panel.js)
   if (path === "/api/logout" && M === "POST") {
     const t = bearer(request); if (t) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(await sha256hex(t)).run();

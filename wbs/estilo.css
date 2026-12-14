@@ -1011,3 +1011,33 @@ a.bv-op { text-decoration: none; }
 .yt-capa.grande .yt-marco { left: 50%; top: 50%; width: min(94vw, 150vh); height: auto; aspect-ratio: 16 / 9; transform: translate(-50%, -50%); border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--oro), 0 20px 60px rgba(0, 0, 0, .5); }
 .yt-capa.grande iframe { pointer-events: auto; }
 .yt-capa.grande .yt-cerrar { display: grid; place-items: center; position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; width: 46px; height: 46px; border-radius: 50%; font-size: 1.6rem; color: #fffaf0; background: rgba(255, 246, 226, .18); border: 1px solid rgba(255, 222, 150, .85); backdrop-filter: blur(8px); cursor: pointer; }
+
+/* Voz por salas (14 dic 2026, js/voz.js): un punto más, arriba del chat; dorado si estás en la voz y con un punto verde si tu
+   micrófono está prendido. Su panel flota como el del chat */
+.voz-btn { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 276px); }
+.en-local .voz-btn { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 408px); }
+@media (pointer: fine) { .en-local .voz-btn { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 356px); } }
+.hud-mini .voz-btn { bottom: calc(var(--hb) + 138px); }
+.voz-btn.activo { background: linear-gradient(170deg, #f6e7c4, #e8cf96); }
+.voz-btn.mic::before { content: ""; position: absolute; left: 5px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: #3fbf6f; box-shadow: 0 0 0 2px #fffaf0; }
+.hud-mini .voz-btn.activo::after { background: #f0cf86; }
+.voz-panel { position: fixed; z-index: 14; right: 90px; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 140px); width: min(330px, calc(100vw - 110px)); max-height: 60vh; overflow-y: auto;
+  display: grid; gap: 10px; border-radius: 22px; padding: 12px 14px 14px; background: rgba(255, 250, 240, .92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(201, 162, 90, .55); box-shadow: 0 16px 40px rgba(40, 28, 10, .28); animation: sube2 .2s ease-out; }
+.voz-panel[hidden] { display: none; }
+.voz-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.voz-cab b { font-family: Cinzel, serif; font-weight: 600; font-size: .9rem; letter-spacing: .04em; color: #3b2a12; }
+.voz-cab small { font-family: Jost, sans-serif; font-weight: 500; color: var(--suave); }
+.voz-sub, .voz-nota { margin: 0; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1rem; color: #7a5c28; }
+.voz-nota { font-size: .92rem; color: var(--suave); }
+.voz-gente { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.voz-gente li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: #fff; border: 1px solid rgba(201, 162, 90, .25); font-size: .92rem; }
+.voz-gente li i { width: 9px; height: 9px; border-radius: 50%; background: #d9cdb8; transition: background .15s, box-shadow .15s; }
+.voz-gente li.habla i { background: #3fbf6f; box-shadow: 0 0 0 4px rgba(63, 191, 111, .25); }
+.voz-gente li.yo { font-weight: 600; }
+.voz-gente small { color: var(--suave); }
+.voz-acc { display: flex; gap: 8px; flex-wrap: wrap; }
+.voz-acc .btn, .voz-unir { flex: 1; min-height: 42px; }
+.en-mirador .voz-btn { display: none; }
+.inmersivo:not(.despierto) .voz-btn, .inmersivo:not(.despierto) .voz-panel { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (max-width: 560px) { .voz-panel { right: 70px; width: calc(100vw - 86px); } }

@@ -1238,7 +1238,74 @@ async function informesEspacio(c) {
 // ---------- Contactos ----------
 // ---------- En vivo (13 dic 2026): la marca transmite desde OBS o una app del celular a su liga y clave; mientras está al aire, las
 // pantallas de su local en la isla muestran la transmisión con «En vivo». La clave solo la ven los administradores del espacio ----------
+// ---------- En vivo: la cámara desde el panel (14 dic 2026, César: "lo más fácil para todos") con Cloudflare Realtime (js/rtc.js).
+// La marca prende su cámara aquí y sale en las pantallas de su local con 1 o 2 segundos de retraso, sin OBS ni claves. Sigue al
+// aire aunque cambies de pestaña del panel (mientras no cierres esta página); avisa al servidor cada 10 s.
+const cam = { estado: "apagada", stream: null, c: null, timer: 0, esp: null, titulo: "", desde: 0 };
+addEventListener("beforeunload", (e) => { if (cam.estado === "vivo") { e.preventDefault(); e.returnValue = ""; } });
 async function enVivo(c) {
+  c.innerHTML = `<section class="vivo cam-sec"></section>
+    <details class="vivo-obs"><summary>Transmitir con OBS o con una app del celular (avanzado)</summary><div></div></details>`;
+  camaraLocal(c.querySelector(".cam-sec"));
+  enVivoObs(c.querySelector(".vivo-obs > div"));
+}
+async function camaraLocal(c) {
+  const v = vuelta, ruta = `wellness/panel/espacios/${encodeURIComponent(E.id)}/camara`;
+  c.innerHTML = cargando();
+  let r; try { r = await api(ruta); } catch (x) { if (v === vuelta) fallo(x, c); return; }
+  if (v !== vuelta) return;
+  const otro = cam.estado !== "apagada" && cam.esp !== E.id;
+  function pintar() {
+    if (!r.activo) { c.innerHTML = `<h3>Transmitir con mi cámara</h3><p class="cinta">La cámara en vivo todavía no está activada en el Summit. Cuando los organizadores la activen, aquí podrás transmitir con un botón.</p>`; return; }
+    if (!r.puedeAdmin) { c.innerHTML = `<h3>Transmitir con mi cámara</h3><p class="nota">${r.alAire ? "Tu local está en vivo ahora." : "Un administrador del espacio puede transmitir desde aquí."}</p>`; return; }
+    if (otro) { c.innerHTML = `<h3>Transmitir con mi cámara</h3><p class="cinta">Estás transmitiendo en otro espacio. Termina esa transmisión para transmitir aquí.</p>`; return; }
+    const al = cam.estado === "vivo";
+    c.innerHTML = `<h3>Transmitir con mi cámara</h3>
+      <div class="vivo-estado ${al ? "al-aire" : ""}"><i aria-hidden="true"></i><div><b>${al ? "Estás en vivo" : cam.estado === "conectando" ? "Conectando…" : "Fuera del aire"}</b>
+        <small>${al ? `Desde las ${new Date(cam.desde).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })} · Las pantallas de tu local muestran tu cámara. No cierres esta página.` : "Tu cámara y tu micrófono salen en las pantallas de tu local, con uno o dos segundos de retraso. Sin programas ni claves."}</small></div></div>
+      <video class="cam-vista" autoplay muted playsinline ${cam.stream ? "" : "hidden"}></video>
+      <label class="campo"><span>Título <small>opcional</small></span><input id="cam-titulo" maxlength="80" value="${esc(cam.titulo || r.titulo || "")}" placeholder="Ej. Cata de cacao en vivo" ${al ? "disabled" : ""}></label>
+      <p class="acciones-fila">${!cam.stream ? `<button class="btn" data-prender>Prender mi cámara</button>`
+        : al ? `<button class="btn peligro" data-terminar>Terminar la transmisión</button>`
+        : `<button class="btn" data-transmitir ${cam.estado === "conectando" ? "disabled" : ""}>Transmitir a mi local</button><button class="btn sec" data-apagar>Apagar la cámara</button>`}</p>
+      <p class="nota">Mejor con buena luz, wifi y la cámara en horizontal. Para que la gente sepa a qué hora, ponla en <a href="#espacio=${esc(encodeURIComponent(E.id))}&t=contenido">Contenido → Agenda</a>.</p>`;
+    const vd = c.querySelector(".cam-vista"); if (cam.stream) vd.srcObject = cam.stream;
+    c.querySelector("[data-prender]")?.addEventListener("click", prender);
+    c.querySelector("[data-apagar]")?.addEventListener("click", () => { apagar(); pintar(); });
+    c.querySelector("[data-transmitir]")?.addEventListener("click", transmitir);
+    c.querySelector("[data-terminar]")?.addEventListener("click", () => { if (confirm("¿Terminar la transmisión? Tu local deja de estar en vivo.")) terminar(); });
+  }
+  async function prender() {
+    try { cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (x) { aviso(x?.name === "NotAllowedError" ? "Da permiso a la cámara y al micrófono en tu navegador para transmitir." : "No se encontró una cámara.", "malo"); return; }
+    cam.esp = E.id; pintar();
+  }
+  function apagar() { cam.stream?.getTracks().forEach((t) => t.stop()); cam.stream = null; if (cam.estado !== "vivo") cam.esp = null; }
+  async function avisar() { await api(ruta, { sid: cam.c.sid, pistas: cam.pistas, titulo: cam.titulo }); }
+  async function transmitir() {
+    cam.titulo = c.querySelector("#cam-titulo").value.trim(); cam.estado = "conectando"; pintar();
+    try {
+      const { conexion } = await import("../js/rtc.js");
+      cam.c = await conexion();
+      const pistas = [cam.stream.getVideoTracks()[0], cam.stream.getAudioTracks()[0]].filter(Boolean), id = Math.random().toString(36).slice(2, 10);
+      cam.pistas = pistas.map((t) => `cam-${t.kind === "video" ? "v" : "a"}-${id}`);
+      await cam.c.publicar(pistas, cam.pistas);
+      await avisar();
+      cam.estado = "vivo"; cam.desde = Date.now(); cam.esp = E.id;
+      cam.timer = setInterval(() => avisar().catch(() => {}), 10000);
+      aviso("Estás en vivo en tu local.");
+    } catch (x) { cam.c?.cerrar(); cam.c = null; cam.estado = "apagada"; aviso(x.message || "No se pudo transmitir.", "malo"); }
+    pintar();
+  }
+  async function terminar() {
+    clearInterval(cam.timer); cam.timer = 0;
+    await api(ruta, undefined, "DELETE").catch(() => {});
+    cam.c?.cerrar(); cam.c = null; cam.estado = "apagada"; apagar(); cam.esp = null;
+    aviso("Transmisión terminada."); pintar();
+  }
+  pintar();
+}
+async function enVivoObs(c) {
   const v = vuelta, ruta = `wellness/panel/espacios/${encodeURIComponent(E.id)}/vivo`;
   c.innerHTML = cargando();
   let r;
@@ -1271,7 +1338,7 @@ async function enVivo(c) {
           </ol></details>
         <p class="acciones-fila"><button class="btn sec fino" data-nueva>Cambiar la clave</button><button class="btn sec fino peligro" data-borrar>Borrar la transmisión</button></p>` : ""}`}
     </section>`;
-    c.querySelector("[data-act]").onclick = () => enVivo(c);
+    c.querySelector("[data-act]").onclick = () => enVivoObs(c);
     c.querySelectorAll("[data-copiar]").forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); copiar(b.dataset.copiar, b); }));
     const ver = c.querySelector("[data-ver]"); if (ver) ver.onclick = (ev) => { ev.preventDefault(); const i = c.querySelector("#vivo-clave"); i.type = i.type === "password" ? "text" : "password"; ver.textContent = i.type === "password" ? "Ver" : "Ocultar"; };
     const accion = async (b, cuerpo, metodo, msj) => { b.disabled = true; try { const x = await api(ruta, cuerpo, metodo); if (x.entrada !== undefined) r.entrada = x.entrada; if (metodo === "DELETE") r.entrada = null; if (msj) aviso(msj); pintar(); } catch (x) { fallo(x); aviso(x.message, "malo"); b.disabled = false; } };
@@ -1279,7 +1346,7 @@ async function enVivo(c) {
     const tit = c.querySelector("[data-titulo]"); if (tit) tit.onclick = (ev) => { ev.preventDefault(); accion(tit, { accion: "titulo", titulo: c.querySelector("#vivo-titulo").value }, null, "Título guardado."); };
     const nueva = c.querySelector("[data-nueva]"); if (nueva) nueva.onclick = () => { if (confirm("¿Cambiar la clave? La anterior deja de servir y tendrás que poner la nueva en OBS o en tu app.")) accion(nueva, { accion: "crear" }, null, "Clave nueva lista."); };
     const borrar = c.querySelector("[data-borrar]"); if (borrar) borrar.onclick = () => { if (confirm("¿Borrar la transmisión? La liga y la clave dejan de servir.")) accion(borrar, undefined, "DELETE", "Transmisión borrada."); };
-    const sim = c.querySelector("[data-sim]"); if (sim) sim.onclick = async () => { sim.disabled = true; try { await api(ruta + "/simular", { on: !al }); enVivo(c); } catch (x) { aviso(x.message, "malo"); } };
+    const sim = c.querySelector("[data-sim]"); if (sim) sim.onclick = async () => { sim.disabled = true; try { await api(ruta + "/simular", { on: !al }); enVivoObs(c); } catch (x) { aviso(x.message, "malo"); } };
   }
   pintar();
 }
