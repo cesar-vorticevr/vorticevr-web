@@ -1168,7 +1168,7 @@ const PANT_SUMMIT = [["ambas", "Auditorio y Escenario"], ["auditorio", "Auditori
 const esPropio = (u) => /^\/api\/wellness\/archivo\//.test(u || "");
 const ahoraMx = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { fecha: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
 // ¿está al aire? (mismo cálculo que la isla, js/programa.js; también lo que empezó ayer y sigue después de medianoche)
-function alAire(e) {
+function alAire(e) {   // (ya no se usa: ver estadoAhora)
   const { fecha, min } = ahoraMx(), [h, m] = (e.hora || "0:0").split(":").map(Number), ini = h * 60 + m, ayer = masDias(fecha, -1);
   const hoyToca = !e.fecha || e.fecha === fecha, ayerToca = !e.fecha || e.fecha === ayer;
   return (hoyToca && min >= ini && min < ini + (+e.dur || 0)) || (ayerToca && min + 1440 < ini + (+e.dur || 0));
@@ -1236,6 +1236,17 @@ function agendaPrograma(lista, pantallas, dia) {
   </div>`;
 }
 // cuánto dura un video subido (en segundos), con caché
+// ahora mismo, por renglón: al aire (se ve en al menos una pantalla) o tapado por otro que empezó después y hasta qué hora
+// (14 dic 2026, César: "están las dos al aire pero solo se ve 1": en una pantalla se ve uno a la vez)
+function estadoAhora(lista, pantallas) {
+  const reales = pantallas.map(([v]) => v).filter((v) => !GRUPO[v]), { fecha, min } = ahoraMx(), est = {};
+  for (const b of bloquesDia(lista, fecha, reales)) {
+    if (!b.e.fuente || !(b.a <= min && min < b.b)) continue;
+    const c = b.tapa.find(([c0, c1]) => c0 <= min && min < c1), x = (est[b.i] ||= { vivo: false, tapa: null });
+    if (!c) x.vivo = true; else if (!x.tapa) x.tapa = { otro: c[2], hasta: c[1], fin: b.b };
+  }
+  return est;
+}
 const durVideos = new Map();
 function durVideo(u) {
   if (!durVideos.has(u)) durVideos.set(u, new Promise((ok) => { const v = document.createElement("video"); v.preload = "metadata"; v.muted = true; v.onloadedmetadata = () => ok(isFinite(v.duration) ? v.duration : 0); v.onerror = () => ok(0); v.src = u; }));
@@ -1252,11 +1263,12 @@ function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, r
     cu.querySelectorAll("[data-diaag]").forEach((b) => (b.onclick = () => { cu._dia = b.dataset.diaag; pintarAg(); }));
     cu.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => { const li = cu.querySelector(`.programa li[data-i="${b.dataset.ir}"]`); if (!li) return; li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.remove("resalta"); void li.offsetWidth; li.classList.add("resalta"); }));
   }
+  const ahoraEst = estadoAhora(lista, pantallas), titulo = (e) => e.titulo || (esPropio(e.fuente) ? "Video subido" : "Enlace");
   cu.innerHTML = `<div class="pg-ag"></div><div class="barra-herr"><span class="nota">${lista.length} de 60</span>${lista.length < 60 ? `<button type="button" class="btn sec fino" data-mas>Agregar a la programación</button>` : ""}</div>
     <ul class="programa">${lista.map((e, i) => {
-      const enlace = e.fuente && !esPropio(e.fuente), tipo = e._tipo || (enlace ? "enlace" : "video"), vivo = alAire(e) && e.fuente;
+      const enlace = e.fuente && !esPropio(e.fuente), tipo = e._tipo || (enlace ? "enlace" : "video"), st = ahoraEst[i], vivo = st?.vivo, tapado = st && !st.vivo && st.tapa;
       return `<li data-i="${i}" class="${vivo ? "al-aire" : ""}">
-        ${vivo ? `<span class="pg-vivo">Al aire ahora</span>` : ""}
+        ${vivo ? `<span class="pg-vivo">Al aire ahora</span>` : tapado ? `<span class="pg-vivo tapado">Tapado ahora por «${esc(titulo(tapado.otro.e))}» · ${tapado.hasta < tapado.fin ? `regresa a las ${hhmm(tapado.hasta)}` : "ya no regresa hoy"}</span>` : ""}
         <label class="campo"><span>Día</span><select data-dia><option value=""${!e.fecha ? " selected" : ""}>Todos los días</option><option value="fecha"${e.fecha ? " selected" : ""}>Un día</option></select></label>
         ${e.fecha ? `<label class="campo"><span>Fecha</span><input type="date" data-k="fecha" value="${esc(e.fecha)}"></label>` : ""}
         <label class="campo"><span>Hora de México</span><input type="time" data-k="hora" value="${esc(e.hora)}" step="60"></label>

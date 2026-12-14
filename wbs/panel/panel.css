@@ -510,3 +510,4 @@ textarea { resize: vertical; min-height: 80px; }
 @media (max-width: 600px) { .pg-fila { grid-template-columns: 78px 1fr; } }
 .pg-dias .chip { border: 1px solid #e6dccb; background: #fff; padding: 5px 12px; font: inherit; font-size: .8rem; cursor: pointer; text-transform: capitalize; }
 .pg-dias .chip.activo { background: #c9a25a; border-color: #c9a25a; color: #fff; }
+.pg-vivo.tapado { background: #e07a2a; letter-spacing: 0; font-weight: 600; }
