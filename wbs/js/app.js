@@ -1564,7 +1564,7 @@ function htmlHoy() {
   const todos = agendaSummit(MARCAS, EVENTOS), sig = todos[0], hoy = todos.filter((e) => e.diaMx === "Hoy" && e !== sig);
   const fila = (e) => `<div class="ag-ev${e.vivo ? " vivo" : ""}"><div class="ag-hora"><b>${esc(e.horaMx)}</b>${e.vivo ? "<small class=\"ag-vivo\">En vivo</small>" : ""}${e.tuHora ? `<small>${esc(e.tuHora)} tu hora</small>` : ""}</div><div class="ag-txt"><b>${esc(e.titulo)}</b><span>${e.marca ? `Presenta ${esc(e.marca.nombre)} · ` : ""}${esc(e.lugarTxt)}</span></div>${btnAgendar(e, "mini")}</div>`;
   return `${sig ? `<p class="hoy-ya">${sig.vivo ? "Ahora mismo, en vivo" : `Lo que sigue · ${esc(sig.diaMx)}, ${esc(sig.horaMx)} hora de México`}</p><div class="ag-lista">${fila(sig)}</div>` : ""}
-    ${hoy.length ? `<p class="hoy-ya">Más tarde, hoy</p><div class="ag-lista">${hoy.map(fila).join("")}</div>` : sig?.diaMx === "Hoy" ? "" : `<p>Hoy ya no hay más eventos. Mañana seguimos.</p>`}
+    ${hoy.length ? `<p class="hoy-ya">Más tarde, hoy</p><div class="ag-lista">${hoy.map(fila).join("")}</div>` : sig?.diaMx === "Hoy" ? "" : sig ? `<p>Hoy ya no hay más eventos.</p>` : `<p>Pronto anunciaremos los siguientes eventos.</p>`}
     <p>Y dos veces al día, a las <b>4:20</b>, el milagro del árbol.</p>
     <div class="acciones"><button class="btn" data-agenda>Ver toda la agenda</button></div>`;
 }

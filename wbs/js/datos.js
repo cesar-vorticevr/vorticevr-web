@@ -6,10 +6,10 @@ import { paraAgenda } from "./programa.js";
 // Eventos programados de EJEMPLO (todos los días, hora de México). Las anfitrionas los anuncian.
 export const EVENTOS = [
   // hora de México; marca: quién presenta (id de MARCAS). Lo del auditorio se transmite igual en el escenario chico.
-  { h: 10, titulo: "Meditación guiada", lugar: "Escenario chico", marca: "yoga" },
-  { h: 13, titulo: "Charla: rituales de bienestar", lugar: "Auditorio", marca: "selva" },
-  { h: 18, titulo: "Sound bath al atardecer", lugar: "Escenario chico", marca: "eco" },
-  { h: 20.5, titulo: "Concierto bajo las estrellas", lugar: "Auditorio", marca: "luna" },
+  { h: 10, titulo: "Meditación guiada", lugar: "Escenario chico", marca: "yoga", ejemplo: true },
+  { h: 13, titulo: "Charla: rituales de bienestar", lugar: "Auditorio", marca: "selva", ejemplo: true },
+  { h: 18, titulo: "Sound bath al atardecer", lugar: "Escenario chico", marca: "eco", ejemplo: true },
+  { h: 20.5, titulo: "Concierto bajo las estrellas", lugar: "Auditorio", marca: "luna", ejemplo: true },
 ];
 
 // Fiestas con DJ en las terrazas de las marcas (13 dic 2026, César: "en algunas terrazas puedan programar al DJ para que haga fiesta").
@@ -152,7 +152,7 @@ export const MARCAS = BASE.map((b, k) => {
     { ...turno(k * 2), titulo: `Charla con ${b.nombre}`, lugar: k % 2 ? "Auditorio" : "Escenario chico" },
     propio ? { dia: 1 + (k % 5), h: 11 + (k % 4), titulo: `Demostración: ${it0}`, lugar: "En su local" } : { ...turno(k * 2 + 1), titulo: `Demostración: ${it0}`, lugar: "Escenario chico" },
     { dia: 2 + (k % 6), h: 13 + (k % 3), titulo: `Taller: ${it1}`, lugar: "En su local" },
-  ];
+  ].map((e) => ({ ...e, ejemplo: true }));
   return { ...b, arreglo: b.arreglo || "videos", vitrina: b.vitrina || "solo", pro: !!b.pro, gran: !!b.gran, productos, galeria, agenda, contacto: { correo: `hola@${b.id}.ejemplo`, whatsapp: "+52 00 0000 0000 (demo)", web: `${b.id}.ejemplo`, instagram: `@${b.id}.ejemplo` } };
 });
 
@@ -231,7 +231,7 @@ export function deVortice(m) {
     productos: servicios.map(([t, d, n], i) => ({ id: `mar-v${i + 1}`, icono: "", nombre: t, cat: "Servicios", precio: "Cotiza en vorticevr.mx", desc: d, img: A + `vortice-galeria-${n}.jpg` })),
     // (14 dic 2026, César: "puras imágenes y videos del logo") tarjetas con el logo, una por servicio (tools/anuncios-renta/generar.html)
     galeria: servicios.map(([t, , n]) => g(n, t)),
-    agenda: [{ dia: 0, h: 17, titulo: "Cómo llevar tu evento a la realidad virtual", lugar: "En su local" }, { dia: 2, h: 12, titulo: "Demostración de realidad aumentada", lugar: "En su local" }],
+    agenda: [],   // (14 dic 2026, César: sin eventos inventados) solo lo que se agende en el panel
     contacto: { correo: "hola@vorticevr.mx", web: "vorticevr.mx", whatsapp: "", instagram: "@vorticevr" }, propio: true, real: true,
   });
   [m.logo, m.vertical, ...m.galeria.map((x) => x.img)].forEach((s) => imagenDe(s));
@@ -245,7 +245,11 @@ function prepararEspacios(ocupados, publicados = {}) {
     if (PROPIOS[e.id]) { deVortice(m); if (publicados[e.id]) aplicarContenido(m, publicados[e.id]); }
     else if (!(ocupados || {})[e.id]) enRenta(m, e);
   }
-  // los eventos y fiestas de ejemplo de marcas que ya no están: el evento queda del Summit, la fiesta se quita
+  // (14 dic 2026, César: "sin eventos inventados y que aparezcan solo los agendados de verdad") fuera los eventos de ejemplo del
+  // Summit y de las marcas: la agenda solo trae lo del panel (agenda de cada marca y programación del Summit «Mostrar en la agenda»)
+  for (let i = EVENTOS.length - 1; i >= 0; i--) if (EVENTOS[i].ejemplo) EVENTOS.splice(i, 1);
+  for (const m of MARCAS) if (m.agenda?.length) m.agenda = m.agenda.filter((e) => !e.ejemplo);
+  // las fiestas de ejemplo de marcas que ya no están se quitan
   EVENTOS.forEach((ev) => { if (MARCAS.find((x) => x.id === ev.marca)?.libre) ev.marca = null; });
   for (let i = FIESTAS.length - 1; i >= 0; i--) if (MARCAS.find((x) => x.id === FIESTAS[i].marca)?.libre) FIESTAS.splice(i, 1);
 }

@@ -436,10 +436,11 @@ function crearGuia({ locales, reloj, eventos, milagro }) {
     return "A las 4:20 el árbol de la vida hace su milagro";
   }
   function msgEvento() {
-    if (!eventos.length) return msgMilagro();
-    const h = reloj.mexico ? reloj.mexico() : reloj.ahora(), e = eventos.find((x) => x.h > h - 0.25);   // la agenda va en hora de México
+    const porHora = (p, q) => p.h - q.h, hoy = eventos.filter((x) => x.dia === undefined || x.dia === 0).sort(porHora), man = eventos.filter((x) => x.dia === undefined || x.dia === 1).sort(porHora);   // solo lo agendado de hoy y mañana
+    if (!hoy.length && !man.length) return msgMilagro();
+    const h = reloj.mexico ? reloj.mexico() : reloj.ahora(), e = hoy.find((x) => x.h > h - 0.25);   // la agenda va en hora de México
     if (e && e.h <= h) return `Ya empezó: ${e.titulo} · ${e.lugar}`;
-    return e ? `${textoHora(e.h)} · ${e.titulo} · ${e.lugar}` : `Mañana ${textoHora(eventos[0].h)} · ${eventos[0].titulo}`;
+    return e ? `${textoHora(e.h)} · ${e.titulo} · ${e.lugar}` : man.length ? `Mañana ${textoHora(man[0].h)} · ${man[0].titulo}` : msgMilagro();
   }
   // lo que te cuenta, según dónde vas
   function temas(yo, saludo) {
