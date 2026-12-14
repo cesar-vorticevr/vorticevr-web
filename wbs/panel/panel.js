@@ -286,7 +286,7 @@ function montarCroquis(caja, opts, alElegir) {
 }
 function incluyeHtml(tipo) {
   const P = PAQUETES[tipo]; if (!P) return "";
-  return `<p class="nota">${esc(P.medidas)}</p>${P.cotizacion ? `<p class="cotiza">Patrocinador principal · se cotiza con los organizadores</p>` : ""}
+  return `${P.cotizacion ? `<p class="cotiza">Patrocinador principal · se cotiza con los organizadores</p>` : ""}
     <dl class="incluye-l">${P.incluye.map(([t, x]) => `<dt>${esc(t)}</dt><dd>${esc(x)}</dd>`).join("")}</dl>`;
 }
 

@@ -56,11 +56,11 @@ const largo = (v, n) => String(v ?? "").replace(/\r/g, "").replace(/[\u0000-\u00
 const url = (v) => { const s = String(v || "").trim(); return /^\/api\/wellness\/archivo\/[\w-]+\/[\w.-]+$/.test(s) || /^https:\/\/[^\s"'<>]+$/.test(s) ? s.slice(0, 500) : ""; };
 const COLOR = /^#[0-9a-f]{6}$/i;
 // paquetes de espacio (WEED/wbs/js/espacios.js) y el tipo de cada espacio
-const PAQ = new Set(["basico", "pro", "terraza", "gran"]);
+const PAQ = new Set(["basico", "terraza", "gran"]);   // 13 dic 2026: locales de 1, 2 y 3 pisos (el Pro de galería es de 1 piso)
 const TIPO = { sal: "basico", aroma: "basico", pulso: "basico", sueno: "basico", agua: "basico", hoja: "basico", fruta: "basico", eco: "basico", brisa: "basico", libro: "basico", fibra: "basico", semilla: "basico",
-  huerto: "pro", rueda: "pro", telar: "pro", tropico: "pro", copal: "pro", hamaca: "pro",
+  huerto: "basico", rueda: "basico", telar: "basico", tropico: "basico", copal: "basico", hamaca: "basico",
   bosque: "terraza", yoga: "terraza", raiz: "terraza", miel: "terraza", barro: "terraza", lino: "terraza", paso: "terraza", cacao: "terraza", selva: "gran", luna: "gran", mar: "gran", maiz: "gran" };
-const NOMBRE_PAQ = { basico: "Local de galería", pro: "Local Pro", terraza: "Pabellón con terraza", gran: "Gran pabellón de 3 pisos" };
+const NOMBRE_PAQ = { basico: "Local de 1 piso", terraza: "Local de 2 pisos", gran: "Local de 3 pisos" };
 const slug = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "marca";
 function limpiarMarca(b = {}) {
   const c = b.data || {};

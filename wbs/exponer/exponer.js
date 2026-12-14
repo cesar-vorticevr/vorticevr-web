@@ -66,7 +66,6 @@ function abrirDetalle(id, { foco = true } = {}) {
     </div>
     ${est}
     <p class="det-lema">${esc(p.lema)}</p>
-    <p class="det-medidas">${esc(p.medidas)}</p>
     <h4>Qué incluye</h4>
     <ul class="incluye">${p.incluye.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join("")}</ul>
     ${p.cotizacion ? '<p class="det-nota">Patrocinador principal · lo platicamos contigo.</p>' : ""}
@@ -140,7 +139,7 @@ function pintarCategorias() {
         <p class="cat-lema">${esc(p.lema)}</p>
       </div>
       <p class="cat-resumen">${esc(p.resumen)}</p>
-      <p class="cat-datos"><span>${esc(p.medidas)}</span><span class="${c.libres ? "hay" : "nohay"}">${c.libres ? textoLibres(c) : "Sin espacios libres por ahora"}</span></p>
+      <p class="cat-datos"><span class="${c.libres ? "hay" : "nohay"}">${c.libres ? textoLibres(c) : "Sin espacios libres por ahora"}</span></p>
       <ul class="incluye">${p.incluye.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join("")}</ul>
       <p class="cat-precio">El costo depende del espacio y del tiempo; te lo compartimos al revisar tu solicitud.</p>
       ${cta}

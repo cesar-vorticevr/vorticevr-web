@@ -1270,7 +1270,7 @@ const libresDe = (tipo) => ESPACIOS.filter((e) => e.tipo === tipo && !(ocupados 
 function htmlExponer(tipo = null) {
   const P = tipo && PAQUETES[tipo];
   if (!P) return `<p>¡Qué gusto! Te cuento cómo funciona: con tu cuenta registras tu marca, compartes el acceso con tu equipo y solicitas el espacio que te interese. Los organizadores revisan tu solicitud, te contactan con la propuesta y te asignan tu stand.</p>
-    <p>Hay cuatro tipos de espacio. ¿Cuál te cuento?</p>
+    <p>Hay locales de 1, 2 y 3 pisos. ¿Cuál te cuento?</p>
     <div class="anf-paq">${ORDEN_PAQUETES.map((k) => { const p = PAQUETES[k], n = libresDe(k).length;
       return `<button data-paq="${k}" style="--c:${p.color}"><b>${p.nombre}</b><small>${esc(p.lema)}</small><i>${p.cotizacion ? "Patrocinador principal" : n ? `${n} disponibles` : "Sin lugares por ahora"}</i></button>`; }).join("")}</div>
     <p class="anf-pie"><a href="../exponer/" target="_blank" rel="noopener">Ver el croquis con todos los espacios</a></p>`;
