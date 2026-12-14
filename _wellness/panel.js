@@ -90,6 +90,8 @@ export function limpiarContenido(d = {}) {
     const c = d.contacto; o.contacto = { correo: txt(c.correo, 120), whatsapp: txt(c.whatsapp, 30), web: txt(c.web, 120), instagram: txt(c.instagram, 60) };
   }
   if (d.descripcion !== undefined) o.descripcion = largo(d.descripcion, 1500);
+  // el set del DJ de la terraza (14 dic 2026, César): un video que se ve en la pantalla de la terraza y suena como la música de la fiesta
+  if (d.dj && typeof d.dj === "object") o.dj = { video: url(d.dj.video), nombre: txt(d.dj.nombre, 60) };
   return o;
 }
 

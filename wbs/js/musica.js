@@ -10,7 +10,7 @@
 //   (o la canción completa si cada visitante entra con su Premium) y no se puede sincronizar ni mezclar con el mundo.
 // Solo suena donde estás: adentro del aro a todo volumen y se apaga a 12 m afuera (en la terraza, solo en la terraza y bajito abajo).
 import * as THREE from "three";
-import { PISTAS, TERR, texBrillo } from "./mundo.js";
+import { PISTAS, TERR, texBrillo, videosDj } from "./mundo.js";
 import { figura } from "./gente.js";
 
 export const BPM = 118;
@@ -97,6 +97,44 @@ function crearPlaylist(ctx, salida, lista) {
     parar() { el.pause(); actual = -1; },
   };
 }
+
+// ---------- el set de video del DJ de una marca (14 dic 2026, César: "quiero que cada administrador pueda poner al DJ tocando en su
+// terraza... no se puede subir audio de momento, pero sí se puede colocar un video en lugar de música") ----------
+// La marca sube un video en el panel («DJ de la terraza», m.dj = { video, nombre }). Va sincronizado con el reloj (todos lo oyen en el
+// mismo punto); se ve en la pantalla de la terraza (mundo.js toma el <video> de videosDj) y su sonido es la música de la fiesta.
+// Mientras no es la música que oyes, el video sigue (callado) si estás cerca, para que la pantalla no se vea congelada.
+export function videoSet(url) {
+  let vd = videosDj.get(url);
+  if (!vd) {
+    vd = document.createElement("video"); Object.assign(vd, { src: url, loop: true, muted: true, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
+    vd.setAttribute("playsinline", ""); videosDj.set(url, vd);
+  }
+  return vd;
+}
+function sincronizar(vd) {
+  if (!vd.duration || !isFinite(vd.duration)) { if (vd.paused) vd.play().catch(() => {}); return; }
+  if (vd.seeking) return;   // todavía va al punto anterior: volver a pedirlo cada 0.1 s no lo dejaba llegar nunca
+  const pos = ahoraS() % vd.duration;
+  if (Math.abs(vd.currentTime - pos) > 1.5) vd.currentTime = Math.min(vd.duration - 0.1, pos + 0.4);   // + lo que tarda en llegar
+  if (vd.paused) vd.play().catch(() => {});
+}
+function crearSetDj(ctx, salida, url) {
+  const vd = videoSet(url), master = ctx.createGain(); master.gain.value = 0;
+  if (!vd.fuente) vd.fuente = ctx.createMediaElementSource(vd);   // una sola vez por video; desde ahí su sonido solo sale por aquí
+  vd.fuente.connect(master).connect(salida); vd.muted = false;
+  return { master, programar: () => sincronizar(vd), parar() { vd.muted = true; try { vd.fuente.disconnect(master); } catch {} } };
+}
+
+// ---------- los DJ de las terrazas (14 dic 2026, César: "siempre pon a 4 DJs rotando en cada terraza") ----------
+// Se turnan cada 20 minutos, igual para todos (con el reloj); cada terraza va desfasada para que no salga el mismo DJ en todas.
+export const DJS = [
+  { id: "hombre-brasil", nombre: "DJ Arena" },
+  { id: "mujer-pelirroja", nombre: "DJ Coral" },
+  { id: "hombre-polinesio", nombre: "DJ Marea" },
+  { id: "mujer-india", nombre: "DJ Ámbar" },
+];
+const TURNO_DJ = 20 * 60;
+export const djDeTurno = (k) => DJS[(Math.floor(ahoraS() / TURNO_DJ) + k) % DJS.length];
 
 // ---------- lo que se ve ----------
 const C = { caliza: "#ece2cf", oro: "#c9a25a", teca: "#7a5434", oscuro: "#24201c" };
@@ -223,28 +261,35 @@ export function crearMusica({ scene, mundo, personajes, sombras, ligero, fiestas
   for (const e of escenarios) for (const [lx, lz, hx, hzz] of e.solidos) { const q = aMundo(e, lx, lz); mundo.solidos.push({ cx: q.x, cz: q.z, hx, hz: hzz, ax: [Math.cos(e.ry), -Math.sin(e.ry)], az: [Math.sin(e.ry), Math.cos(e.ry)] }); }
 
   // ---- fiestas en las terrazas ----
-  const terrazas = mundo.locales.filter((L) => L.terraza), usadas = new Set();
-  for (const f of fiestas) {
-    let L = terrazas.find((x) => x.m?.id === f.marca && !usadas.has(x));
-    if (!L) L = terrazas.find((x) => !usadas.has(x));   // en el demo: si la marca no tiene terraza, la primera libre
-    if (!L) continue; usadas.add(L);
+  // (14 dic 2026, César: "siempre pon a 4 DJs rotando en cada terraza") ya no van por horario: en todas las terrazas hay fiesta siempre,
+  // con el DJ de turno (DJS). Si la marca subió el video de su DJ (m.dj), ese suena y se ve en la pantalla de la terraza; si no, un
+  // playlist de FIESTAS (datos.js) o la mezcla del Summit. El personaje se viste al cambiar el turno, solo si estás cerca.
+  mundo.locales.filter((L) => L.terraza).forEach((L, k) => {
+    const f = fiestas.find((x) => x.marca === L.m?.id);
     const w = (lx, lz) => ({ x: L.x + lx * L.cos + lz * L.sin, z: L.z - lx * L.sin + lz * L.cos });
     const a = w(0, 3.1), b = w(0, 0), ry = Math.atan2(b.x - a.x, b.z - a.z), yT = mundo.altura(b.x, b.z) + TERR.y;
-    const e = { tipo: "terraza", L, f, x: a.x, z: a.z, ry, cx: b.x, cz: b.z, r: 6, solidos: [], postes: [], playlist: f.playlist, nombre: `${L.m.nombre} · Fiesta en la terraza`, yT };
-    const cab = cabina(e, { halo: false, bocinas: false }); cab.scale.setScalar(0.7); cab.position.set(a.x, yT, a.z); cab.rotation.y = ry; cab.visible = false; scene.add(cab); e.cabina = cab;
-    { const q = w(0, 3.75); dj(e, "hombre-brasil", q.x, yT, q.z, ry); e.dj.g.visible = false; }
+    const e = { tipo: "terraza", L, k, x: a.x, z: a.z, ry, cx: b.x, cz: b.z, r: 6, solidos: [], postes: [], playlist: f?.playlist, yT,
+      get nombre() { return `${L.m.nombre} · ${L.m.dj?.nombre || djDeTurno(k).nombre}`; } };
+    const cab = cabina(e, { halo: false, bocinas: false }); cab.scale.setScalar(0.7); cab.position.set(a.x, yT, a.z); cab.rotation.y = ry; scene.add(cab); e.cabina = cab;
+    { const q = w(0, 3.75); e.djId = djDeTurno(k).id; dj(e, e.djId, q.x, yT, q.z, ry); e.dj.g.visible = false; }
     escenarios.push(e);
+  });
+  const activa = (e, hMx) => true;
+  // el DJ de turno: al cambiar se viste el que sigue (solo si estás cerca; si no, al acercarte)
+  function turno(e) {
+    const id = djDeTurno(e.k).id; if (id === e.djId || !personajes) return;
+    e.djId = id; personajes.vestir(e.dj.g, id).then((a) => { if (e.djId !== id) return; e.dj.anim = a; a.poner("Baile3", { fundido: 0 }); }).catch(() => {});
   }
-  const activa = (e, hMx) => e.tipo === "pista" || forzar || e.f.horas.some(([a, b]) => hMx >= a && hMx < b);
 
   // ---- sonido ----
   let motor = null, motorDe = null, vol = 0;
   function motorPara(e) {
     const ctx = audio(); if (!ctx) return null;
-    const lista = e?.playlist?.length ? e.playlist : null, clave = lista ? lista.map((x) => x.url).join("|") : "mezcla";
+    const set = e?.tipo === "terraza" ? e.L.m?.dj?.video : null;
+    const lista = !set && e?.playlist?.length ? e.playlist : null, clave = set ? "dj:" + set : lista ? lista.map((x) => x.url).join("|") : "mezcla";
     if (motor && motorDe === clave) return motor;
     if (motor) { const m = motor; m.master.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { m.parar?.(); m.master.disconnect(); }, 1500); }
-    motorDe = clave; motor = lista ? crearPlaylist(ctx, salida(), lista) : crearMezcla(ctx, salida()); return motor;
+    motorDe = clave; motor = set ? crearSetDj(ctx, salida(), set) : lista ? crearPlaylist(ctx, salida(), lista) : crearMezcla(ctx, salida()); return motor;
   }
   // dónde suena y qué tan fuerte (0 a 1) para quien está en p; también dice si estás adentro (para bailar)
   function aqui(p, zona, hMx) {
@@ -272,6 +317,12 @@ export function crearMusica({ scene, mundo, personajes, sombras, ligero, fiestas
       for (const e of escenarios) {
         const on = activa(e, hMx), cerca = Math.hypot(p.x - e.x, p.z - e.z) < 75;
         if (e.cabina.visible !== on) e.cabina.visible = on;
+        if (e.tipo === "terraza") {
+          if (cerca) turno(e);
+          // el set de la marca: se reproduce (callado si no es lo que oyes) mientras estás cerca, para que su pantalla se vea en movimiento
+          const set = e.L.m?.dj?.video;
+          if (set) { const vd = videoSet(set); if (cerca) { if ((e.tSync = (e.tSync || 0) - dt) <= 0) { e.tSync = 2; sincronizar(vd); } } else if (!vd.paused) vd.pause(); }
+        }
         if (e.dj) { e.dj.g.visible = on && cerca; if (on && cerca && e.dj.anim) { e.dj.anim.update(dt); e.dj.t += dt; if (e.dj.t > 16) { e.dj.t = 0; e.dj.n = (e.dj.n || 0) + 1; e.dj.anim.poner(e.dj.n % 3 === 2 ? "Balanceo" : "Baile3", { fundido: 0.6 }); } } }
         if (!on || !cerca) continue;
         e.platos?.forEach((pl) => (pl.rotation.y -= dt * 3.5));

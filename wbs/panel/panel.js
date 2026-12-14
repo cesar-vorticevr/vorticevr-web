@@ -84,7 +84,7 @@ const nombreZona = (tz) => (!tz ? "Sin dato" : ZONAS[tz] || String(tz).split("/"
 const CAMPOS = {
   nombre: "Nombre", giro: "Giro", lema: "Lema", icono: "Icono", color: "Color", descripcion: "Descripción", logo: "Logo", vertical: "Imagen vertical",
   videos: "Videos de las pantallas", frases: "Mensajes de la pantalla", arreglo: "Arreglo del local", vitrina: "Vitrina", productos: "Catálogo",
-  galeria: "Galería", agenda: "Agenda", contacto: "Contacto",
+  galeria: "Galería", agenda: "Agenda", contacto: "Contacto", dj: "DJ de la terraza",
 };
 const ACCIONES = {
   admin_agregar: "Agregó un administrador del Summit", admin_quitar: "Quitó un administrador del Summit", espacio_asignar: "Asignó el espacio",
@@ -733,6 +733,7 @@ function demoVal(c) {
     case "agenda": return (d.agenda || []).map((a) => ({ fecha: masDias(hoyMx(), a.dia || 0), hora: `${String(a.h ?? 12).padStart(2, "0")}:00`, titulo: a.titulo || "", lugar: a.lugar || "En su local" }));
     case "videos": case "frases": return d[c] ? [...d[c]] : [];
     case "contacto": return { correo: "", whatsapp: "", web: "", instagram: "", ...(d.contacto || {}) };
+    case "dj": return { video: "", nombre: "" };
     default: return d[c] ?? "";
   }
 }
@@ -853,6 +854,7 @@ function limpiar(c, v) {
     case "frases": return v.map((f) => s(f, 80)).filter(Boolean);
     case "videos": return v.filter(Boolean);
     case "contacto": return { correo: s(v.correo, 120), whatsapp: s(v.whatsapp, 40), web: s(v.web, 200), instagram: s(v.instagram, 60) };
+    case "dj": return { video: v?.video || "", nombre: s(v?.nombre, 60) };
     case "color": case "logo": case "vertical": case "arreglo": case "vitrina": return v || "";
     default: return typeof v === "string" ? v.trim() : v;
   }
@@ -897,6 +899,7 @@ function contenido(c) {
   c.innerHTML = `<p class="cinta ${E.activo ? "pub" : ""}">${E.activo ? "Lo que guardes se publica al instante en la isla." : "Este espacio aún no está publicado: la isla muestra el contenido de ejemplo. Lo que guardes aquí se verá cuando los organizadores lo publiquen."}
     Lo que dice <span class="tag">De ejemplo</span> todavía no lo ha cambiado tu marca.</p>`;
   const S = [secDatos(), secIdentidad(), secPantallas(), secFrases()];
+  if (tipoDe(E.id) === "terraza") S.push(secDj());
   if (tipoDe(E.id) !== "gran") S.push(secArreglo());
   S.push(secCatalogo(), secGaleria(), secAgenda(), secContacto());
   S.forEach((s) => c.appendChild(s));
@@ -963,6 +966,30 @@ function secPantallas() {
         btn.disabled = true;
         const [url] = await subirArchivo("videos", { video: true, prog: cu.querySelector(".progreso") });
         if (url && vs.length < 4) { vs.push(url); tocar("videos"); p(cu, b, tocar); } else btn.disabled = false;
+      };
+    },
+  });
+}
+
+// DJ de la terraza (14 dic 2026, César: "quiero que cada administrador pueda poner al DJ tocando en su terraza... no se puede subir
+// audio de momento, pero sí se puede colocar un video en lugar de música"): el video se ve en la pantalla de la terraza y su sonido
+// es la música de la fiesta (js/musica.js), sincronizado para todos. Sin video, se turnan los DJ del Summit con su mezcla.
+function secDj() {
+  return seccion({
+    titulo: "DJ de la terraza", campos: ["dj"],
+    ayuda: "En tu terraza siempre hay fiesta: se turnan los DJ del Summit. Si subes el video de tu DJ tocando, ese se ve en la pantalla de la terraza y su sonido es la música de la fiesta, igual para todos los que estén ahí (se repite al terminar). Horizontal 16:9, MP4 (H.264), hasta 95 MB: un set de 30 min en 720p cabe.",
+    pintar: function p(cu, b, tocar) {
+      const d = b.dj && typeof b.dj === "object" ? b.dj : (b.dj = { video: "", nombre: "" });
+      cu.innerHTML = `<label class="campo"><span>Nombre del DJ</span><input data-nombre maxlength="60" value="${esc(d.nombre || "")}" placeholder="DJ …"></label>
+        <div class="videos">${d.video ? `<div class="vid"><video src="${esc(d.video)}" controls muted playsinline preload="metadata"></video><div class="fila"><span class="tenue">Set del DJ</span><button type="button" class="btn sec fino" data-quitar>Quitar</button></div></div>` : `<p class="vacio">Sin video: en tu terraza se turnan los DJ del Summit con la mezcla de la isla.</p>`}</div>
+        <div class="fila">${subir1(d.video ? "Cambiar video" : "Subir video del DJ", "dj")}</div>${barraProg()}`;
+      cu.querySelector("[data-nombre]").oninput = (e) => { d.nombre = e.target.value; tocar("dj"); };
+      const q = cu.querySelector("[data-quitar]"); if (q) q.onclick = () => { if (!confirm("¿Quitar el video del DJ?")) return; d.video = ""; tocar("dj"); p(cu, b, tocar); };
+      const btn = cu.querySelector("[data-sube]");
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const [url] = await subirArchivo("dj", { video: true, prog: cu.querySelector(".progreso") });
+        if (url) { d.video = url; tocar("dj"); p(cu, b, tocar); } else btn.disabled = false;
       };
     },
   });

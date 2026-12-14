@@ -416,10 +416,18 @@ function tocar(cx, cy) {
   const hitMuro = ray.intersectObjects(mundo.muros, false)[0];
   if (hit && (!hitMuro || hit.distance <= hitMuro.distance + 0.05)) {
     const u = hit.object.userData, L = u.L;
-    if (u.tipo === "producto") { const p = L.m.productos[u.cual[Math.floor(hit.faceIndex / 2)]]; return enLocal(L, L.ante(u.lado), () => micrositio(L.m, "catalogo", { tipo: "producto", p })); }
+    // en un local en renta, la ficha o la foto se ve en grande (con «Solicitar este espacio»); en una marca, en su página
+    if (u.tipo === "producto") { const p = L.m.productos[u.cual[Math.floor(hit.faceIndex / 2)]];
+      if (L.m.libre) { const ps = L.m.productos; return verImagen(ps.map((q) => ({ titulo: q.nombre, src: q.img, dibujar: (g, s) => dibujarProducto(g, q, L.m, 0, 0, s) })), ps.indexOf(p), L.m); }
+      return enLocal(L, L.ante(u.lado), () => micrositio(L.m, "catalogo", { tipo: "producto", p })); }
     if (u.tipo === "galeria") {
       const k = Math.min(u.items.length - 1, (u.base || 0) + Math.floor(hit.uv.x * u.cols) + Math.floor((1 - hit.uv.y) * u.filas) * u.cols);
+      if (L.m.libre) return verImagen(u.items.map((it) => ({ titulo: it.titulo, src: it.img, dibujar: (g, s) => dibujarCartel(g, it, L.m, 0, 0, s, s * 0.75), alto: 0.75 })), k, L.m);
       return enLocal(L, L.ante(u.lado), () => micrositio(L.m, "galeria", { tipo: "foto", k }));
+    }
+    if (u.tipo === "vertical") {   // pendones, tótems y verticales de las fachadas: el 9:16 de la marca (o el del atlas, si no subió uno)
+      const { m, A, i } = u, D = A.D, k = A.k;
+      return verImagen([{ titulo: m.nombre, src: m.vertical, recorte: { cv: A.cv, x: (i % D.c) * D.cw * k, y: Math.floor(i / D.c) * D.ch * k, w: D.cw * k, h: D.ch * k } }], 0, m);
     }
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
     if (u.tipo === "agenda") return verAgenda();
@@ -526,7 +534,7 @@ function tocarPantalla(pt) {
 // Video en grande (10 dic 2026, César): al tocar una pantalla se abre con una animación desde donde está, suena, y al
 // terminar el video (la barra de avance llega al final) o con la X se cierra y todo queda como antes.
 const vg = document.createElement("div"); vg.id = "video-grande"; vg.hidden = true;
-vg.innerHTML = '<div class="vg-marco"><canvas width="512" height="288"></canvas><button class="vg-cerrar" aria-label="Cerrar video">×</button><button class="vg-mudo" aria-label="Silenciar video"></button></div>';
+vg.innerHTML = '<div class="vg-marco"><canvas width="1280" height="720"></canvas><button class="vg-cerrar" aria-label="Cerrar video">×</button><button class="vg-mudo" aria-label="Silenciar video"></button></div>';
 document.body.appendChild(vg);
 const vgCanvas = vg.querySelector("canvas"), vgG = vgCanvas.getContext("2d");
 let vgPt = null, vgFase = 0, vgAnim = 0, vgMudo = false;
@@ -535,6 +543,44 @@ function pintarMudo() { vgBtnMudo.innerHTML = vgMudo ? ICONO_MUDO : ICONO_SONIDO
 vgBtnMudo.onclick = (e) => { e.stopPropagation(); vgMudo = !vgMudo; pintarMudo(); metricas.clic(vgMudo ? "video_grande_mudo" : "video_grande_sonido", vgPt?.L.m?.id); };
 // el sonido del video en grande: el de su pantalla; el del evento, el de la sala donde estás
 function vgSonido() { if (!vgPt?.evento) return vgPt; return salasPt.find((pt) => pt.L.evento === zona?.id) || salasPt[0] || null; }
+// copia lo que muestra una pantalla del mundo: con video, el video mismo a la resolución del lienzo (14 dic 2026, César: se veía
+// borroso; el lienzo de la pantalla es de 512 × 288), recortado al centro si no es 16:9; si no, su lienzo
+function copiarPantalla(g, pt, w, h) {
+  const vd = pt.vd;
+  if (vd && vd.readyState >= 2 && vd.videoWidth) { const k = Math.max(w / vd.videoWidth, h / vd.videoHeight), sw = w / k, sh = h / k; g.drawImage(vd, (vd.videoWidth - sw) / 2, (vd.videoHeight - sh) / 2, sw, sh, 0, 0, w, h); }
+  else g.drawImage(pt.cv, 0, 0, w, h);
+}
+// Imagen en grande (14 dic 2026, César: "las imágenes fijas si las presiono debería de poder verlas en grande y cerrarlas"):
+// lista de { titulo, src (URL) | recorte (de un atlas) | dibujar(g, s) }, con flechas si son varias; × , Escape o tocar afuera cierra.
+// Abajo: «Solicitar este espacio» en un local en renta o «Página de la marca».
+const ig = document.createElement("div"); ig.id = "imagen-grande"; ig.hidden = true;
+ig.innerHTML = '<div class="ig-marco"><img class="ig-img" alt=""><button class="ig-cerrar" aria-label="Cerrar imagen">×</button><button class="ig-flecha ant" aria-label="Anterior">‹</button><button class="ig-flecha sig" aria-label="Siguiente">›</button><div class="ig-pie"><b></b><button class="btn primario ig-ir"></button></div></div>';
+document.body.appendChild(ig);
+let igLista = [], igK = 0, igM = null;
+function fuenteImagen(it) {
+  if (it.src) return it.src;
+  const c = document.createElement("canvas");
+  if (it.recorte) { const r = it.recorte; c.width = r.w; c.height = r.h; c.getContext("2d").drawImage(r.cv, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h); }
+  else { const s = 1024; c.width = s; c.height = Math.round(s * (it.alto || 1)); it.dibujar(c.getContext("2d"), s); }
+  return c.toDataURL("image/jpeg", 0.9);
+}
+function pintarImagenGrande() {
+  const it = igLista[igK]; $(".ig-img", ig).src = fuenteImagen(it); $(".ig-img", ig).alt = it.titulo || "";
+  $(".ig-pie b", ig).textContent = it.titulo || ""; $$(".ig-flecha", ig).forEach((b) => (b.hidden = igLista.length < 2));
+  const ir = $(".ig-ir", ig); ir.hidden = !igM; ir.textContent = igM?.libre ? "Solicitar este espacio" : "Página de la marca";
+}
+function verImagen(lista, k, m) {
+  if (!lista.length) return;
+  igLista = lista; igK = Math.max(0, k); igM = m || null; pintarImagenGrande(); metricas.clic("imagen_grande", m?.id);
+  ig.hidden = false; ig.classList.remove("abre"); void ig.offsetWidth; ig.classList.add("abre");
+}
+function cerrarImagen() { ig.hidden = true; }
+const pasarImagen = (d) => { igK = (igK + d + igLista.length) % igLista.length; pintarImagenGrande(); };
+$(".ig-cerrar", ig).onclick = cerrarImagen;
+$(".ig-flecha.ant", ig).onclick = () => pasarImagen(-1); $(".ig-flecha.sig", ig).onclick = () => pasarImagen(1);
+$(".ig-ir", ig).onclick = () => { const m = igM; cerrarImagen(); if (m) micrositio(m); };   // con m.libre, micrositio abre la solicitud
+ig.onclick = (e) => { if (e.target === ig) cerrarImagen(); };
+addEventListener("keydown", (e) => { if (ig.hidden) return; if (e.key === "Escape") cerrarImagen(); else if (e.key === "ArrowLeft") pasarImagen(-1); else if (e.key === "ArrowRight") pasarImagen(1); });
 function verGrande(pt) {
   if (vgPt) vgPt.grande = false;
   vgPt = pt; pt.grande = true; vgFase = pt.fase ?? 0; vgMudo = false; pintarMudo(); metricas.clic("video_grande", pt.L.m?.id);
@@ -543,7 +589,7 @@ function verGrande(pt) {
 }
 function cuadroGrande() {
   if (!vgPt) return;
-  vgG.drawImage(vgPt.cv, 0, 0, 512, 288);
+  copiarPantalla(vgG, vgPt, 1280, 720);
   const f = vgPt.fase ?? 0;
   if (f + 0.5 < vgFase) { metricas.clic("video_completo", vgPt.L.m?.id); return cerrarGrande(); }   // la barra volvió a empezar: terminó el video
   vgFase = f; vgAnim = requestAnimationFrame(cuadroGrande);
@@ -1017,7 +1063,7 @@ function vivos(caja) {
   soltarVideos();
   const cvs = $$("canvas[data-pt]", caja); if (!cvs.length) return;
   const lista = cvs.map((c) => c._pt); lista.forEach((pt) => (pt.micro = true));
-  const paso = () => { if (!document.body.contains(cvs[0])) return soltarVideos(); cvs.forEach((c) => c.getContext("2d").drawImage(c._pt.cv, 0, 0, c.width, c.height)); microVivo.raf = requestAnimationFrame(paso); };
+  const paso = () => { if (!document.body.contains(cvs[0])) return soltarVideos(); cvs.forEach((c) => copiarPantalla(c.getContext("2d"), c._pt, c.width, c.height)); microVivo.raf = requestAnimationFrame(paso); };
   microVivo = { pts: lista, raf: requestAnimationFrame(paso) };
 }
 // sel: el elemento que se tocó en el mundo o en la página ({ tipo: "producto", p } · { tipo: "foto", k } · { tipo: "video", pt }).
@@ -1078,7 +1124,7 @@ function elementoMicro(caja, m, sec, sel, pts, cartel) {
   } else if (sel.tipo === "video") {
     const k = Math.max(0, pts.indexOf(sel.pt)); metricas.clic("video_grande", m.id);
     miPt = sel.pt; miMudo = false;
-    cu.innerHTML = `<div class="mi-sel"><div class="mi-video"><div class="mi-vmarco"><canvas data-pt="${k}" width="1024" height="576"></canvas><button class="mi-mudo"></button></div>
+    cu.innerHTML = `<div class="mi-sel"><div class="mi-video"><div class="mi-vmarco"><canvas data-pt="${k}" width="1280" height="720"></canvas><button class="mi-mudo"></button></div>
       <p class="mi-vnombre">${esc(sel.pt.nombre || "Video")}</p>
       ${pts.length > 1 ? `<h3>Más videos</h3><div class="mi-videos chicos">${pts.map((pt, j) => j === k ? "" : `<figure><button class="mi-vid" data-v="${j}" aria-label="Ver ${esc(pt.nombre || "video")}"><canvas data-pt="${j}" width="320" height="180"></canvas><span class="mi-play">${ICONO_PLAY}</span></button><figcaption>${esc(pt.nombre || `Video ${j + 1}`)}</figcaption></figure>`).join("")}</div>` : ""}</div>${x}</div>`;
     const b = $(".mi-mudo", cu), pintar = () => { b.innerHTML = miMudo ? ICONO_MUDO : ICONO_SONIDO; b.setAttribute("aria-label", miMudo ? "Activar sonido" : "Silenciar video"); b.classList.toggle("off", miMudo); };

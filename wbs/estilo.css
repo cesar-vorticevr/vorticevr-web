@@ -980,3 +980,22 @@ a.bv-op { text-decoration: none; }
 .sol-cargando { padding: 20px 0; text-align: center; color: var(--suave); }
 .sol-listo { text-align: center; padding: 12px 0 4px; } .sol-listo h3 { font-family: Cinzel, serif; font-weight: 600; font-size: 1.3rem; }
 .ir-libres { display: block; width: 100%; margin-top: 12px; white-space: normal; }
+
+/* Imagen en grande (14 dic 2026, César: "las imágenes fijas si las presiono debería de poder verlas en grande y cerrarlas"):
+   vertical, foto de la galería o ficha del catálogo; mismo vidrio y zoom que el video en grande */
+#imagen-grande { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(20, 14, 8, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 54px 16px 24px; }
+#imagen-grande[hidden] { display: none; }
+#imagen-grande .ig-marco { position: relative; display: grid; gap: 12px; justify-items: center; max-width: 94vw; }
+#imagen-grande .ig-img { display: block; max-width: min(94vw, 1100px); max-height: calc(100dvh - 190px); border-radius: 16px; object-fit: contain; background: #1b1612;
+  border: 1px solid rgba(255, 222, 150, .9); box-shadow: 0 20px 60px rgba(0, 0, 0, .5), 0 0 30px rgba(255, 210, 130, .3); }
+#imagen-grande .ig-pie { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; color: #fff9ec; text-align: center; }
+#imagen-grande .ig-pie b { font: 600 1.05rem Cinzel, serif; letter-spacing: .04em; }
+#imagen-grande .ig-pie .btn { white-space: normal; }
+#imagen-grande .ig-cerrar { position: absolute; top: -18px; right: -18px; width: 42px; height: 42px; border-radius: 50%; font-size: 1.6rem; line-height: 1; color: #fff9ec;
+  background: rgba(255, 246, 226, .22); border: 1px solid rgba(255, 222, 150, .85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 2; }
+#imagen-grande .ig-flecha { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; font-size: 1.5rem; color: #fff9ec;
+  background: rgba(27, 22, 18, .45); border: 1px solid rgba(255, 222, 150, .7); }
+#imagen-grande .ig-flecha.ant { left: 8px; } #imagen-grande .ig-flecha.sig { right: 8px; }
+#imagen-grande.abre { animation: vg-fondo .35s ease-out both; }
+#imagen-grande.abre .ig-marco { animation: vg-zoom .4s cubic-bezier(.2, .9, .3, 1.15) both; }
+@media (prefers-reduced-motion: reduce) { #imagen-grande.abre, #imagen-grande.abre .ig-marco { animation: none; } }

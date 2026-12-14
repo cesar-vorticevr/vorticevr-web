@@ -446,6 +446,8 @@ export const GAL = { paso: 6 * RAD, ancho: 9 * RAD, rIn: 61.0, rOut: 74.4, alto:
 // Pistas con DJ (13 dic 2026, César: "espacios con un DJ para que siempre haya música"; js/musica.js): el Beach Club en la playa,
 // a la izquierda del muelle, y el Jardín del sonido en el claro del poniente, junto al mar. r: el aro de luz que marca el límite.
 // llegar: dónde te deja «Ir a» (desde el centro de la pista). playlist: archivos de audio; sin ella suena la mezcla del Summit.
+// los videos de los sets de DJ de las terrazas (url → <video>): los crea y los toca js/musica.js; la pantalla de la terraza los muestra
+export const videosDj = new Map();
 export const PISTAS = [
   { id: "beach", nombre: "Beach Club", x: -30, z: 127, r: 9, llegar: [9, -5.5], dj: "hombre-corea", playlist: null },
   { id: "sonido", nombre: "Jardín del sonido", x: -101, z: 0, r: 8, llegar: [0, 10.5], dj: "mujer-nigeria", playlist: null },
@@ -957,11 +959,12 @@ vec4 pasto(sampler2D m, vec2 uv) {
   // Logo 1:1 (1080 × 1080) en el medallón sobre el arco. Vertical 9:16 (1080 × 1920) en pendones, tótems y mantas del muelle.
   // Todo va en dos atlas (un dibujo por tipo). En el demo el arte se dibuja con el color, icono y lema de la marca; si la marca
   // trae imagen (m.logo, m.vertical: URL de 1080 × 1080 y 1080 × 1920), se pinta encima al cargar.
-  const AT = ligero ? 1024 : 2048, ka = AT / 2048;
+  // (14 dic 2026, César: se veían borrosos) el atlas de los verticales va al doble: celdas de 512 × 910 en compu y 256 × 455 en celular
+  const AT = ligero ? 1024 : 2048;
   const LOGO = { c: 6, cw: 341, ch: 341 }, VERT = { c: 8, cw: 256, ch: 455 };   // 36 y 32 lugares (30 marcas)
-  const atlas = (D) => { const cv = document.createElement("canvas"); cv.width = cv.height = AT; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { cv, g: cv.getContext("2d"), t, D }; };
-  const atLogo = atlas(LOGO), atVert = atlas(VERT);
-  const celda = (A, i) => ({ x: (i % A.D.c) * A.D.cw * ka, y: Math.floor(i / A.D.c) * A.D.ch * ka, w: A.D.cw * ka, h: A.D.ch * ka });
+  const atlas = (D, tam) => { const cv = document.createElement("canvas"); cv.width = cv.height = tam; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { cv, g: cv.getContext("2d"), t, D, tam, k: tam / 2048 }; };
+  const atLogo = atlas(LOGO, AT), atVert = atlas(VERT, AT * 2);
+  const celda = (A, i) => ({ x: (i % A.D.c) * A.D.cw * A.k, y: Math.floor(i / A.D.c) * A.D.ch * A.k, w: A.D.cw * A.k, h: A.D.ch * A.k });
   const texto = (g, t, x, y, tam, color, peso = 600, max = 1e4) => { g.fillStyle = color; g.font = `${peso} ${Math.round(tam)}px Jost, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, max); };
   const pintarImagen = (A, i, url) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => {
     const c = celda(A, i);
@@ -997,20 +1000,24 @@ vec4 pasto(sampler2D m, vec2 uv) {
   // plano con las uv de la celda i del atlas
   const planoAtlas = (A, i, w, h) => {
     const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv, c = celda(A, i);
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, (c.x + uv.getX(k) * c.w) / AT, 1 - (c.y + (1 - uv.getY(k)) * c.h) / AT);
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, (c.x + uv.getX(k) * c.w) / A.tam, 1 - (c.y + (1 - uv.getY(k)) * c.h) / A.tam);
     return geo;
   };
+  // (14 dic 2026, César: "las imágenes fijas si las presiono debería de poder verlas en grande") el vertical se une con las piezas
+  // fijas y pierde quién es: encima va un plano invisible que sí se puede tocar (app.js abre la imagen en grande)
+  const matToque = new THREE.MeshBasicMaterial({ visible: false });
+  const tocable = (m, i) => { const t = new THREE.Mesh(m.geometry.clone(), matToque); t.position.copy(m.position); t.rotation.copy(m.rotation); t.userData = { tipo: "vertical", m: marcas[i], A: atVert, i }; m.parent.add(t); clic.push(t); };
   const matLogo = new THREE.MeshStandardMaterial({ map: atLogo.t, emissiveMap: atLogo.t, emissive: "#ffffff", emissiveIntensity: 0.22, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const matManta = new THREE.MeshStandardMaterial({ map: atVert.t, emissiveMap: atVert.t, emissive: "#ffffff", emissiveIntensity: 0.18, roughness: 0.95 });
   const matTotem = new THREE.MeshBasicMaterial({ map: atVert.t, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // el logo (1:1) recortado en círculo, para los medallones
   const logoCirculo = (padre, i, r, x, y, z, ry) => {
     const geo = new THREE.CircleGeometry(r, 48), uv = geo.attributes.uv, c = celda(atLogo, i);
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, (c.x + uv.getX(k) * c.w) / AT, 1 - (c.y + (1 - uv.getY(k)) * c.h) / AT);
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, (c.x + uv.getX(k) * c.w) / atLogo.tam, 1 - (c.y + (1 - uv.getY(k)) * c.h) / atLogo.tam);
     const m = new THREE.Mesh(geo, matLogo); m.position.set(x, y, z); m.rotation.y = ry; padre.add(m); return m;
   };
   const matOro = new THREE.MeshStandardMaterial({ color: "#d6ad4c", metalness: 0.85, roughness: 0.32 });
-  const anuncio = (A, i, w, h, matA, padre, x, y, z, ry = 0) => { const m = new THREE.Mesh(planoAtlas(A, i, w, h), matA); m.position.set(x, y, z); m.rotation.y = ry; m.userData.est = true; padre.add(m); return m; };
+  const anuncio = (A, i, w, h, matA, padre, x, y, z, ry = 0) => { const m = new THREE.Mesh(planoAtlas(A, i, w, h), matA); m.position.set(x, y, z); m.rotation.y = ry; m.userData.est = true; padre.add(m); if (A === atVert) tocable(m, i); return m; };
   // pendón de manta colgado de un poste de tzalam con brazo y remate de barro; el poste va del lado de afuera
   function pendon(g, i, x, z, w, yTop, lado) {
     const h = (w * 16) / 9, xp = x + lado * (w / 2 + 0.12), alto = yTop + 0.25;
@@ -1880,13 +1887,16 @@ vec4 pasto(sampler2D m, vec2 uv) {
     o.parent?.remove(o);
   }
   // vitrina: los productos en los nichos de medio punto del muro grueso (interior.nichos), parados en repisas de tzalam
+  // (14 dic 2026, César: el texto de las fichas se veía borroso) antes cada ficha iba a 128 px: ahora según cuántas son (pocas se
+  // ven grandes) y el equipo
+  const celdaPara = (n) => (n <= 12 ? (ligero ? 256 : 384) : ligero ? 160 : 256);
   function vitrina(L, lado, lista) {
     const m = L.m, { largo, alto, y0 } = L.T.pared, n = lista.length, p = paredDe(L, lado);
     const a = acomodo(n, L.modo, largo, alto), altoFila = alto / a.filas;
     const { bahias, z: zq } = interior.nichos(L, p, L.T.pared, a.filas);
     const nb = bahias.length, bw = bahias[0].x1 - bahias[0].x0, usadas = Math.min(nb, a.cols), cpb = Math.ceil(a.cols / usadas), ini = Math.floor((nb - usadas) / 2);
     const s = Math.min(a.s, (bw / cpb) * 0.9, altoFila * 0.86);
-    const celda = L.T.celda, colsT = Math.min(10, n), filasT = Math.ceil(n / colsT);
+    const celda = celdaPara(n), colsT = Math.min(10, n), filasT = Math.ceil(n / colsT);
     const cv = document.createElement("canvas"); cv.width = colsT * celda; cv.height = filasT * celda;
     const g = cv.getContext("2d"); lista.forEach((pr, k) => dibujarProducto(g, pr, m, (k % colsT) * celda, Math.floor(k / colsT) * celda, celda));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -1908,9 +1918,10 @@ vec4 pasto(sampler2D m, vec2 uv) {
   }
   function galeria(L, lado) {
     const m = L.m, { largo, alto, y0 } = L.T.pared, [cols, filas] = L.T.cartel, p = paredDe(L, lado);
-    const items = m.galeria.slice(0, cols * filas);
+    // en renta hay pocas fotos: se repiten para no dejar cuadros vacíos (14 dic 2026)
+    const items = m.libre && m.galeria.length ? Array.from({ length: cols * filas }, (_, k) => m.galeria[k % m.galeria.length]) : m.galeria.slice(0, cols * filas);
     interior.vano(L, p, L.T.pared);
-    const cv = document.createElement("canvas"); cv.width = 1024; cv.height = Math.round((1024 * (alto + 0.4)) / largo);
+    const AN = ligero ? 1536 : 2048, cv = document.createElement("canvas"); cv.width = AN; cv.height = Math.round((AN * (alto + 0.4)) / largo);
     const g = cv.getContext("2d"), cw = cv.width / cols, ch = cv.height / filas;
     items.forEach((it, k) => dibujarCartel(g, it, m, (k % cols) * cw, Math.floor(k / cols) * ch, cw, ch));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -1937,7 +1948,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
       for (const I of G.islas.filter((q) => q.n === L.piso)) {
         const n = I.cols * I.filas, lista = m.productos.slice(ini, ini + n).length ? m.productos.slice(ini, ini + n) : m.productos.slice(0, n); ini += n;
         if (!lista.length) continue;
-        const celda = L.T.celda, cv = document.createElement("canvas"); cv.width = I.cols * celda; cv.height = I.filas * celda;
+        const celda = celdaPara(n), cv = document.createElement("canvas"); cv.width = I.cols * celda; cv.height = I.filas * celda;
         const c2 = cv.getContext("2d"); lista.forEach((pr, k) => dibujarProducto(c2, pr, m, (k % I.cols) * celda, Math.floor(k / I.cols) * celda, celda));
         const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
         const pos = [], uv = [], cual = [], s = 0.32, paso = 0.355;
@@ -1953,7 +1964,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
       }
     } else if (tipo === "marcos") {
       G.marcos.forEach((F, k) => { const it = m.galeria[k % Math.max(1, m.galeria.length)]; if (!it) return;
-        const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.round((512 * F.h) / F.w); dibujarCartel(cv.getContext("2d"), it, m, 0, 0, cv.width, cv.height);
+        const AN = ligero ? 768 : 1024, cv = document.createElement("canvas"); cv.width = AN; cv.height = Math.round((AN * F.h) / F.w); dibujarCartel(cv.getContext("2d"), it, m, 0, 0, cv.width, cv.height);
         const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
         const pl = new THREE.Mesh(new THREE.PlaneGeometry(F.w, F.h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); pl.position.set(F.x, F.y, F.z); pl.rotation.y = F.ry;
         pl.userData = { tipo: "galeria", L, cols: 1, filas: 1, items: m.galeria, base: k % Math.max(1, m.galeria.length), lado }; grp.add(pl); clic.push(pl); });
@@ -2968,10 +2979,27 @@ vec4 pasto(sampler2D m, vec2 uv) {
       g.fillStyle = "#fff"; g.font = "600 22px Jost, system-ui, sans-serif"; g.fillText(m.vivo.titulo, 16, h - 23, w - 32);
     }
   }
+  // la pantalla muestra su lienzo (pt.tex) o la textura de un video; si el video no es 16:9 se recorta al centro (como cubrir)
+  function usarMapa(pt, tex) {
+    const mt = pt.mesh.material; if (mt.map === tex) return;
+    if (tex.isVideoTexture && tex.image.videoWidth && !tex.recortado) {
+      const a = tex.image.videoWidth / tex.image.videoHeight / (16 / 9); tex.recortado = true;
+      if (a > 1) { tex.repeat.set(1 / a, 1); tex.offset.set((1 - 1 / a) / 2, 0); } else if (a < 1) { tex.repeat.set(1, a); tex.offset.set(0, (1 - a) / 2); }
+    }
+    mt.map = tex; mt.needsUpdate = true;
+  }
   function pintarPantalla(pt, t) {
     const g = pt.g, w = 512, h = 288, m = pt.L.m, v = pt.variante;
     pt.vivo = !!m?.vivo;
+    // el set del DJ de la marca (panel, «DJ de la terraza»): la pantalla de la terraza muestra el video que suena en la fiesta
+    // (js/musica.js lo toca sincronizado y su sonido es la música; aquí solo se ve)
+    const vdj = pt.terraza && m?.dj?.video ? videosDj.get(m.dj.video) : null;
+    if (vdj && vdj.readyState >= 2) {
+      if (!vdj.tex) { vdj.tex = new THREE.VideoTexture(vdj); vdj.tex.colorSpace = THREE.SRGBColorSpace; vdj.tex.generateMipmaps = false; vdj.tex.minFilter = THREE.LinearFilter; }
+      usarMapa(pt, vdj.tex); pt.vd = vdj; pt.conVideo = true; pt.fase = 0; return;
+    }
     if (m?.vivo) {
+      usarMapa(pt, pt.tex); pt.vd = null;
       // la marca está transmitiendo: todas las pantallas de su local muestran la transmisión
       const vd = videoVivo(m.vivo.hls), ahora = performance.now();
       vd.visto = ahora; if (pt.sonando) { vd.suena = ahora + 600; vd.muted = false; vd.volume = pt.exterior ? 0.6 : 1; }
@@ -2995,13 +3023,15 @@ vec4 pasto(sampler2D m, vec2 uv) {
       if (vd.paused) vd.play().catch(() => {});
       pt.conVideo = true;
       if (vd.readyState >= 2) {
-        g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
-        const k = Math.min(w / vd.videoWidth, h / vd.videoHeight), vw = vd.videoWidth * k, vh = vd.videoHeight * k;
-        g.drawImage(vd, (w - vw) / 2, (h - vh) / 2, vw, vh);
+        // (14 dic 2026, César: los videos se veían de baja calidad) antes se copiaban a este cuadro de 512 × 288; ahora el video
+        // va directo como textura a su resolución completa (una por archivo, compartida entre pantallas)
+        if (!vd.tex) { vd.tex = new THREE.VideoTexture(vd); vd.tex.colorSpace = THREE.SRGBColorSpace; vd.tex.generateMipmaps = false; vd.tex.minFilter = THREE.LinearFilter; }
+        usarMapa(pt, vd.tex); pt.vd = vd;
         pt.fase = vd.duration ? vd.currentTime / vd.duration : 0;
-        pt.tex.needsUpdate = true; return;
+        return;
       }
     }
+    usarMapa(pt, pt.tex); pt.vd = null;
     const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, v === 2 ? hexMix(m.color, "#1b1612", 0.4) : m.color); gr.addColorStop(1, hexMix(m.color, "#1b1612", v === 2 ? 0.75 : 0.55));
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.globalAlpha = 0.18; g.fillStyle = "#ffffff";

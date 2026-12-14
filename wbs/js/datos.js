@@ -12,8 +12,10 @@ export const EVENTOS = [
 ];
 
 // Fiestas con DJ en las terrazas de las marcas (13 dic 2026, César: "en algunas terrazas puedan programar al DJ para que haga fiesta").
-// De EJEMPLO. horas: [desde, hasta) en hora de México, todos los días. playlist: archivos de audio de la marca (MP3 con licencia
-// para uso público), [{ url, dur }]; sin ella suena la mezcla del Summit (js/musica.js). ?fiesta las prende todas para probar.
+// De EJEMPLO. playlist: archivos de audio de la marca (MP3 con licencia para uso público), [{ url, dur }]; sin ella suena la mezcla
+// del Summit (js/musica.js). (14 dic 2026, César: "siempre pon a 4 DJs rotando en cada terraza") Ya no hay horario: todas las
+// terrazas tienen fiesta siempre con el DJ de turno (DJS en musica.js); horas queda de historia. El set de video que sube la marca
+// en el panel («DJ de la terraza», m.dj) le gana a todo.
 export const FIESTAS = [
   { marca: "bosque", dj: "DJ Niebla", horas: [[12, 15], [19, 23]], playlist: null },
   { marca: "miel", dj: "DJ Colmena", horas: [[16, 19], [21, 24]], playlist: null },
@@ -178,6 +180,7 @@ export function aplicarContenido(m, d) {
   if (d.galeria?.length) m.galeria = d.galeria.map((g) => ({ titulo: g.titulo || "", icono: m.icono, img: g.img || null }));
   if (d.agenda) m.agenda = d.agenda.map((e) => { const [h, mi] = e.hora.split(":").map(Number); return { dia: diasDesdeHoy(e.fecha), h: h + mi / 60, titulo: e.titulo, lugar: e.lugar }; }).filter((e) => e.dia >= 0);
   if (d.contacto) m.contacto = { ...m.contacto, ...d.contacto };
+  if (d.dj?.video) m.dj = { video: d.dj.video, nombre: d.dj.nombre || "" };   // el set de su DJ para la fiesta de la terraza (musica.js)
   m.real = true;
   [m.logo, m.vertical, ...(m.productos || []).map((p) => p.img), ...(m.galeria || []).map((g) => g.img)].forEach((s) => s && imagenDe(s));
 }
@@ -211,11 +214,11 @@ export function deVortice(m) {
     ["Islas y eventos virtuales", "Mundos 3D como el Wellness Business Summit para tu evento, expo o marca: se visitan desde el celular, la compu o un visor de realidad virtual.", 1],
     ["Realidad virtual", "Experiencias para visor, compu y celular, como Del Cacao al Chocolate.", 2],
     ["Galerías virtuales", "Galerías 3D para artistas, museos y marcas, con obra, esculturas y recorrido.", 3],
-    ["Pantalla mágica", "Experiencias compartidas: la gente pinta y su dibujo vuela en la pantalla.", 4],
+    ["Experiencias compartidas", "Pantallas mágicas donde todos participan: la gente pinta y su dibujo vuela en la pantalla.", 4],
     ["Realidad aumentada", "Tu imagen impresa con un video encima, filtros para la cara y productos en 3D, con un link o un QR y sin instalar apps.", 5],
     ["Educación inmersiva", "El sistema solar en 3D, lengua de señas con inteligencia artificial y realidad virtual para escuelas.", 6],
-    ["Proyectos de marca", "Juegos, recorridos 360 y experiencias que cuentan la historia de tu marca.", 7],
-    ["Pabellones de autor", "Arquitectura virtual hecha a la medida de cada marca.", 8],
+    ["Experiencias de marca", "Juegos, recorridos 360 y experiencias que cuentan la historia de tu marca.", 7],
+    ["Powered by Vórtice VR", "El Wellness Business Summit es un evento de Vórtice VR: la isla, los locales y todo lo que ves aquí lo hicimos nosotros.", 8],
   ];
   Object.assign(m, {
     nombre: "Vórtice VR", giro: "Experiencias inmersivas", lema: "Creamos mundos que se viven", icono: "", color: "#6b2a9a",
@@ -223,7 +226,8 @@ export function deVortice(m) {
     logo: A + "vortice-logo.png", vertical: A + "vortice-vertical.jpg", videos: [A + "vortice-1.mp4", A + "vortice-2.mp4"],
     frases: ["Realidad virtual y aumentada", "Eventos e islas virtuales", "Hecho en México"], arreglo: "medios", vitrina: "solo",
     productos: servicios.map(([t, d, n], i) => ({ id: `mar-v${i + 1}`, icono: "", nombre: t, cat: "Servicios", precio: "Cotiza en vorticevr.mx", desc: d, img: A + `vortice-galeria-${n}.jpg` })),
-    galeria: [g(1, "Wellness Business Summit"), g(2, "Del Cacao al Chocolate"), g(3, "Galerías Vórtice VR"), g(4, "Pantalla mágica"), g(5, "Realidad aumentada"), g(6, "Educación inmersiva"), g(7, "Selva Tierra Lila"), g(8, "Pabellones de autor")],
+    // (14 dic 2026, César: "puras imágenes y videos del logo") tarjetas con el logo, una por servicio (tools/anuncios-renta/generar.html)
+    galeria: servicios.map(([t, , n]) => g(n, t)),
     agenda: [{ dia: 0, h: 17, titulo: "Cómo llevar tu evento a la realidad virtual", lugar: "En su local" }, { dia: 2, h: 12, titulo: "Demostración de realidad aumentada", lugar: "En su local" }],
     contacto: { correo: "hola@vorticevr.mx", web: "vorticevr.mx", whatsapp: "", instagram: "@vorticevr" }, propio: true, real: true,
   });
