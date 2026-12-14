@@ -92,6 +92,8 @@ export function limpiarPrograma(lista, pantallas = PANTALLAS_LOCAL) {
       fecha: /^\d{4}-\d{2}-\d{2}$/.test(e?.fecha) ? e.fecha : "", hora: /^\d{1,2}:\d{2}$/.test(e?.hora) ? e.hora.padStart(5, "0") : "",
       dur: Math.min(720, Math.max(1, Math.round(+e?.dur || 60))), pantalla: pantallas.includes(e?.pantalla) ? e.pantalla : pantallas[0],
       fuente: propia || enlace, titulo: txt(e?.titulo, 80), agenda: !!e?.agenda,
+      // (14 dic 2026, César: "si es música... todos cuando lleguen a la terraza o a la pantalla bailarán en automático")
+      ...(e?.musica ? { musica: true } : {}),
       // (14 dic 2026) cuánto dura el video subido, en segundos (lo mide el panel): con eso la isla turna los que se enciman y mete comerciales
       ...(propia && +e?.segs > 0 ? { segs: Math.min(43200, Math.round(+e.segs * 10) / 10) } : {}),
     };

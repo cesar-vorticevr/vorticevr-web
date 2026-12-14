@@ -1299,6 +1299,7 @@ function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, r
             <small class="nota">Un video o una transmisión en vivo. Un video de YouTube empieza donde va: si entras a la mitad, lo ves desde la mitad.</small>`}
         </fieldset>
         <label class="check ancho"><input type="checkbox" data-agenda${e.agenda ? " checked" : ""}> Mostrar en la agenda del Summit</label>
+        <label class="check ancho"><input type="checkbox" data-musica${e.musica ? " checked" : ""}> Es música: quien llegue a esta pantalla baila solo, y los visitantes de alrededor se le unen</label>
         <button type="button" class="btn sec fino" data-quitar>Quitar</button></li>`;
     }).join("") || vacio("Nada programado: las pantallas pasan sus videos de siempre.")}</ul>
     <p class="nota">Fuera de lo programado, las pantallas pasan sus videos de siempre. Si dos videos subidos se enciman en la misma pantalla, se turnan; un enlace le gana a lo demás mientras dura. Lo de «Todos los días» se repite diario a la misma hora.</p>`;
@@ -1311,6 +1312,7 @@ function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, r
     const dv = li.querySelector("[data-durvid]");
     if (dv && esPropio(e.fuente)) durVideo(e.fuente).then((s2) => { if (s2 && !(e.segs > 0)) e.segs = Math.round(s2 * 10) / 10; if (s2) dv.textContent = `El video dura ${mmss(s2)}${s2 < (+e.dur || 0) * 60 - 1 ? (anuncios ? ": se repite con comerciales en medio" : ": se repite") : ""}`; });
     li.querySelector("[data-agenda]").onchange = (ev) => { e.agenda = ev.target.checked; tocar(); };
+    li.querySelector("[data-musica]").onchange = (ev) => { e.musica = ev.target.checked; tocar(); };
     li.querySelector("[data-quitar]").onclick = () => { lista.splice(+li.dataset.i, 1); tocar(); repintar(); };
     const sb = li.querySelector("[data-subir]");
     if (sb) sb.onclick = async () => {
@@ -1327,7 +1329,7 @@ const validarPrograma = (lista) => (lista.some((e) => !/^\d{2}:\d{2}$/.test(e.ho
   : lista.some((e) => !e.fuente) ? "A cada renglón le falta el video o el enlace."
   : lista.some((e) => !esPropio(e.fuente) && !enlaceVivo(e.fuente)) ? "El enlace debe ser de un video o transmisión de YouTube (youtube.com/live/…, youtube.com/watch?v=… o youtu.be/…) o de Facebook." : "");
 const limpiarRenglones = (lista) => [...lista].sort((a, b) => ((a.fecha || "0") + a.hora).localeCompare((b.fecha || "0") + b.hora))
-  .map((e) => ({ fecha: e.fecha || "", hora: e.hora, dur: Math.min(720, Math.max(1, Math.round(+e.dur || 60))), pantalla: e.pantalla, fuente: String(e.fuente || "").trim(), titulo: String(e.titulo || "").trim().slice(0, 80), agenda: !!e.agenda, ...(esPropio(e.fuente) && e.segs > 0 ? { segs: e.segs } : {}) }));
+  .map((e) => ({ fecha: e.fecha || "", hora: e.hora, dur: Math.min(720, Math.max(1, Math.round(+e.dur || 60))), pantalla: e.pantalla, fuente: String(e.fuente || "").trim(), titulo: String(e.titulo || "").trim().slice(0, 80), agenda: !!e.agenda, ...(e.musica ? { musica: true } : {}), ...(esPropio(e.fuente) && e.segs > 0 ? { segs: e.segs } : {}) }));
 
 function secPrograma() {
   return seccion({

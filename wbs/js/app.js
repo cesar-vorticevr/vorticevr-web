@@ -668,6 +668,9 @@ salaBarra.onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) ret
 // dos pantallas (js/youtube.js). Se revisa cada 15 s; suena solo dentro de la sala, como el video del evento.
 const yt = crearYoutube({ camara: camera });
 let tYt = 0, confSala = null, ytPt = null;
+// (14 dic 2026, César: "si es música, todos cuando lleguen a la terraza o a la pantalla que pongan bailarán en automático") lo que pasa
+// ahora en la pantalla que te toca está marcado «Es música» en la programación: bailas solo (conducta) y se calla la mezcla del DJ
+let musicaPant = false;
 const ytLocal = new Map();   // marca → su evento «en su local» con enlace, en curso (14 dic 2026, César: cada marca pone videos por enlace)
 // lo programado (js/programa.js) con enlace: el iframe empieza donde va el video (start) para que todos vean lo mismo; se calcula
 // al ponerlo y no cambia mientras sigas ahí (si cambiara, el iframe se recargaría)
@@ -714,6 +717,7 @@ function conferenciaYT(dt) {
   const idZ = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;
   const pgS = idZ && !confSala ? programaAhora(PROGRAMA_SUMMIT, tocaSala(idZ), Date.now(), { anuncios: comercialesSala() }) || rondaAnuncios(comercialesSala()) : null;
   const salaInfo = confSala || infoPrograma(pgS && !pgS.subido ? pgS : null);
+  musicaPant = !confSala && !!pgS?.e?.musica;
   mundo.evento.vivo = confSala ? { titulo: confSala.titulo, sub: confSala.sub, enVivo: true } : pgS && !pgS.subido && pgS.e.titulo ? { titulo: pgS.e.titulo, sub: "Wellness Business Summit" } : null;
   const libre = $("#modal").hidden && !mirador;
   let mesh = null, info = null, pt = null;
@@ -725,6 +729,7 @@ function conferenciaYT(dt) {
     const c = zona.L.pantallas.filter(ok), cand = c.find((p) => p.variante === 0) || c[0] || null, m = zona.L.m;
     const pgL = cand && m.programa ? programaAhora(m.programa, tocaLocal(rolPantalla(cand))) : null;
     info = ytLocal.get(m.id) || infoPrograma(pgL);
+    musicaPant = !ytLocal.get(m.id) && !!pgL?.e?.musica;
     if (info && cand) { pt = cand; if (libre) mesh = cand.mesh; }
   }
   if (!info) ytProg = null;   // al salir se olvida: al volver empieza otra vez donde va
@@ -1707,7 +1712,7 @@ const posRecorte = new THREE.Vector3();
 let quietoT = 0, ultimoSaludo = -1e9;
 const saludadas = new WeakSet();
 function conducta(dt, dir) {
-  const enMusica = musica.aqui.dentro;
+  const enMusica = musica.aqui.dentro || musicaPant;
   if (yo.bailando() && !enMusica) { clearTimeout(tBaile); yo.expresion = null; yo.anim?.poner("Quieto", { fundido: 0.5 }); }   // se acabó la fiesta
   const libre = !dir && !yo.camino.length && !yo.andando && !viendo && !mirador && !elevando && !yo.vuelo && !yo.llevado && !recorrido.activo && !!yo.anim && !milagro.levita && !vr.activo;
   if (!libre || yo.expresion) { quietoT = 0; return; }
@@ -1780,7 +1785,7 @@ function cuadro(ahora) {
   avesDelPanorama(dt);
   if (mirador && !recorrido.activo) enRecorrido(false);
   if (!mirador) cambiarZona(mundo.zonaDe(yo.g.position.x, yo.g.position.z, yo.g.position.y));
-  musica.update(dt, t, yo.g.position, zona, reloj.mexico(), ciclo.E.noche, !!vgPt || !!miPt || paginaAbierta());
+  musica.update(dt, t, yo.g.position, zona, reloj.mexico(), ciclo.E.noche, !!vgPt || !!miPt || paginaAbierta() || musicaPant);
   reflectores.update(dt, t, ciclo.E.noche);
   camera.getWorldPosition(posRecorte); recorte.update(posRecorte);
   conducta(dt, dir);

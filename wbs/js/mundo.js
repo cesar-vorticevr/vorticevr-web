@@ -3000,7 +3000,8 @@ vec4 pasto(sampler2D m, vec2 uv) {
     pt.vivo = !!m?.vivo;
     // el set del DJ de la marca (panel, «DJ de la terraza»): la pantalla de la terraza muestra el video que suena en la fiesta
     // (js/musica.js lo toca sincronizado y su sonido es la música; aquí solo se ve)
-    const vdj = pt.terraza && m?.dj?.video ? videosDj.get(m.dj.video) : null;
+    // (14 dic 2026) lo programado en esa pantalla le gana al set del DJ
+    const vdj = pt.terraza && m?.dj?.video && !(m.programa && programaAhora(m.programa, tocaLocal(rolPantalla(pt)))) ? videosDj.get(m.dj.video) : null;
     if (vdj && vdj.readyState >= 2) {
       if (!vdj.tex) { vdj.tex = new THREE.VideoTexture(vdj); vdj.tex.colorSpace = THREE.SRGBColorSpace; vdj.tex.generateMipmaps = false; vdj.tex.minFilter = THREE.LinearFilter; }
       usarMapa(pt, vdj.tex); pt.vd = vdj; pt.conVideo = true; pt.fase = 0; return;
