@@ -3065,13 +3065,30 @@ vec4 pasto(sampler2D m, vec2 uv) {
   }
   function pintarEvento(t) {
     const g = ev.canvas.getContext("2d"), w = 640, h = 360;
-    g.fillStyle = "#1b1612"; g.fillRect(0, 0, w, h);
-    for (let k = 0; k < 24; k++) { const a = 30 + 120 * Math.abs(Math.sin(t * 2.2 + k * 0.7)); g.fillStyle = hexMix("#c9a25a", "#a07ab8", k / 24); g.fillRect(36 + k * 24, h - 40 - a, 16, a); }
-    g.fillStyle = Math.floor(t * 1.5) % 2 ? "#e04848" : "#7a2a2a"; g.beginPath(); g.arc(44, 40, 11, 0, 7); g.fill();
-    g.fillStyle = "#ffffff"; g.textBaseline = "middle"; g.font = "600 26px Jost, system-ui, sans-serif"; g.textAlign = "left"; g.fillText("EN VIVO", 64, 41);
-    const an = evento.anuncio || evento.vivo;   // vivo: la conferencia en YouTube o Facebook (app.js)
-    g.textAlign = "center"; g.font = "600 44px Jost, system-ui, sans-serif"; g.fillText(an ? an.titulo : "Evento de prueba", w / 2, 116, w * 0.92);
-    g.font = "500 24px Jost, system-ui, sans-serif"; g.fillStyle = "#e9dcc8"; g.fillText(an ? an.sub : "Aquí se transmiten los eventos en vivo del Wellness Business Summit", w / 2, 160, w * 0.92);
+    const an = evento.anuncio || evento.vivo;   // vivo: la conferencia en YouTube o Facebook (app.js); anuncio: el milagro
+    // (14 dic 2026, César: decía «Evento de prueba» y «EN VIVO» sin evento) sin nada al aire: el sello del Summit en verde selva
+    const gr = g.createRadialGradient(w / 2, h * 0.42, 20, w / 2, h / 2, w * 0.62); gr.addColorStop(0, "#1d4a35"); gr.addColorStop(1, "#08180f");
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(201,162,90,.55)"; g.lineWidth = 2; g.strokeRect(14, 14, w - 28, h - 28);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (!an) {
+      const d = 190, y = 26 + Math.sin(t * 0.8) * 4;
+      if (texSello.image?.complete && texSello.image.naturalWidth) g.drawImage(texSello.image, (w - d) / 2, y, d, d);
+      g.fillStyle = "#e3c27a"; g.font = "600 30px Cinzel, Georgia, serif"; g.fillText("WELLNESS BUSINESS SUMMIT", w / 2, 252, w * 0.9);
+      g.fillStyle = "#e9dcc8"; g.font = "italic 22px 'Cormorant Garamond', Georgia, serif"; g.fillText("Powered by Vórtice VR", w / 2, 290);
+      // un destello que cruza despacio
+      const x = ((t * 90) % (w + 300)) - 150, br = g.createLinearGradient(x - 80, 0, x + 80, 0);
+      br.addColorStop(0, "rgba(255,240,200,0)"); br.addColorStop(0.5, "rgba(255,240,200,.10)"); br.addColorStop(1, "rgba(255,240,200,0)");
+      g.fillStyle = br; g.fillRect(0, 0, w, h);
+    } else {
+      if (texSello.image?.complete && texSello.image.naturalWidth) g.drawImage(texSello.image, w / 2 - 45, 34, 90, 90);
+      if (an.enVivo) {
+        g.fillStyle = Math.floor(t * 1.5) % 2 ? "#e04848" : "#7a2a2a"; g.beginPath(); g.arc(44, 44, 10, 0, 7); g.fill();
+        g.fillStyle = "#ffffff"; g.textAlign = "left"; g.font = "600 24px Jost, system-ui, sans-serif"; g.fillText("EN VIVO", 62, 45); g.textAlign = "center";
+      }
+      g.fillStyle = "#ffffff"; g.font = "600 40px Cinzel, Georgia, serif"; g.fillText(an.titulo, w / 2, 190, w * 0.9);
+      g.fillStyle = "#e9dcc8"; g.font = "italic 26px 'Cormorant Garamond', Georgia, serif"; g.fillText(an.sub, w / 2, 240, w * 0.9);
+    }
     ev.tex.needsUpdate = true;
   }
   let reloj = 0, relojCarga = 1;

@@ -1,7 +1,7 @@
 // Wellness Business Summit (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
 import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, PROGRAMA_SUMMIT, COMERCIALES_SUMMIT, cargarMarcas } from "./datos.js";
-import { programaAhora, tocaLocal, tocaSala, rolPantalla, esPropio } from "./programa.js";
+import { programaAhora, rondaAnuncios, tocaLocal, tocaSala, rolPantalla, esPropio } from "./programa.js";
 import { crearMusica } from "./musica.js";
 import { crearReflectores } from "./reflectores.js";
 import { crearRecorte } from "./rendimiento.js";
@@ -705,15 +705,16 @@ function conferenciaYT(dt) {
   }
   // la programación del Auditorio y el Escenario: lo de la agenda con enlace le gana; si no, lo programado en cada sala
   for (const pt of salasPt) {
-    const sid = pt.L.evento, pg = confSala ? null : programaAhora(PROGRAMA_SUMMIT, tocaSala(sid), Date.now(), { anuncios: comercialesSala() });
+    // sin nada programado, los comerciales en ronda (rondaAnuncios); sin comerciales, el sello del Summit (pintarEvento)
+    const sid = pt.L.evento, pg = confSala ? null : programaAhora(PROGRAMA_SUMMIT, tocaSala(sid), Date.now(), { anuncios: comercialesSala() }) || rondaAnuncios(comercialesSala());
     const subido = !!pg?.subido;
     mundo.evento.programa[sid] = subido ? { url: pg.e.fuente, inicio: pg.inicio, sonar: vgPt ? vgPt.sala === sid && !vgMudo : audioActivo === pt && !sala.video && !miPt && !paginaAbierta() } : null;
     pt.conVideo = !!(confSala || pg);   // sin el sonido de prueba del evento: suena el video
   }
   const idZ = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;
-  const pgS = idZ && !confSala ? programaAhora(PROGRAMA_SUMMIT, tocaSala(idZ), Date.now(), { anuncios: comercialesSala() }) : null;
+  const pgS = idZ && !confSala ? programaAhora(PROGRAMA_SUMMIT, tocaSala(idZ), Date.now(), { anuncios: comercialesSala() }) || rondaAnuncios(comercialesSala()) : null;
   const salaInfo = confSala || infoPrograma(pgS && !pgS.subido ? pgS : null);
-  mundo.evento.vivo = confSala ? { titulo: confSala.titulo, sub: confSala.sub } : pgS && !pgS.subido && pgS.e.titulo ? { titulo: pgS.e.titulo, sub: "Wellness Business Summit" } : null;
+  mundo.evento.vivo = confSala ? { titulo: confSala.titulo, sub: confSala.sub, enVivo: true } : pgS && !pgS.subido && pgS.e.titulo ? { titulo: pgS.e.titulo, sub: "Wellness Business Summit" } : null;
   const libre = $("#modal").hidden && !mirador;
   let mesh = null, info = null, pt = null;
   if (idZ && salaInfo) { info = salaInfo; mesh = libre ? mundo.evento.pantallas[idZ] : null; }

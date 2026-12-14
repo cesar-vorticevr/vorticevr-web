@@ -81,6 +81,16 @@ function calcular(lista, toca, ahora, anuncios) {
   }
   return res(null);
 }
+// Sin nada programado (14 dic 2026, César: "si no hay eventos siempre muestres comerciales"): los comerciales en ronda, contados
+// desde un reloj fijo para que todos vean el mismo en el mismo segundo. Los que aún no tienen duración conocida esperan a medirse.
+export function rondaAnuncios(anuncios, ahora = Date.now()) {
+  const ads = (anuncios || []).map((a) => ({ a, d: duracion(a.fuente, a.segs) * 1000 })).filter((x) => x.d > 0);
+  if (!ads.length) return null;
+  const total = ads.reduce((s, x) => s + x.d, 0);
+  let cur = ahora - (ahora % total);
+  for (const x of ads) { if (ahora < cur + x.d) return { e: { fuente: x.a.fuente, titulo: x.a.titulo || "" }, inicio: cur, fin: cur + x.d, subido: true, anuncio: true }; cur += x.d; }
+  return null;
+}
 // qué pantalla de un local es (para «principal», «fachada» o «terraza»)
 export const rolPantalla = (pt) => (pt.terraza ? "terraza" : pt.exterior ? "fachada" : "principal");
 export const tocaLocal = (rol) => Object.assign((e) => e.pantalla === "todas" || e.pantalla === rol, { clave: "l:" + rol });
