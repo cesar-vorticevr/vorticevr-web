@@ -53,6 +53,8 @@ async function migrar(env) {
   ]);
   // el espacio guarda qué marca registrada lo ocupa (13 dic 2026: catálogo de marcas)
   try { await env.DB.prepare("ALTER TABLE wc_espacios ADD COLUMN marca TEXT").run(); } catch {}
+  // de dónde vino cada evento (14 dic 2026): "3d" la isla, "web" la página web, "portada" la de las dos puertas (sin canal = isla)
+  try { await env.DB.prepare("ALTER TABLE wc_ev ADD COLUMN canal TEXT").run(); } catch {}
   listo = true;
 }
 
@@ -251,8 +253,8 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
       const at = Math.min(ahora, Math.max(ahora - 2 * DIA, +e.t || ahora)), uid = txt(e.uid, 48).replace(/[^\w-]/g, "");
       if (!uid) continue;
       const v = me ? "u" + me.id : "a" + uid;
-      st.push(env.DB.prepare("INSERT INTO wc_ev (at, dia, v, uid, user_id, tz, idioma, tipo, lugar, marca, clic, p, ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(at, diaMx(at), v, uid, me ? me.id : null, txt(e.tz, 48), txt(e.idioma, 16), tipo, txt(e.lugar, 60) || null, txt(e.marca, 30) || null, txt(e.clic, 30) || null, txt(e.p, 60) || null,
+      st.push(env.DB.prepare("INSERT INTO wc_ev (at, dia, v, uid, user_id, tz, idioma, canal, tipo, lugar, marca, clic, p, ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(at, diaMx(at), v, uid, me ? me.id : null, txt(e.tz, 48), txt(e.idioma, 16), CANALES.has(e.canal) ? e.canal : "3d", tipo, txt(e.lugar, 60) || null, txt(e.marca, 30) || null, txt(e.clic, 30) || null, txt(e.p, 60) || null,
           tipo === "tiempo" ? Math.max(0, Math.min(4 * 3600e3, Math.round(+e.ms || 0))) : null));
     }
     if (st.length) await env.DB.batch(st);
@@ -826,6 +828,23 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
 function bit(r) { let d = null; try { d = r.detalle ? JSON.parse(r.detalle) : null; } catch {} return { id: r.id, at: r.at, email: r.email, espacio: r.espacio, accion: r.accion, detalle: d }; }
 
 // ---------- informes ----------
+const CANALES = new Set(["3d", "web", "portada"]);
+// por canal (14 dic 2026, César: "así sabremos cuál prefiere la gente"): personas, sesiones, tiempo, clics y marcas visitadas
+const SQL_CANAL = `SELECT COALESCE(canal, '3d') AS canal, COUNT(DISTINCT v) AS visitantes, COUNT(DISTINCT CASE WHEN user_id IS NOT NULL THEN v END) AS conCuenta,
+  SUM(tipo = 'sesion') AS sesiones, SUM(CASE WHEN tipo = 'tiempo' THEN ms ELSE 0 END) AS ms, SUM(tipo = 'clic') AS clics,
+  SUM(tipo = 'entrada' AND marca IS NOT NULL) AS visitasMarcas, COUNT(DISTINCT CASE WHEN tipo = 'entrada' AND marca IS NOT NULL THEN v END) AS visitanMarcas`;
+// la tarjeta que llega desde la web trae origen «web» o «web-producto»
+const CANAL_CONTACTO = "CASE WHEN origen LIKE 'web%' THEN 'web' ELSE '3d' END";
+function porCanal(filas, contactos) {
+  const out = {};
+  for (const c of ["3d", "web", "portada"]) {
+    const x = filas.find((f) => f.canal === c) || {};
+    out[c] = { visitantes: x.visitantes || 0, conCuenta: x.conCuenta || 0, sesiones: x.sesiones || 0, ms: x.ms || 0, clics: x.clics || 0,
+      visitasMarcas: x.visitasMarcas || 0, visitanMarcas: x.visitanMarcas || 0, contactos: contactos.find((f) => f.canal === c)?.n || 0,
+      promedioPersona: x.visitantes ? (x.ms || 0) / x.visitantes : 0 };
+  }
+  return out;
+}
 const desdeDias = (dias) => Date.now() - Math.max(1, Math.min(365, dias)) * DIA;
 async function visitantesSummit(env, desde) {
   return (await env.DB.prepare("SELECT COUNT(DISTINCT v) AS n FROM wc_ev WHERE at >= ?").bind(desde).first()).n || 0;
@@ -846,11 +865,16 @@ async function informeEspacio(env, esp, dias) {
     q("SELECT COUNT(*) AS n FROM wc_contactos c JOIN wc_tarjetas t ON t.user_id = c.user_id AND t.permiso = 1 WHERE c.espacio = ?", esp).first(),
     visitantesSummit(env, desde),
   ]);
+  const [canales, contactosCanal] = await Promise.all([
+    q(`${SQL_CANAL} FROM wc_ev WHERE marca = ? AND at >= ? GROUP BY 1`, esp, desde).all(),
+    q(`SELECT ${CANAL_CONTACTO} AS canal, COUNT(*) AS n FROM wc_contactos c JOIN wc_tarjetas t ON t.user_id = c.user_id AND t.permiso = 1 WHERE c.espacio = ? GROUP BY 1`, esp).all(),
+  ]);
   const ent = tot.entradas || 0, vis = tot.visitantes || 0;
   return {
     dias, desde, visitantesSummit: summit, entradas: ent, visitantes: vis, conCuenta: tot.conCuenta || 0, regresan: reg.n || 0,
     porcentaje: summit ? vis / summit : 0, ms: tot.ms || 0, promedioVisita: ent ? (tot.ms || 0) / ent : 0, promedioPersona: vis ? (tot.ms || 0) / vis : 0,
     porDia: porDia.results, clics: clics.results, productos: prods.results, origen: origen.results, lugares: lugares.results, contactos: contactos.n || 0,
+    canales: porCanal(canales.results, contactosCanal.results),
   };
 }
 async function informeSummit(env, dias) {
@@ -867,9 +891,17 @@ async function informeSummit(env, dias) {
     q("SELECT clic, COUNT(*) AS n, COUNT(DISTINCT v) AS personas FROM wc_ev WHERE at >= ? AND tipo = 'clic' GROUP BY clic ORDER BY n DESC", desde).all(),
     q("SELECT espacio, COUNT(*) AS n FROM wc_contactos GROUP BY espacio").all(),
   ]);
+  const [canales, ambos, puertas, contactosCanal] = await Promise.all([
+    q(`${SQL_CANAL} FROM wc_ev WHERE at >= ? GROUP BY 1`, desde).all(),
+    q("SELECT COUNT(*) AS n FROM (SELECT v FROM wc_ev WHERE at >= ? AND COALESCE(canal, '3d') IN ('3d', 'web') GROUP BY v HAVING COUNT(DISTINCT COALESCE(canal, '3d')) > 1)", desde).first(),
+    q("SELECT clic, COUNT(DISTINCT v) AS personas FROM wc_ev WHERE at >= ? AND canal = 'portada' AND tipo = 'clic' GROUP BY clic", desde).all(),
+    q(`SELECT ${CANAL_CONTACTO} AS canal, COUNT(*) AS n FROM wc_contactos WHERE ultima >= ? GROUP BY 1`, desde).all(),
+  ]);
   const vis = tot.visitantes || 0, C = Object.fromEntries(contactos.results.map((r) => [r.espacio, r.n]));
   return {
     dias, desde, visitantes: vis, conCuenta: tot.conCuenta || 0, sesiones: tot.sesiones || 0, regresan: reg.n || 0, ms: tot.ms || 0, promedioPersona: vis ? (tot.ms || 0) / vis : 0,
     porDia: porDia.results, marcas: marcas.results.map((r) => ({ ...r, porcentaje: vis ? r.visitantes / vis : 0, contactos: C[r.marca] || 0 })), lugares: lugares.results, origen: origen.results, clics: clics.results,
+    canales: porCanal(canales.results, contactosCanal.results), ambos: ambos.n || 0,
+    puertas: Object.fromEntries(puertas.results.map((x) => [String(x.clic || "").replace("puerta_", ""), x.personas])),
   };
 }
