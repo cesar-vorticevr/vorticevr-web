@@ -728,8 +728,10 @@ function conferenciaYT(dt) {
     const ok = (p) => p.mesh.geometry.parameters?.width && (zona.parte === "terraza" ? p.terraza : zona.parte === "portal" ? p.exterior && !p.terraza : !p.exterior);
     const c = zona.L.pantallas.filter(ok), cand = c.find((p) => p.variante === 0) || c[0] || null, m = zona.L.m;
     const pgL = cand && m.programa ? programaAhora(m.programa, tocaLocal(rolPantalla(cand))) : null;
-    info = ytLocal.get(m.id) || infoPrograma(pgL);
-    musicaPant = !ytLocal.get(m.id) && !!pgL?.e?.musica;
+    // (14 dic 2026, César: "se quedó uno que había puesto antes... puse pantalla de terraza y se replica en todas") lo programado en esa
+    // pantalla le gana al evento de la agenda con enlace; el evento sale en las pantallas del local que no tienen nada programado
+    info = (pgL && infoPrograma(pgL)) || (pgL?.subido ? null : ytLocal.get(m.id) || null);
+    musicaPant = !!pgL?.e?.musica;
     if (info && cand) { pt = cand; if (libre) mesh = cand.mesh; }
   }
   if (!info) ytProg = null;   // al salir se olvida: al volver empieza otra vez donde va
