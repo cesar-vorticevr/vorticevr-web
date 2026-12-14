@@ -92,8 +92,20 @@ export function limpiarPrograma(lista, pantallas = PANTALLAS_LOCAL) {
       fecha: /^\d{4}-\d{2}-\d{2}$/.test(e?.fecha) ? e.fecha : "", hora: /^\d{1,2}:\d{2}$/.test(e?.hora) ? e.hora.padStart(5, "0") : "",
       dur: Math.min(720, Math.max(1, Math.round(+e?.dur || 60))), pantalla: pantallas.includes(e?.pantalla) ? e.pantalla : pantallas[0],
       fuente: propia || enlace, titulo: txt(e?.titulo, 80), agenda: !!e?.agenda,
+      // (14 dic 2026) cuánto dura el video subido, en segundos (lo mide el panel): con eso la isla turna los que se enciman y mete comerciales
+      ...(propia && +e?.segs > 0 ? { segs: Math.min(43200, Math.round(+e.segs * 10) / 10) } : {}),
     };
   }).filter((e) => e.hora && e.fuente);
+}
+// Comerciales del Summit (14 dic 2026, César: "que siempre salgan comerciales si el video no alcanza todo el espacio"): videos subidos
+// que la isla mete entre video y video de lo programado en el Auditorio y el Escenario
+export function limpiarComerciales(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista.slice(0, 20).map((e) => {
+    const fuente = String(e?.fuente || "").trim();
+    if (!/^\/api\/wellness\/archivo\/[\w-]+\/[\w.-]+$/.test(fuente)) return null;
+    return { fuente, titulo: txt(e?.titulo, 80), ...(+e?.segs > 0 ? { segs: Math.min(43200, Math.round(+e.segs * 10) / 10) } : {}) };
+  }).filter(Boolean);
 }
 export function limpiarContenido(d = {}) {
   const o = {};
@@ -188,6 +200,8 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     let summit = { programa: [] };
     const cfg = await env.DB.prepare("SELECT data, at FROM wc_config WHERE clave = 'programa-summit'").first();
     if (cfg) { try { summit.programa = JSON.parse(cfg.data); v = Math.max(v, cfg.at || 0); } catch {} }
+    const com = await env.DB.prepare("SELECT data, at FROM wc_config WHERE clave = 'comerciales-summit'").first();
+    if (com) { try { summit.comerciales = JSON.parse(com.data); v = Math.max(v, com.at || 0); } catch {} }
     return new Response(JSON.stringify({ espacios, summit, v }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
   }
   // ---------- público: qué espacios están transmitiendo en vivo (la isla pregunta cada 30 s) ----------
@@ -328,14 +342,23 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     if (!adminSummit) return json({ error: "Solo los administradores del Summit." }, 403);
     const cfg = await env.DB.prepare("SELECT data, at, por FROM wc_config WHERE clave = 'programa-summit'").first();
     const antes = cfg ? JSON.parse(cfg.data || "[]") : [];
-    if (M === "GET") return json({ programa: antes, at: cfg?.at || null, por: cfg?.por || null });
+    const cfgC = await env.DB.prepare("SELECT data FROM wc_config WHERE clave = 'comerciales-summit'").first(), antesC = cfgC ? JSON.parse(cfgC.data || "[]") : [];
+    if (M === "GET") return json({ programa: antes, comerciales: antesC, at: cfg?.at || null, por: cfg?.por || null });
     if (M === "POST") {
       if (!(await limit(env, "wcpan:" + me.id, 120, 3600e3))) return json({ error: "Demasiados cambios seguidos. Espera un rato." }, 429);
       const b = await request.json().catch(() => ({})), programa = limpiarPrograma(b.programa, PANTALLAS_SUMMIT), at = Date.now();
-      if (JSON.stringify(programa) === JSON.stringify(antes)) return json({ ok: true, programa, sinCambios: true });
-      await env.DB.prepare("INSERT OR REPLACE INTO wc_config (clave, data, at, por) VALUES ('programa-summit', ?, ?, ?)").bind(JSON.stringify(programa), at, email).run();
-      await env.DB.prepare("INSERT INTO wc_bitacora (at, user_id, email, espacio, accion, detalle) VALUES (?, ?, ?, 'summit', 'programa', ?)").bind(at, me.id, email, JSON.stringify({ antes, despues: programa })).run();
-      return json({ ok: true, programa, at });
+      const comerciales = b.comerciales === undefined ? antesC : limpiarComerciales(b.comerciales);
+      const igualP = JSON.stringify(programa) === JSON.stringify(antes), igualC = JSON.stringify(comerciales) === JSON.stringify(antesC);
+      if (igualP && igualC) return json({ ok: true, programa, comerciales, sinCambios: true });
+      if (!igualP) {
+        await env.DB.prepare("INSERT OR REPLACE INTO wc_config (clave, data, at, por) VALUES ('programa-summit', ?, ?, ?)").bind(JSON.stringify(programa), at, email).run();
+        await env.DB.prepare("INSERT INTO wc_bitacora (at, user_id, email, espacio, accion, detalle) VALUES (?, ?, ?, 'summit', 'programa', ?)").bind(at, me.id, email, JSON.stringify({ antes, despues: programa })).run();
+      }
+      if (!igualC) {
+        await env.DB.prepare("INSERT OR REPLACE INTO wc_config (clave, data, at, por) VALUES ('comerciales-summit', ?, ?, ?)").bind(JSON.stringify(comerciales), at, email).run();
+        await env.DB.prepare("INSERT INTO wc_bitacora (at, user_id, email, espacio, accion, detalle) VALUES (?, ?, ?, 'summit', 'comerciales', ?)").bind(at, me.id, email, JSON.stringify({ antes: antesC, despues: comerciales })).run();
+      }
+      return json({ ok: true, programa, comerciales, at });
     }
   }
   if (sub === "/summit/archivo" && M === "POST") {

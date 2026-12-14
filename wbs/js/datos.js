@@ -251,6 +251,8 @@ function prepararEspacios(ocupados, publicados = {}) {
 }
 // programación del Auditorio y el Escenario (la llena cargarMarcas; js/programa.js)
 export const PROGRAMA_SUMMIT = [];
+// los comerciales que se meten entre video y video de lo programado en las salas (panel → Programación → Comerciales)
+export const COMERCIALES_SUMMIT = [];
 export async function cargarMarcas() {
   if (/[?&]sinservidor\b/.test(location.search)) return prepararEspacios(null);
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
@@ -260,6 +262,7 @@ export async function cargarMarcas() {
   // la programación del Auditorio y el Escenario (panel → Programación); lo que va en la agenda, como evento de ese día
   if (Array.isArray(pub?.summit?.programa)) {
     PROGRAMA_SUMMIT.splice(0, PROGRAMA_SUMMIT.length, ...pub.summit.programa);
+    if (Array.isArray(pub.summit.comerciales)) COMERCIALES_SUMMIT.splice(0, COMERCIALES_SUMMIT.length, ...pub.summit.comerciales);
     for (const e of paraAgenda(PROGRAMA_SUMMIT)) EVENTOS.push({ dia: e.dia, h: e.h, titulo: e.titulo, dur: e.dur, lugar: e.pantalla === "escenario" ? "Escenario chico" : "Auditorio", marca: null });
   }
   prepararEspacios(esp?.ocupados || null, pub?.espacios || {});

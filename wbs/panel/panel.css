@@ -511,3 +511,10 @@ textarea { resize: vertical; min-height: 80px; }
 .pg-dias .chip { border: 1px solid #e6dccb; background: #fff; padding: 5px 12px; font: inherit; font-size: .8rem; cursor: pointer; text-transform: capitalize; }
 .pg-dias .chip.activo { background: #c9a25a; border-color: #c9a25a; color: #fff; }
 .pg-vivo.tapado { background: #e07a2a; letter-spacing: 0; font-weight: 600; }
+.pg-bloque.turno { background: repeating-linear-gradient(90deg, #f1dfb2 0 14px, #e6d3f0 14px 28px); border-color: #9a7ab8; }
+.pg-coms { margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(0,0,0,.08); }
+.pg-coms h4 { margin: 0 0 4px; font-family: Cinzel, serif; }
+.pg-com-lista { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.pg-com-lista li { display: grid; gap: 6px; padding: 10px; border: 1px solid rgba(0,0,0,.1); border-radius: 12px; background: #fff; }
+.pg-com-lista li.tenue { grid-column: 1 / -1; background: none; border-style: dashed; }
+.pg-com-lista .pg-vista { width: 100%; max-height: 130px; border-radius: 8px; background: #000; }

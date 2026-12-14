@@ -3022,7 +3022,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
       pt.tex.needsUpdate = true; return;
     }
     // programación de pantallas (panel): a su hora, el video subido que toca en esta pantalla, en el segundo que va
-    const pg = m?.programa ? programaAhora(m.programa, tocaLocal(rolPantalla(pt))) : null, pgUrl = pg && esPropio(pg.e.fuente) ? pg.e.fuente : null;
+    const pg = m?.programa ? programaAhora(m.programa, tocaLocal(rolPantalla(pt))) : null, pgUrl = pg?.subido ? pg.e.fuente : null;
     if (pgUrl || m?.videos?.length) {
       const vd = videoDe(pgUrl || m.videos[(SLOT[v] ?? 0) % m.videos.length]), ahora = performance.now();
       if (pgUrl) sincronizar(vd, pg.inicio);

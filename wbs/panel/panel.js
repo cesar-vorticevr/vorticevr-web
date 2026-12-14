@@ -1191,10 +1191,17 @@ function bloquesDia(lista, dia, reales) {
       for (const p of ps) out.push({ e, i, p, a, b });
     }
   });
-  // lo que queda tapado: otro en la misma pantalla que empezó después (o a la misma hora y más abajo en la lista)
+  // (14 dic 2026, César: "si se empalman, que estén pasando una después de la otra alternadamente") Un enlace (YouTube, Facebook)
+  // tapa todo lo que coincide con él (entre enlaces, el que empezó después); los videos subidos que se enciman se turnan
   for (const x of out) {
-    x.tapa = [];
-    for (const y of out) if (y !== x && y.p === x.p && (y.a > x.a || (y.a === x.a && y.i > x.i)) && y.a < x.b) x.tapa.push([Math.max(x.a, y.a), Math.min(x.b, y.b), y]);
+    x.tapa = []; x.turno = [];
+    const xs = esPropio(x.e.fuente);
+    for (const y of out) {
+      if (y === x || y.p !== x.p || !(y.a < x.b && x.a < y.b)) continue;
+      const ys = esPropio(y.e.fuente), c = [Math.max(x.a, y.a), Math.min(x.b, y.b), y];
+      if (xs && ys) x.turno.push(c);
+      else if (!ys && (xs || y.a > x.a || (y.a === x.a && y.i > x.i))) x.tapa.push(c);
+    }
   }
   // carriles: los que se enciman en la misma pantalla van uno debajo del otro
   for (const p of reales) {
@@ -1203,7 +1210,7 @@ function bloquesDia(lista, dia, reales) {
   }
   return out;
 }
-function agendaPrograma(lista, pantallas, dia) {
+function agendaPrograma(lista, pantallas, dia, anuncios = false) {
   const reales = pantallas.map(([v]) => v).filter((v) => !GRUPO[v]), nombre = Object.fromEntries(pantallas);
   const bs = bloquesDia(lista, dia, reales);
   // la ventana: de una hora antes del primero a una después del último, mínimo 6 horas
@@ -1221,18 +1228,23 @@ function agendaPrograma(lista, pantallas, dia) {
     const t = (b.e.titulo || (esPropio(b.e.fuente) ? "Video subido" : "Enlace")), corte = Math.min(...b.tapa.map((c) => c[0]));
     const todo = b.tapa.some((c) => c[0] <= b.a && c[1] >= b.b);
     const otro = b.tapa.find((c) => c[0] === corte)[2];
-    avisos.push(`«${esc(t)}» de las ${hhmm(b.a)} en ${esc(nombre[b.p] || b.p)} ${todo ? "no se ve: lo tapa" : `se corta a las ${hhmm(corte)} por`} «${esc(otro.e.titulo || (esPropio(otro.e.fuente) ? "Video subido" : "Enlace"))}» de las ${hhmm(otro.a)}`);
+    avisos.push(`«${esc(t)}» de las ${hhmm(b.a)} en ${esc(nombre[b.p] || b.p)} ${todo ? "no se ve: lo tapa" : b.tapa.find((c) => c[0] === corte)[1] < b.b ? `se interrumpe de las ${hhmm(corte)} a las ${hhmm(b.tapa.find((c) => c[0] === corte)[1])} por` : `se corta a las ${hhmm(corte)} por`} «${esc(otro.e.titulo || (esPropio(otro.e.fuente) ? "Video subido" : "Enlace"))}» de las ${hhmm(otro.a)}`);
+  }
+  const nom = (e) => e.titulo || "Video subido", vistos = new Set();
+  for (const b of bs) for (const [c0, c1, y] of b.turno) {
+    const k = [b.p, ...[b.i, y.i].sort(), Math.round(c0)].join("|"); if (vistos.has(k)) continue; vistos.add(k);
+    avisos.push(`«${esc(nom(b.e))}» y «${esc(nom(y.e))}» se turnan en ${esc(nombre[b.p] || b.p)} de las ${hhmm(c0)} a las ${hhmm(c1)}: uno completo y luego el otro${anuncios ? ", con comerciales en medio" : ""}`);
   }
   return `<div class="pg-agenda">
     <div class="pg-dias">${dias.map((f, k) => `<button type="button" class="chip${f === dia ? " activo" : ""}" data-diaag="${f}">${nomDia(f, k)}</button>`).join("")}</div>
     <div class="pg-tabla">
       <div class="pg-fila pg-horas"><span></span><div class="pg-riel">${horas.map((m) => `<b style="left:${X(m)}">${hhmm(m).replace(":00", "")}</b>`).join("")}</div></div>
       ${reales.map((p) => `<div class="pg-fila"><span>${esc((nombre[p] || p).replace(/ \(adentro\)/, ""))}</span><div class="pg-riel" style="height:${8 + 32 * Math.max(1, ...bs.filter((b) => b.p === p).map((b) => b.carril + 1))}px">${horas.map((m) => `<i class="pg-linea" style="left:${X(m)}"></i>`).join("")}${lineaAhora}
-        ${bs.filter((b) => b.p === p).map((b) => `<button type="button" class="pg-bloque${b.tapa.length ? " cortado" : ""}" data-ir="${b.i}" style="left:${X(b.a)};width:${W(b.a, b.b)};top:${4 + 32 * b.carril}px" title="${esc((b.e.titulo || "Sin título") + " · " + hhmm(b.a) + " a " + hhmm(b.b))}">
+        ${bs.filter((b) => b.p === p).map((b) => `<button type="button" class="pg-bloque${b.tapa.length ? " cortado" : ""}${b.turno.length ? " turno" : ""}" data-ir="${b.i}" style="left:${X(b.a)};width:${W(b.a, b.b)};top:${4 + 32 * b.carril}px" title="${esc((b.e.titulo || "Sin título") + " · " + hhmm(b.a) + " a " + hhmm(b.b))}">
           <span>${esc(b.e.titulo || (esPropio(b.e.fuente) ? "Video" : b.e.fuente ? "Enlace" : "Sin video"))}</span>${b.tapa.map(([c0, c1]) => `<em style="left:${(((c0 - b.a) / (b.b - b.a)) * 100).toFixed(2)}%;width:${(((c1 - c0) / (b.b - b.a)) * 100).toFixed(2)}%"></em>`).join("")}</button>`).join("")}</div></div>`).join("")}
     </div>
     ${avisos.length ? `<ul class="pg-avisos">${avisos.map((t) => `<li>${t}</li>`).join("")}</ul>` : bs.length ? `<p class="nota">Nada se encima este día.</p>` : `<p class="nota">Nada programado este día.</p>`}
-    <p class="nota"><b>Dura</b> es cuánto tiempo ocupa la pantalla, no lo que dura el video: si el video es más corto, se repite hasta completar ese tiempo. Toca un bloque para ir a su renglón.</p>
+    <p class="nota"><b>Dura</b> es cuánto tiempo ocupa la pantalla, no lo que dura el video: si el video es más corto, se repite${anuncios ? " con comerciales entre una vuelta y otra" : ""} hasta completar ese tiempo. Si dos videos subidos se enciman, se turnan; un enlace de YouTube o Facebook se ve completo mientras dura. Toca un bloque para ir a su renglón.</p>
   </div>`;
 }
 // cuánto dura un video subido (en segundos), con caché
@@ -1243,7 +1255,8 @@ function estadoAhora(lista, pantallas) {
   for (const b of bloquesDia(lista, fecha, reales)) {
     if (!b.e.fuente || !(b.a <= min && min < b.b)) continue;
     const c = b.tapa.find(([c0, c1]) => c0 <= min && min < c1), x = (est[b.i] ||= { vivo: false, tapa: null });
-    if (!c) x.vivo = true; else if (!x.tapa) x.tapa = { otro: c[2], hasta: c[1], fin: b.b };
+    if (!c) { x.vivo = true; for (const [t0, t1, y] of b.turno) if (t0 <= min && min < t1) (x.turnos ||= new Set()).add(y.e.titulo || "Video subido"); }
+    else if (!x.tapa) x.tapa = { otro: c[2], hasta: c[1], fin: b.b };
   }
   return est;
 }
@@ -1253,12 +1266,12 @@ function durVideo(u) {
   return durVideos.get(u);
 }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, repintar, rotulo = "de tus pantallas" }) {
+function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, repintar, rotulo = "de tus pantallas", anuncios = false }) {
   const nombreVid = (u) => { const i = videos.indexOf(u); return i >= 0 ? `Video ${i + 1} ${rotulo}` : "Video subido"; };
-  const pintarAg = () => { const d = cu.querySelector(".pg-ag"); if (d) { d.innerHTML = agendaPrograma(lista, pantallas, cu._dia || hoyMx()); enlazarAg(); } };
+  const pintarAg = () => { const d = cu.querySelector(".pg-ag"); if (d) { d.innerHTML = agendaPrograma(lista, pantallas, cu._dia || hoyMx(), anuncios); enlazarAg(); } };
   const tocar = () => { tocar0(); pintarAg(); };
   // al escoger o subir un video, «Dura» se llena con lo que dura (en minutos, hacia arriba); se puede cambiar
-  const durDe = async (e, li) => { const s2 = await durVideo(e.fuente); if (!s2) return; e.dur = Math.max(1, Math.ceil(s2 / 60)); const x = li?.querySelector('[data-k="dur"]'); if (x) x.value = e.dur; tocar(); };
+  const durDe = async (e, li) => { const s2 = await durVideo(e.fuente); if (!s2) return; e.segs = Math.round(s2 * 10) / 10; e.dur = Math.max(1, Math.ceil(s2 / 60)); const x = li?.querySelector('[data-k="dur"]'); if (x) x.value = e.dur; tocar(); };
   function enlazarAg() {
     cu.querySelectorAll("[data-diaag]").forEach((b) => (b.onclick = () => { cu._dia = b.dataset.diaag; pintarAg(); }));
     cu.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => { const li = cu.querySelector(`.programa li[data-i="${b.dataset.ir}"]`); if (!li) return; li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.remove("resalta"); void li.offsetWidth; li.classList.add("resalta"); }));
@@ -1268,7 +1281,7 @@ function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, r
     <ul class="programa">${lista.map((e, i) => {
       const enlace = e.fuente && !esPropio(e.fuente), tipo = e._tipo || (enlace ? "enlace" : "video"), st = ahoraEst[i], vivo = st?.vivo, tapado = st && !st.vivo && st.tapa;
       return `<li data-i="${i}" class="${vivo ? "al-aire" : ""}">
-        ${vivo ? `<span class="pg-vivo">Al aire ahora</span>` : tapado ? `<span class="pg-vivo tapado">Tapado ahora por «${esc(titulo(tapado.otro.e))}» · ${tapado.hasta < tapado.fin ? `regresa a las ${hhmm(tapado.hasta)}` : "ya no regresa hoy"}</span>` : ""}
+        ${vivo ? `<span class="pg-vivo">Al aire ahora${st.turnos ? ` · se turna con «${esc([...st.turnos].join("», «"))}»` : ""}</span>` : tapado ? `<span class="pg-vivo tapado">Tapado ahora por «${esc(titulo(tapado.otro.e))}» · ${tapado.hasta < tapado.fin ? `regresa a las ${hhmm(tapado.hasta)}` : "ya no regresa hoy"}</span>` : ""}
         <label class="campo"><span>Día</span><select data-dia><option value=""${!e.fecha ? " selected" : ""}>Todos los días</option><option value="fecha"${e.fecha ? " selected" : ""}>Un día</option></select></label>
         ${e.fecha ? `<label class="campo"><span>Fecha</span><input type="date" data-k="fecha" value="${esc(e.fecha)}"></label>` : ""}
         <label class="campo"><span>Hora de México</span><input type="time" data-k="hora" value="${esc(e.hora)}" step="60"></label>
@@ -1287,7 +1300,7 @@ function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, r
         <label class="check ancho"><input type="checkbox" data-agenda${e.agenda ? " checked" : ""}> Mostrar en la agenda del Summit</label>
         <button type="button" class="btn sec fino" data-quitar>Quitar</button></li>`;
     }).join("") || vacio("Nada programado: las pantallas pasan sus videos de siempre.")}</ul>
-    <p class="nota">Fuera de lo programado, las pantallas pasan sus videos de siempre. Si dos cosas se enciman en la misma pantalla, se ve la que empezó después. Lo de «Todos los días» se repite diario a la misma hora.</p>`;
+    <p class="nota">Fuera de lo programado, las pantallas pasan sus videos de siempre. Si dos videos subidos se enciman en la misma pantalla, se turnan; un enlace le gana a lo demás mientras dura. Lo de «Todos los días» se repite diario a la misma hora.</p>`;
   cu.querySelectorAll(".programa li").forEach((li) => {
     const e = lista[+li.dataset.i];
     li.querySelectorAll("[data-k]").forEach((x) => (x.oninput = x.onchange = () => { e[x.dataset.k] = x.dataset.k === "dur" ? +x.value : x.value; tocar(); }));
@@ -1295,7 +1308,7 @@ function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, r
     li.querySelectorAll("input[type=radio]").forEach((x) => (x.onchange = () => { e._tipo = x.value; e.fuente = ""; tocar(); repintar(); }));
     const sel = li.querySelector("[data-vid]"); if (sel) sel.onchange = () => { e.fuente = sel.value; tocar(); repintar(); if (esPropio(e.fuente)) durDe(e); };
     const dv = li.querySelector("[data-durvid]");
-    if (dv && esPropio(e.fuente)) durVideo(e.fuente).then((s2) => { if (s2) dv.textContent = `El video dura ${mmss(s2)}${s2 < (+e.dur || 0) * 60 - 1 ? ": se repite" : ""}`; });
+    if (dv && esPropio(e.fuente)) durVideo(e.fuente).then((s2) => { if (s2 && !(e.segs > 0)) e.segs = Math.round(s2 * 10) / 10; if (s2) dv.textContent = `El video dura ${mmss(s2)}${s2 < (+e.dur || 0) * 60 - 1 ? (anuncios ? ": se repite con comerciales en medio" : ": se repite") : ""}`; });
     li.querySelector("[data-agenda]").onchange = (ev) => { e.agenda = ev.target.checked; tocar(); };
     li.querySelector("[data-quitar]").onclick = () => { lista.splice(+li.dataset.i, 1); tocar(); repintar(); };
     const sb = li.querySelector("[data-subir]");
@@ -1313,7 +1326,7 @@ const validarPrograma = (lista) => (lista.some((e) => !/^\d{2}:\d{2}$/.test(e.ho
   : lista.some((e) => !e.fuente) ? "A cada renglón le falta el video o el enlace."
   : lista.some((e) => !esPropio(e.fuente) && !enlaceVivo(e.fuente)) ? "El enlace debe ser de un video o transmisión de YouTube (youtube.com/live/…, youtube.com/watch?v=… o youtu.be/…) o de Facebook." : "");
 const limpiarRenglones = (lista) => [...lista].sort((a, b) => ((a.fecha || "0") + a.hora).localeCompare((b.fecha || "0") + b.hora))
-  .map((e) => ({ fecha: e.fecha || "", hora: e.hora, dur: Math.min(720, Math.max(1, Math.round(+e.dur || 60))), pantalla: e.pantalla, fuente: String(e.fuente || "").trim(), titulo: String(e.titulo || "").trim().slice(0, 80), agenda: !!e.agenda }));
+  .map((e) => ({ fecha: e.fecha || "", hora: e.hora, dur: Math.min(720, Math.max(1, Math.round(+e.dur || 60))), pantalla: e.pantalla, fuente: String(e.fuente || "").trim(), titulo: String(e.titulo || "").trim().slice(0, 80), agenda: !!e.agenda, ...(esPropio(e.fuente) && e.segs > 0 ? { segs: e.segs } : {}) }));
 
 function secPrograma() {
   return seccion({
@@ -1331,18 +1344,45 @@ async function programaSummit(c) {
   const v = vuelta;
   let r; try { r = await api("wellness/panel/summit/programa"); } catch (x) { if (v === vuelta) fallo(x, c); return; }
   if (v !== vuelta) return;
-  const lista = structuredClone(r.programa || []);
+  const lista = structuredClone(r.programa || []), coms = structuredClone(r.comerciales || []);
   c.innerHTML = `<section class="bloque seccion"><header class="sec-cab"><h3>Programación del Auditorio y el Escenario</h3></header>
     <p class="nota">Lo que pasa en las pantallas del Auditorio WBS y el Escenario Wellness, a su hora: videos subidos o enlaces de YouTube o Facebook (conferencias en vivo, videos de patrocinadores, la espera entre pláticas). Los eventos de la agenda con enlace le ganan a esto mientras duran.${r.at ? ` Último cambio: ${esc(fechaHora(r.at))}${r.por ? ` por ${esc(r.por)}` : ""}.` : ""}</p>
-    <div class="sec-cuerpo"></div><footer class="sec-pie"><span class="sec-estado"></span><button class="btn" data-guardar disabled>Guardar</button></footer></section>`;
+    <div class="sec-cuerpo"></div>
+    <div class="pg-coms"></div>
+    <footer class="sec-pie"><span class="sec-estado"></span><button class="btn" data-guardar disabled>Guardar</button></footer></section>`;
   const cu = c.querySelector(".sec-cuerpo"), btn = c.querySelector("[data-guardar]"), est = c.querySelector(".sec-estado");
   const tocar = () => { btn.disabled = false; est.textContent = "Cambios sin guardar"; est.className = "sec-estado pend"; };
-  const pintar = () => editorPrograma(cu, lista, tocar, { pantallas: PANT_SUMMIT, videos: [...new Set(lista.map((e) => e.fuente).filter(esPropio))], subirUrl: `${API}wellness/panel/summit/archivo`, repintar: pintar, rotulo: "subido" });
-  pintar();
+  const pintar = () => editorPrograma(cu, lista, tocar, { pantallas: PANT_SUMMIT, videos: [...new Set(lista.map((e) => e.fuente).filter(esPropio))], subirUrl: `${API}wellness/panel/summit/archivo`, repintar: pintar, rotulo: "subido", anuncios: true });
+  // (14 dic 2026, César: "que siempre salgan comerciales si el video no alcanza todo el espacio") los comerciales entran entre video y
+  // video de lo programado, rotando; sin ninguno, la isla usa los videos de los patrocinadores
+  const cc = c.querySelector(".pg-coms");
+  const pintarComs = () => {
+    cc.innerHTML = `<h4>Comerciales</h4>
+      <p class="nota">Entran entre video y video de lo programado en el Auditorio y el Escenario, uno distinto cada vez. Si no subes ninguno, se usan los videos de los patrocinadores (Vórtice VR, las marcas con local de 2 o 3 pisos y el anuncio de los espacios disponibles). No entran mientras se ve un enlace de YouTube o Facebook.</p>
+      <ul class="pg-com-lista">${coms.map((x, i) => `<li data-i="${i}"><video src="${esc(x.fuente)}" muted playsinline preload="metadata" class="pg-vista"></video>
+        <label class="campo"><span>Nombre <small>opcional</small></span><input data-t maxlength="80" value="${esc(x.titulo || "")}" placeholder="Ej. Patrocinador"></label>
+        <small class="nota" data-d>${x.segs ? `Dura ${mmss(x.segs)}` : ""}</small>
+        <button type="button" class="btn sec fino" data-q>Quitar</button></li>`).join("") || `<li class="tenue">Sin comerciales propios: se usan los de los patrocinadores.</li>`}</ul>
+      ${coms.length < 20 ? `<div class="fila"><button type="button" class="btn sec fino" data-subirc>Subir un comercial</button>${barraProg()}</div>` : ""}`;
+    cc.querySelectorAll(".pg-com-lista li[data-i]").forEach((li) => {
+      const x = coms[+li.dataset.i];
+      li.querySelector("[data-t]").oninput = (ev) => { x.titulo = ev.target.value; tocar(); };
+      li.querySelector("[data-q]").onclick = () => { coms.splice(+li.dataset.i, 1); tocar(); pintarComs(); };
+      if (!(x.segs > 0)) durVideo(x.fuente).then((s2) => { if (s2) { x.segs = Math.round(s2 * 10) / 10; li.querySelector("[data-d]").textContent = `Dura ${mmss(s2)}`; } });
+    });
+    const sb = cc.querySelector("[data-subirc]");
+    if (sb) sb.onclick = async () => {
+      sb.disabled = true;
+      const [u] = await subirArchivo("programa", { video: true, prog: cc.querySelector(".progreso"), url: `${API}wellness/panel/summit/archivo` });
+      if (u) { const x = { fuente: u, titulo: "" }; const s2 = await durVideo(u); if (s2) x.segs = Math.round(s2 * 10) / 10; coms.push(x); tocar(); }
+      pintarComs();
+    };
+  };
+  pintar(); pintarComs();
   btn.onclick = async () => {
     const malo = validarPrograma(lista); if (malo) { est.textContent = malo; est.className = "sec-estado mal"; return; }
     btn.disabled = true; est.textContent = "Guardando…"; est.className = "sec-estado";
-    try { const x = await api("wellness/panel/summit/programa", { programa: limpiarRenglones(lista) }); lista.splice(0, lista.length, ...(x.programa || [])); pintar(); est.textContent = x.sinCambios ? "No había cambios" : "Publicado al instante en la isla"; est.className = "sec-estado ok"; }
+    try { const x = await api("wellness/panel/summit/programa", { programa: limpiarRenglones(lista), comerciales: coms.map((x) => ({ fuente: x.fuente, titulo: String(x.titulo || "").trim().slice(0, 80), ...(x.segs > 0 ? { segs: x.segs } : {}) })) }); lista.splice(0, lista.length, ...(x.programa || [])); if (x.comerciales) coms.splice(0, coms.length, ...x.comerciales); pintar(); pintarComs(); est.textContent = x.sinCambios ? "No había cambios" : "Publicado al instante en la isla"; est.className = "sec-estado ok"; }
     catch (x) { if (x.status === 401) return fallo(x); est.textContent = x.message; est.className = "sec-estado mal"; btn.disabled = false; }
   };
 }

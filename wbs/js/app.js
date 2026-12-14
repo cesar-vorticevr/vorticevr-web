@@ -1,6 +1,6 @@
 // Wellness Business Summit (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
-import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, PROGRAMA_SUMMIT, cargarMarcas } from "./datos.js";
+import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, PROGRAMA_SUMMIT, COMERCIALES_SUMMIT, cargarMarcas } from "./datos.js";
 import { programaAhora, tocaLocal, tocaSala, rolPantalla, esPropio } from "./programa.js";
 import { crearMusica } from "./musica.js";
 import { crearReflectores } from "./reflectores.js";
@@ -672,8 +672,22 @@ const ytLocal = new Map();   // marca → su evento «en su local» con enlace, 
 // lo programado (js/programa.js) con enlace: el iframe empieza donde va el video (start) para que todos vean lo mismo; se calcula
 // al ponerlo y no cambia mientras sigas ahí (si cambiara, el iframe se recargaría)
 let ytProg = null;
+// los comerciales de las salas: los que subió el Summit o, si no hay, un video de cada patrocinador (Vórtice VR, las marcas con local
+// de 2 o 3 pisos y el anuncio de los espacios disponibles), como en las pantallas de patrocinadores
+let comPatro = null;
+function comercialesSala() {
+  if (COMERCIALES_SUMMIT.length) return COMERCIALES_SUMMIT;
+  return (comPatro ||= (() => {
+    const propias = MARCAS.filter((m) => m.propio), reales = MARCAS.filter((m) => !m.libre && !m.propio && (m.gran || m.pro));
+    const renta = ["gran", "terraza", "basico"].map((t) => MARCAS.find((m) => m.libre?.tipo === t)).filter(Boolean);
+    const out = [], vistos = new Set();
+    for (const m of [...propias, ...reales, ...renta]) for (const u of (m.videos || []).slice(0, m.propio ? 2 : 1))
+      if (typeof u === "string" && u && !/youtu|facebook|fb\.watch/.test(u) && !vistos.has(u)) { vistos.add(u); out.push({ fuente: u, titulo: m.nombre }); }
+    return out;
+  })());
+}
 function infoPrograma(pg) {
-  if (!pg || esPropio(pg.e.fuente)) return null;
+  if (!pg || pg.subido) return null;
   const k = pg.e.fuente + "|" + pg.inicio; if (ytProg?.k === k) return ytProg.info;
   const i = incrustable(pg.e.fuente); if (!i) return null;
   const seg = Math.floor((Date.now() - pg.inicio) / 1000), enVivo = /\/live\//.test(pg.e.fuente);
@@ -691,15 +705,15 @@ function conferenciaYT(dt) {
   }
   // la programación del Auditorio y el Escenario: lo de la agenda con enlace le gana; si no, lo programado en cada sala
   for (const pt of salasPt) {
-    const sid = pt.L.evento, pg = confSala ? null : programaAhora(PROGRAMA_SUMMIT, tocaSala(sid));
-    const subido = pg && esPropio(pg.e.fuente);
+    const sid = pt.L.evento, pg = confSala ? null : programaAhora(PROGRAMA_SUMMIT, tocaSala(sid), Date.now(), { anuncios: comercialesSala() });
+    const subido = !!pg?.subido;
     mundo.evento.programa[sid] = subido ? { url: pg.e.fuente, inicio: pg.inicio, sonar: vgPt ? vgPt.sala === sid && !vgMudo : audioActivo === pt && !sala.video && !miPt && !paginaAbierta() } : null;
     pt.conVideo = !!(confSala || pg);   // sin el sonido de prueba del evento: suena el video
   }
   const idZ = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;
-  const pgS = idZ && !confSala ? programaAhora(PROGRAMA_SUMMIT, tocaSala(idZ)) : null;
-  const salaInfo = confSala || infoPrograma(pgS && !esPropio(pgS.e.fuente) ? pgS : null);
-  mundo.evento.vivo = confSala ? { titulo: confSala.titulo, sub: confSala.sub } : pgS?.e.titulo ? { titulo: pgS.e.titulo, sub: "Wellness Business Summit" } : null;
+  const pgS = idZ && !confSala ? programaAhora(PROGRAMA_SUMMIT, tocaSala(idZ), Date.now(), { anuncios: comercialesSala() }) : null;
+  const salaInfo = confSala || infoPrograma(pgS && !pgS.subido ? pgS : null);
+  mundo.evento.vivo = confSala ? { titulo: confSala.titulo, sub: confSala.sub } : pgS && !pgS.subido && pgS.e.titulo ? { titulo: pgS.e.titulo, sub: "Wellness Business Summit" } : null;
   const libre = $("#modal").hidden && !mirador;
   let mesh = null, info = null, pt = null;
   if (idZ && salaInfo) { info = salaInfo; mesh = libre ? mundo.evento.pantallas[idZ] : null; }
