@@ -1,6 +1,6 @@
 # Recorridos virtuales 360: modelo de negocio y precios (propuesta)
 
-Borrador del 13 de diciembre de 2026 para que César decida. **No está publicado**: la página `/recorridos/informes/` no muestra precios.
+Borrador del 13 de diciembre de 2026. **Publicado en `/recorridos/informes/`** (decisión de César, mismo día): los 4 paquetes (producción y hospedaje desde el 2.º año) y solo dos extras, el día de producción ($1,500) y Google Street View ($1,500). Lo demás (mensual, otros extras, inmobiliarias, clientes de GoThru) sigue siendo propuesta.
 
 ## 1. Qué vendemos
 
@@ -65,7 +65,7 @@ El precio por escena baja con el tamaño, y así un lugar grande no se espanta.
 | Recorrido en inglés (menú y textos) | $1,500 |
 | Publicar las fotos en Google Maps / Street View | $1,500 |
 | Video vertical para redes hecho con las mismas 360 (reel de 30 s) | $1,900 |
-| Actualizar áreas (remodelación, temporada, decoración navideña) | $300 por escena |
+| **Día de producción** (hasta 12 escenas nuevas o rehechas: remodelación, temporada, decoración, áreas nuevas) | **$1,500** (decisión de César) |
 | Pósters, stickers con QR o tarjeta NFC para el mostrador | desde $350 |
 | Viáticos fuera de Villahermosa | transporte y hospedaje al costo, o $8 por km fuera de la zona metropolitana |
 | Urgente (entrega en 48 h) | +25 % |
