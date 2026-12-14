@@ -2,7 +2,7 @@
 // local?... sí, constrúyela"). Cada local tiene su transmisión (Cloudflare Stream, se crea en el panel: pestaña «En vivo»). Aquí se
 // pregunta al servidor cada 30 s quién está al aire y se marca la marca (m.vivo = { hls, titulo, desde }); las pantallas de su local
 // la muestran (mundo.js: videoVivo). Cada visitante solo reproduce las que tiene cerca: las demás se pausan y dejan de bajar video.
-const SERVIDOR = new URL("../api/wellness/vivo", import.meta.url).href;
+const SERVIDOR = new URL("../../api/wellness/vivo", import.meta.url).href;
 const CADA = 30e3;
 
 export function crearVivo(MARCAS, { alEmpezar } = {}) {
