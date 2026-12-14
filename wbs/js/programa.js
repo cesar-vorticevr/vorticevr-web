@@ -12,6 +12,8 @@ function inicioEn(fecha, hora) { const [y, mo, d] = fecha.split("-").map(Number)
 const fechaMx = (t) => new Date(t + MX).toISOString().slice(0, 10);
 // cuánto dura un video subido (s): el que midió el panel (segs) o, si no, lo que diga el archivo (se pide una vez; 0 mientras llega)
 const durs = new Map(); let verDur = 0;
+// cambió la programación (la isla la vuelve a pedir cada 30 s, datos.js: refrescarProgramas): se olvida lo calculado
+export function programaCambio() { verDur++; }
 export function duracion(url, segs) {
   if (segs > 0) return segs;
   if (!durs.has(url)) {

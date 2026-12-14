@@ -74,7 +74,9 @@ export function crearLuz({ renderer, scene, camera, alta }) {
     const ocultar = gtao.overrideVisibility.bind(gtao);
     gtao.overrideVisibility = () => {
       ocultar();
-      scene.traverse((o) => { const m = o.material; if (o.isSprite || (m && !Array.isArray(m) && m.transparent && m.depthWrite === false)) o.visible = false; });
+      // (14 dic 2026, César: las mariposas salían como un cuadrado negro) tampoco ve lo transparente con recorte (alas de las mariposas):
+      // su material de profundidad no recorta y las veía como cuadros completos
+      scene.traverse((o) => { const m = o.material; if (o.isSprite || o.isPoints || (m && !Array.isArray(m) && m.transparent)) o.visible = false; });
     };
     composer.addPass(gtao);
     composer.addPass(new ShaderPass(COLOR));   // con el tono y el sRGB adentro (antes OutputPass aparte)

@@ -1,6 +1,6 @@
 // Wellness Business Summit (bloqueo): arranque, cámara en tercera persona, controles (celular y compu), sonido y ventanas.
 import * as THREE from "three";
-import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, PROGRAMA_SUMMIT, COMERCIALES_SUMMIT, cargarMarcas } from "./datos.js";
+import { MARCAS, ARREGLOS, EVENTOS, FIESTAS, PROGRAMA_SUMMIT, COMERCIALES_SUMMIT, cargarMarcas, refrescarProgramas } from "./datos.js";
 import { programaAhora, rondaAnuncios, tocaLocal, tocaSala, rolPantalla, esPropio } from "./programa.js";
 import { crearMusica } from "./musica.js";
 import { crearReflectores } from "./reflectores.js";
@@ -1044,6 +1044,10 @@ function registroTarjeta(alTerminar = null) {
 // Todas comparten un canvas (mundo.agenda); cambia de página cada 9 s y la lista se rehace cada minuto. Al tocar una, la ventana
 // con toda la agenda: hora de México y, si el visitante está en otra zona, también su hora.
 let listaAgenda = [], tListaAgenda = 0, pagAgenda = -1, tPagAgenda = 0, letrasAgenda = false;
+// la programación y la agenda en tiempo real: cada 30 s (y al volver a la pestaña) se pregunta al servidor; si cambió, se pone ya
+async function refrescar() { if (await refrescarProgramas()) { tListaAgenda = 0; tYt = 0; } }
+setInterval(() => { if (!document.hidden) refrescar(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refrescar(); });
 document.fonts?.ready.then(() => { letrasAgenda = true; pagAgenda = -1; });
 function pantallasAgenda() {
   const A = mundo.agenda; if (!A) return;
