@@ -4,11 +4,13 @@
 // Sesión: la cuenta de Vórtice VR (vvr-sesion, la misma que la isla y vorticevr.mx). Servidor: /api/wellness/panel/*.
 import { MARCAS, ARREGLOS } from "../js/datos.js";
 import { campoPass } from "../js/ojo.js";
+import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS } from "../js/espacios.js";
 
 const API = new URL("../../api/", location.href).href;
 const SES = "vvr-sesion";
 const MX = "America/Mexico_City";
 const app = document.getElementById("app");
+{ const st = document.createElement("style"); st.textContent = CSS_CROQUIS; document.head.appendChild(st); }
 
 // ---------- utilidades ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -45,7 +47,17 @@ function aviso(t, tipo = "") {
 }
 
 // nombres amables
-const TIPO = (m) => (m?.gran ? "Gran pabellón de 3 pisos" : m?.pro ? "Local Pro" : "Local de galería");
+// tipo de espacio = su paquete (espacios.js); clave y zona para ubicarlo en el croquis
+const tipoDe = (id) => espacio(id)?.tipo || "basico";
+const TIPO = (id) => PAQUETES[tipoDe(id)]?.nombre || "Espacio";
+const ubicacion = (id) => { const e = espacio(id); return e ? `${e.clave} · ${e.zona}` : ""; };
+const ESTADO_SOL = { pendiente: "Pendiente", aprobada: "Aprobada", rechazada: "Rechazada", cancelada: "Cancelada" };
+const INTERES = { exponer: "Le interesa exponer", marca: "Tiene una marca", visitar: "Solo visitar" };
+const CATEGORIAS = ["Alimentos y bebidas", "Cosmética y cuidado personal", "Spa y bienestar", "Yoga y movimiento", "Salud y nutrición", "Hogar y decoración", "Moda y textiles", "Arte y artesanía", "Turismo y hospedaje", "Servicios", "Otra"];
+// nombres de las marcas del catálogo (se llena con lo que llega del servidor)
+const CAT = new Map();
+const nombreMarca = (id) => CAT.get(id) || id;
+const anotarMarcas = (ls) => (ls || []).forEach((m) => m && m.id && CAT.set(m.id, m.nombre));
 const ROL = { summit: "Organización", admin: "Administrador", editor: "Editor", dueno: "Dueño" };
 const CLICS = {
   pantalla: "Pantallas tocadas", video_grande: "Videos en grande", video_completo: "Videos vistos completos", producto: "Productos vistos",
@@ -78,12 +90,16 @@ const ACCIONES = {
   admin_agregar: "Agregó un administrador del Summit", admin_quitar: "Quitó un administrador del Summit", espacio_asignar: "Asignó el espacio",
   espacio_publicar: "Publicó el espacio", espacio_ocultar: "Ocultó el espacio", contenido: "Cambió el contenido", archivo: "Subió un archivo",
   equipo_agregar: "Agregó a alguien al equipo", equipo_quitar: "Quitó a alguien del equipo", equipo_rol: "Cambió un rol del equipo",
-  contactos_descargar: "Descargó los contactos",
+  contactos_descargar: "Descargó los contactos", espacio_liberar: "Liberó el espacio", usuarios_descargar: "Descargó los usuarios",
+  marca_registrar: "Registró una marca", marca_editar: "Editó los datos de una marca", miembro_agregar: "Agregó a alguien a una marca",
+  miembro_quitar: "Quitó a alguien de una marca", miembro_rol: "Cambió un rol en una marca", solicitud_nueva: "Solicitó un espacio",
+  solicitud_aprobar: "Aprobó una solicitud", solicitud_rechazar: "Rechazó una solicitud", solicitud_cancelar: "Canceló una solicitud",
 };
+const CAMPOS_MARCA = { nombre: "Nombre", giro: "Giro", categoria: "Categoría", descripcion: "Descripción", logo: "Logo", web: "Sitio web", instagram: "Instagram", correo: "Correo", whatsapp: "WhatsApp", pais: "País", ciudad: "Ciudad", color: "Color" };
 
 // las marcas de ejemplo (cada espacio es el lugar de una marca demo)
 const demo = (id) => MARCAS.find((m) => m.id === id);
-const nombreEspacio = (id) => (id ? demo(id)?.nombre || id : "Todo el Summit");
+const nombreEspacio = (id) => { if (!id) return "Todo el Summit"; const e = espacio(id); return `${e ? e.clave + " · " : ""}${demo(id)?.nombre || id}`; };
 function nombreLugar(l) {
   if (!l) return "Sin dato";
   // claves de la isla (js/metricas.js vía app.js): local:<marca>, gran:<marca>:<piso 0-2>, zona:<lugar>
@@ -130,7 +146,7 @@ async function arrancar() {
   pintarCab();
   if (!sesion()) return entrar();
   app.innerHTML = cargando();
-  try { YO = await api("wellness/panel/yo"); }
+  try { YO = await api("wellness/panel/yo"); anotarMarcas(YO.marcas); }
   catch (x) {
     if (x.status === 401) return entrar();
     app.innerHTML = `<section class="tarjeta centro">${errorHtml(x.message)}<button class="btn" id="reintentar">Intentar de nuevo</button></section>`;
@@ -150,13 +166,22 @@ async function salir() {
   localStorage.removeItem(SES); YO = null; E = null; history.replaceState(null, "", location.pathname); pintarCab(); entrar();
 }
 
+// lo que sabe el panel de mí, otra vez (después de registrar una marca, solicitar o resolver)
+async function refrescarYo() {
+  try { YO = await api("wellness/panel/yo"); anotarMarcas(YO.marcas); pintarCab(); } catch (x) { if (x.status === 401) fallo(x); }
+}
+
 function pintar() {
   if (!YO) return;
   vuelta++;
   const r = ruta(), mios = (YO.espacios || []).map((e) => e.id);
-  if (!YO.summit && !mios.length) return sinAcceso();
+  if (r.solicitar) return irASolicitar(r.solicitar);
+  if (r.t === "registrar") return vistaRegistrar(r);
+  if (r.marca) return vistaMarca(r.marca, r.t, r);
   if (r.espacio && (YO.summit || mios.includes(r.espacio))) return vistaEspacio(r.espacio, r.t);
   if (YO.summit) return vistaSummit(r.t || "resumen");
+  // sin espacio propio (o pidiendo sus marcas): Mis marcas
+  if (r.t === "marcas" || (YO.marcas || []).length || !mios.length) return misMarcas();
   history.replaceState(null, "", "#espacio=" + encodeURIComponent(mios[0]));
   return vistaEspacio(mios[0]);
 }
@@ -171,6 +196,7 @@ function entrar(modo = "entrar", correo = "") {
   app.innerHTML = `<section class="tarjeta acceso">
     <h1>Entra al panel</h1>
     <p class="sub">Usa tu cuenta de Vórtice VR, la misma con la que entras a la isla.</p>
+    ${ruta().solicitar ? `<p class="nota">Para solicitar un espacio entra o crea tu cuenta. Luego registras tu marca y eliges el espacio.</p>` : ""}
     <nav class="tabs chicas"><button data-m="entrar" class="${modo === "entrar" ? "activo" : ""}">Entrar</button><button data-m="crear" class="${modo === "crear" ? "activo" : ""}">Crear cuenta</button></nav>
     <form class="forma" novalidate>
       ${modo === "crear" ? `<label class="campo"><span>Tu nombre</span><input name="name" autocomplete="name" required></label>
@@ -208,14 +234,6 @@ function codigo(email, dev) {
   };
 }
 
-function sinAcceso() {
-  app.innerHTML = `<section class="tarjeta centro"><h1>Sin espacios todavía</h1>
-    <p>Tu cuenta aún no administra ningún espacio. Pide a los organizadores que te den acceso con este correo:</p>
-    <p class="correo-grande">${esc(YO.yo?.email || "")}</p>
-    <div class="fila centro"><button class="btn sec" id="otra">Entrar con otra cuenta</button><a class="btn" href="../">Ir a la isla</a></div></section>`;
-  app.querySelector("#otra").onclick = salir;
-}
-
 // ---------- gráficas sencillas ----------
 function barras(lista, clave, etiqueta) {
   if (!lista?.length) return vacio();
@@ -235,13 +253,331 @@ const bloque = (t, html, clase = "") => `<section class="bloque ${clase}"><h3>${
 // Summit (solo organizadores)
 // ======================================================================
 function vistaSummit(t) {
-  const tabs = [["resumen", "Resumen"], ["espacios", "Espacios"], ["admins", "Administradores"], ["bitacora", "Bitácora"]];
+  const pend = YO.pendientes ? ` <i class="badge">${num(YO.pendientes)}</i>` : "";
+  const tabs = [["resumen", "Resumen"], ["solicitudes", "Solicitudes" + pend], ["espacios", "Espacios"], ["marcas", "Marcas"], ["usuarios", "Usuarios"], ["admins", "Administradores"], ["bitacora", "Bitácora"]];
   if (!tabs.some(([k]) => k === t)) t = "resumen";
   if (E) E.fresco = false;   // al volver a un espacio se lee otra vez (pudo cambiar de estado aquí)
   app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Wellness Business Summit</h1><p class="sub">${YO.summit === "dueno" ? "Dueño del Summit" : "Administración del evento"}</p></div><a class="btn fino" href="../" target="_blank" rel="noopener">Ver la isla</a></header>
     ${nav(tabs, t, (k) => "#t=" + k)}<div class="cuerpo" id="cuerpo">${cargando()}</div></div>`;
   const c = app.querySelector("#cuerpo");
-  ({ resumen: resumenSummit, espacios: espaciosSummit, admins: adminsSummit, bitacora: (c) => bitacora(c, { summit: true }) })[t](c);
+  ({ resumen: resumenSummit, solicitudes: solicitudesSummit, espacios: espaciosSummit, marcas: catalogoMarcas, usuarios: usuariosSummit, admins: adminsSummit, bitacora: (c) => bitacora(c, { summit: true }) })[t](c);
+}
+// el número de solicitudes pendientes en la pestaña
+function pintarPendientes(n) {
+  YO.pendientes = n;
+  const a = app.querySelector('.tabs a[href="#t=solicitudes"]');
+  if (a) a.innerHTML = "Solicitudes" + (n ? ` <i class="badge">${num(n)}</i>` : "");
+}
+
+// ---------- croquis (espacios.js) ----------
+// pinta el croquis en «caja» y avisa qué espacio tocaron (clic, Enter o barra); devuelve con qué volver a pintarlo
+function montarCroquis(caja, opts, alElegir) {
+  const dibujar = (sel) => {
+    caja.innerHTML = croquis({ ...opts, sel });
+    if (sel) caja.querySelector(`[data-esp="${CSS.escape(sel)}"]`)?.focus({ preventScroll: true });
+  };
+  dibujar(opts.sel || null);
+  caja.onclick = (e) => { const g = e.target.closest("[data-esp]"); if (g) alElegir(g.dataset.esp); };
+  caja.onkeydown = (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const g = e.target.closest("[data-esp]"); if (g) { e.preventDefault(); alElegir(g.dataset.esp); }
+  };
+  return dibujar;
+}
+function incluyeHtml(tipo) {
+  const P = PAQUETES[tipo]; if (!P) return "";
+  return `<p class="nota">${esc(P.medidas)}</p>${P.cotizacion ? `<p class="cotiza">Patrocinador principal · se cotiza con los organizadores</p>` : ""}
+    <dl class="incluye-l">${P.incluye.map(([t, x]) => `<dt>${esc(t)}</dt><dd>${esc(x)}</dd>`).join("")}</dl>`;
+}
+
+// ---------- datos del Summit que se usan en varias pestañas ----------
+let ESP_SUMMIT = new Map();   // filas de panel/espacios por id
+let CATALOGO = null;          // marcas de panel/marcas
+async function cargarEspaciosSummit() {
+  const r = await api("wellness/panel/espacios");
+  ESP_SUMMIT = new Map((r.espacios || []).map((e) => [e.id, e]));
+  return ESP_SUMMIT;
+}
+async function cargarCatalogo() {
+  const r = await api("wellness/panel/marcas");
+  CATALOGO = r.marcas || []; anotarMarcas(CATALOGO);
+  return CATALOGO;
+}
+const filaEsp = (id) => ESP_SUMMIT.get(id) || { id, asignado: false, activo: false, equipo: [] };
+const ocupante = (f) => f.marcaNombre || (f.marca ? nombreMarca(f.marca) : f.asignado ? f.nombre : "") || "";
+const estadoEsp = (f) => (f.activo ? ["pub", "Publicado"] : f.asignado ? ["ocu", "Oculto"] : ["demo", "De ejemplo"]);
+
+// ---------- Espacios: croquis o lista, por paquete ----------
+let VISTA_ESP = "croquis", FILTRO_ESP = null, SEL_ESP = null, BUSCA_ESP = "";
+async function espaciosSummit(c) {
+  const v = vuelta;
+  c.innerHTML = cargando();
+  try { await Promise.all([cargarEspaciosSummit(), cargarCatalogo()]); } catch (x) { if (v === vuelta) fallo(x, c); return; }
+  if (v !== vuelta) return;
+  const recargar = async () => {
+    try { await Promise.all([cargarEspaciosSummit(), cargarCatalogo()]); } catch (x) { fallo(x); return; }
+    if (c.isConnected) todo();
+  };
+  const cuenta = (tipo) => { const ls = ESPACIOS.filter((e) => !tipo || e.tipo === tipo); return [ls.length, ls.filter((e) => !filaEsp(e.id).asignado).length]; };
+  function todo() {
+    const chips = [[null, "Todos"], ...ORDEN_PAQUETES.map((k) => [k, PAQUETES[k].corto])].map(([k, t]) => {
+      const [n, l] = cuenta(k);
+      return `<button data-f="${k || ""}" class="${FILTRO_ESP === k ? "activo" : ""}"${k ? ` style="--c:${PAQUETES[k].color}"` : ""}>${k ? `<i class="punto"></i>` : ""}${esc(t)} <small>${n} · ${l} ${l === 1 ? "libre" : "libres"}</small></button>`;
+    }).join("");
+    c.innerHTML = `<div class="barra-herr"><div class="alterna" role="group" aria-label="Vista"><button data-v="croquis" class="${VISTA_ESP === "croquis" ? "activo" : ""}">Croquis</button><button data-v="lista" class="${VISTA_ESP === "lista" ? "activo" : ""}">Lista</button></div>
+      ${VISTA_ESP === "lista" ? `<input type="search" class="buscar" placeholder="Buscar clave, zona, marca o correo" value="${esc(BUSCA_ESP)}">` : ""}</div>
+      <div class="chips-filtro">${chips}</div><div class="esp-vista"></div>`;
+    c.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { VISTA_ESP = b.dataset.v; todo(); }));
+    c.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { FILTRO_ESP = b.dataset.f || null; todo(); }));
+    const caja = c.querySelector(".esp-vista");
+    if (VISTA_ESP === "croquis") verCroquis(caja); else verLista(caja);
+  }
+  function verCroquis(caja) {
+    caja.innerHTML = `<div class="cq-vista"><div class="cq-caja"></div><aside class="cq-ficha" hidden></aside></div>
+      <p class="nota leyenda"><i class="ley libre"></i>Libre <i class="ley ocupado"></i>Ocupado. Toca un espacio para ver su ficha.</p>`;
+    const ficha = caja.querySelector(".cq-ficha");
+    const abrir = (id) => {
+      SEL_ESP = id; dibujar(id);
+      ficha.hidden = false; ficha.innerHTML = fichaEspacio(id, { cerrar: true });
+      conectarFicha(ficha, id, recargar, () => { ficha.hidden = true; SEL_ESP = null; dibujar(null); });
+    };
+    const dibujar = montarCroquis(caja.querySelector(".cq-caja"), {
+      filtro: FILTRO_ESP, estado: (e) => (filaEsp(e.id).asignado ? "ocupado" : "libre"), nombre: (e) => ocupante(filaEsp(e.id)),
+    }, abrir);
+    if (SEL_ESP && espacio(SEL_ESP)) abrir(SEL_ESP);
+  }
+  function verLista(caja) {
+    const q = BUSCA_ESP.toLowerCase();
+    const pasa = (e) => {
+      const f = filaEsp(e.id);
+      return !q || [e.clave, e.zona, demo(e.id)?.nombre, ocupante(f), ...(f.equipo || []).map((p) => p.email)].join(" ").toLowerCase().includes(q);
+    };
+    caja.innerHTML = ORDEN_PAQUETES.filter((k) => !FILTRO_ESP || FILTRO_ESP === k).map((k) => {
+      const ls = ESPACIOS.filter((e) => e.tipo === k && pasa(e)).sort((a, b) => a.clave.localeCompare(b.clave, "es", { numeric: true }));
+      if (!ls.length) return "";
+      const [n, l] = cuenta(k);
+      return `<h3 class="grupo" style="--c:${PAQUETES[k].color}"><i class="punto"></i>${esc(PAQUETES[k].nombre)} <small>${n} espacios · ${l} ${l === 1 ? "libre" : "libres"}</small></h3>
+        <div class="esp-grid">${ls.map((e) => `<article class="esp" data-id="${esc(e.id)}" style="--c:${PAQUETES[k].color}">${fichaEspacio(e.id)}</article>`).join("")}</div>`;
+    }).join("") || vacio("Ningún espacio coincide con la búsqueda.");
+    caja.querySelectorAll(".esp").forEach((card) => conectarFicha(card, card.dataset.id, recargar));
+    const b = c.querySelector(".buscar");
+    if (b) b.oninput = (e) => { BUSCA_ESP = e.target.value.trim(); verLista(caja); };
+  }
+  todo();
+}
+// la ficha de un espacio (en el croquis y en la lista)
+function fichaEspacio(id, { cerrar = false } = {}) {
+  const e = espacio(id), f = filaEsp(id), P = PAQUETES[e.tipo], nom = ocupante(f), [ec, et] = estadoEsp(f);
+  return `<div class="ficha" style="--c:${P.color}">
+    ${cerrar ? `<button type="button" class="mini cerrar" data-cerrar aria-label="Cerrar">&#215;</button>` : ""}
+    <p class="ficha-clave"><b>${esc(e.clave)}</b><span>${esc(e.zona)}</span></p>
+    <h4>${esc(nom || "Libre")}</h4>
+    <p class="insignias"><span class="paq">${esc(P.nombre)}</span><span class="estado ${ec}">${et}</span></p>
+    ${nom ? "" : `<p class="nota">La isla muestra el contenido de ejemplo: ${esc(demo(id)?.nombre || id)}.</p>`}
+    <p class="esp-equipo">${(f.equipo || []).length ? f.equipo.map((p) => `<span>${esc(p.email)}${p.rol === "admin" ? " · admin" : ""}${p.cuenta === false ? " · sin cuenta" : ""}</span>`).join("") : `<span class="tenue">Sin equipo</span>`}</p>
+    ${f.at ? `<p class="nota">Último cambio: ${esc(fechaHora(f.at))}${f.por ? ` · ${esc(f.por)}` : ""}</p>` : ""}
+    <div class="fila"><a class="btn fino" href="#espacio=${esc(encodeURIComponent(id))}">Abrir</a><button type="button" class="btn sec fino" data-asignar>${f.asignado ? "Reasignar" : "Asignar"}</button>
+      ${f.asignado ? `<button type="button" class="btn sec fino" data-liberar>Liberar</button>` : ""}<button type="button" class="btn sec fino" data-activo>${f.activo ? "Ocultar" : "Publicar"}</button></div>
+    <form class="forma asignar" hidden></form>
+    <details class="incluye"><summary>Qué incluye</summary>${incluyeHtml(e.tipo)}</details>
+  </div>`;
+}
+function conectarFicha(raiz, id, recargar, cerrar) {
+  const f = filaEsp(id), form = raiz.querySelector(".asignar");
+  const x = raiz.querySelector("[data-cerrar]"); if (x && cerrar) x.onclick = cerrar;
+  raiz.querySelector("[data-asignar]").onclick = () => {
+    form.hidden = !form.hidden; if (form.hidden) return;
+    const libres = (CATALOGO || []).filter((m) => !m.espacio);
+    const opciones = (q) => libres.filter((m) => !q || `${m.nombre} ${m.giro} ${m.categoria}`.toLowerCase().includes(q.toLowerCase()))
+      .map((m) => `<option value="${esc(m.id)}">${esc(m.nombre)}${m.giro ? ` · ${esc(m.giro)}` : ""}${m.solicitud?.estado === "pendiente" && m.solicitud.espacio === id ? " · solicitó este espacio" : ""}</option>`).join("");
+    form.innerHTML = `<label class="campo"><span>Marca del catálogo</span><input type="search" data-buscar placeholder="Buscar marca"></label>
+      <select name="marca" size="6" aria-label="Marca">${opciones("")}</select>
+      <p class="nota">Solo salen las marcas que todavía no tienen espacio. <a href="#t=registrar&asignar=${esc(encodeURIComponent(id))}">Crear la marca en el catálogo</a></p>
+      <p class="error" hidden></p>
+      <div class="fila"><button class="btn" type="submit">Asignar</button><button class="btn sec" type="button" data-cancelar>Cancelar</button></div>`;
+    if (!libres.length) form.querySelector("select").outerHTML = `<p class="vacio">Todas las marcas del catálogo ya tienen espacio.</p>`;
+    const sel = form.querySelector("select"), err = form.querySelector(".error");
+    form.querySelector("[data-buscar]").oninput = (e) => { if (sel) sel.innerHTML = opciones(e.target.value.trim()); };
+    form.querySelector("[data-cancelar]").onclick = () => (form.hidden = true);
+    form.onsubmit = async (ev) => {
+      ev.preventDefault(); err.hidden = true;
+      if (!sel || !sel.value) { err.textContent = "Elige una marca."; err.hidden = false; return; }
+      if (f.asignado && !confirm(`Este espacio ya es de ${ocupante(f) || "otra marca"}. ¿Asignarlo a ${nombreMarca(sel.value)}?`)) return;
+      try { await api(`wellness/panel/espacios/${encodeURIComponent(id)}/asignar`, { marca: sel.value }); aviso(`Espacio asignado a ${nombreMarca(sel.value)}`); recargar(); }
+      catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; }
+    };
+  };
+  const lib = raiz.querySelector("[data-liberar]");
+  if (lib) lib.onclick = async () => {
+    if (!confirm("¿Liberar este espacio? La isla vuelve a mostrar el contenido de ejemplo. Lo de la marca queda en la bitácora.")) return;
+    lib.disabled = true;
+    try { await api(`wellness/panel/espacios/${encodeURIComponent(id)}/liberar`, {}); aviso("Espacio liberado"); recargar(); }
+    catch (x) { fallo(x); aviso(x.message, "malo"); lib.disabled = false; }
+  };
+  const act = raiz.querySelector("[data-activo]");
+  act.onclick = async () => {
+    const activo = !f.activo;
+    if (!activo && !confirm("¿Ocultar este espacio? La isla volverá a mostrar el contenido de ejemplo hasta que lo publiques otra vez.")) return;
+    if (activo && !confirm("¿Publicar este espacio? La isla mostrará el contenido que guardó la marca.")) return;
+    act.disabled = true;
+    try { await api(`wellness/panel/espacios/${encodeURIComponent(id)}/activo`, { activo }); aviso(activo ? "Espacio publicado" : "Espacio oculto"); recargar(); }
+    catch (x) { fallo(x); aviso(x.message, "malo"); act.disabled = false; }
+  };
+}
+
+// ---------- Solicitudes de espacio ----------
+// tarjeta de una solicitud; con «revisar» salen Aprobar y Rechazar (Summit), con «cancelar» el botón de la marca
+function tarjetaSol(s, { revisar = false, cancelar = false } = {}) {
+  const e = s.espacio && espacio(s.espacio), P = PAQUETES[s.paquete];
+  return `<article class="sol ${esc(s.estado)}" data-id="${esc(s.id)}" style="--c:${P?.color || "#c9a25a"}">
+    <header><div><b>${esc(s.marca_nombre || nombreMarca(s.marca))}</b>${s.marca_giro ? `<small>${esc(s.marca_giro)}</small>` : ""}</div><span class="estado sol-${esc(s.estado)}">${esc(ESTADO_SOL[s.estado] || s.estado)}</span></header>
+    <p class="sol-que"><span class="paq">${esc(P?.nombre || s.paquete)}</span> ${e ? `<b>${esc(e.clave)}</b> · ${esc(e.zona)}` : `<span class="tenue">Sin espacio específico</span>`}</p>
+    ${s.mensaje ? `<blockquote>${esc(s.mensaje)}</blockquote>` : ""}
+    <p class="nota">${revisar || s.user_name || s.email ? `${esc(s.user_name || s.email || "")}${s.user_name && s.email ? ` · ${esc(s.email)}` : ""} · ` : ""}${esc(fechaHora(s.at))}</p>
+    ${s.estado !== "pendiente" && (s.resuelto_por || s.resuelto_at) ? `<p class="nota">${esc(ESTADO_SOL[s.estado] || s.estado)}${s.resuelto_por ? ` por ${esc(s.resuelto_por)}` : ""}${s.resuelto_at ? ` · ${esc(fechaHora(s.resuelto_at))}` : ""}</p>` : ""}
+    ${s.nota ? `<p class="sol-nota"><span>Nota de los organizadores</span>${esc(s.nota)}</p>` : ""}
+    ${revisar && s.estado === "pendiente" ? `<div class="fila"><button type="button" class="btn" data-aprobar>Aprobar</button><button type="button" class="btn sec" data-rechazar>Rechazar</button><a class="btn sec fino" href="#marca=${esc(encodeURIComponent(s.marca))}">Ver la marca</a></div><div class="sol-panel"></div>` : ""}
+    ${cancelar && s.estado === "pendiente" ? `<div class="fila"><button type="button" class="btn sec fino peligro" data-cancelar-sol>Cancelar solicitud</button></div>` : ""}
+  </article>`;
+}
+async function solicitudesSummit(c) {
+  const v = vuelta;
+  c.innerHTML = cargando();
+  let ls;
+  try { const [r] = await Promise.all([api("wellness/panel/solicitudes"), cargarEspaciosSummit()]); ls = r.solicitudes || []; }
+  catch (x) { if (v === vuelta) fallo(x, c); return; }
+  if (v !== vuelta) return;
+  anotarMarcas(ls.map((s) => ({ id: s.marca, nombre: s.marca_nombre })));
+  const pend = ls.filter((s) => s.estado === "pendiente"), res = ls.filter((s) => s.estado !== "pendiente");
+  pintarPendientes(pend.length);
+  c.innerHTML = `${pend.length ? `<div class="sols">${pend.map((s) => tarjetaSol(s, { revisar: true })).join("")}</div>` : `<p class="vacio claro">No hay solicitudes pendientes.</p>`}
+    ${res.length ? `<details class="resueltas"><summary>Resueltas (${res.length})</summary><div class="sols">${res.map((s) => tarjetaSol(s)).join("")}</div></details>` : ""}`;
+  const otra = () => solicitudesSummit(c);
+  c.querySelectorAll(".sol.pendiente").forEach((card) => {
+    const s = pend.find((x) => String(x.id) === card.dataset.id); if (!s) return;
+    card.querySelector("[data-aprobar]").onclick = () => panelAprobar(card, s, otra);
+    card.querySelector("[data-rechazar]").onclick = () => panelRechazar(card, s, otra);
+  });
+}
+function panelAprobar(card, s, alTerminar) {
+  const p = card.querySelector(".sol-panel"), P = PAQUETES[s.paquete];
+  let sel = s.espacio && espacio(s.espacio)?.tipo === s.paquete && !filaEsp(s.espacio).asignado ? s.espacio : null;
+  p.innerHTML = `<div class="aprobar"><p class="nota">Elige un espacio libre de ${esc(P?.nombre || s.paquete)}. Los ocupados salen en gris.</p>
+    <div class="cq-caja"></div><p class="elegido"></p>
+    <label class="campo"><span>Nota para la marca (opcional)</span><textarea name="nota" rows="2" maxlength="500" placeholder="Llega a su buzón de la isla y a su correo."></textarea></label>
+    <p class="error" hidden></p>
+    <div class="fila"><button type="button" class="btn" data-ok disabled>Aprobar y asignar</button><button type="button" class="btn sec" data-cerrar>Cancelar</button></div></div>`;
+  const elegido = p.querySelector(".elegido"), ok = p.querySelector("[data-ok]"), err = p.querySelector(".error");
+  const marcar = () => { const e = sel && espacio(sel); elegido.innerHTML = e ? `Espacio: <b>${esc(e.clave)}</b> · ${esc(e.zona)}` : "Toca un espacio libre en el croquis."; ok.disabled = !sel; };
+  const dibujar = montarCroquis(p.querySelector(".cq-caja"), {
+    filtro: s.paquete, sel,
+    estado: (e) => (filaEsp(e.id).asignado ? "ocupado" : e.id === s.espacio ? "pendiente" : "libre"), nombre: (e) => ocupante(filaEsp(e.id)),
+  }, (id) => {
+    const e = espacio(id);
+    if (e.tipo !== s.paquete) return aviso(`${e.clave} es ${PAQUETES[e.tipo].nombre}; la solicitud es de ${P?.nombre || s.paquete}.`, "malo");
+    if (filaEsp(id).asignado) return aviso(`${e.clave} ya está ocupado.`, "malo");
+    sel = id; dibujar(sel); marcar();
+  });
+  marcar();
+  p.querySelector("[data-cerrar]").onclick = () => (p.innerHTML = "");
+  ok.onclick = async () => {
+    err.hidden = true; ok.disabled = true;
+    try {
+      await api(`wellness/panel/solicitudes/${encodeURIComponent(s.id)}/resolver`, { estado: "aprobada", espacio: sel, nota: p.querySelector("textarea").value.trim() });
+      aviso(`Aprobada: ${s.marca_nombre || nombreMarca(s.marca)} ya tiene ${espacio(sel)?.clave || "su espacio"}`); refrescarYo(); alTerminar();
+    } catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; ok.disabled = false; }
+  };
+}
+function panelRechazar(card, s, alTerminar) {
+  const p = card.querySelector(".sol-panel");
+  p.innerHTML = `<div class="aprobar"><label class="campo"><span>Nota para la marca (opcional)</span><textarea rows="2" maxlength="500" placeholder="Por qué no, o qué le proponen. Llega a su buzón y a su correo."></textarea></label>
+    <p class="error" hidden></p><div class="fila"><button type="button" class="btn peligro-lleno" data-ok>Rechazar solicitud</button><button type="button" class="btn sec" data-cerrar>Cancelar</button></div></div>`;
+  const err = p.querySelector(".error");
+  p.querySelector("[data-cerrar]").onclick = () => (p.innerHTML = "");
+  p.querySelector("[data-ok]").onclick = async (ev) => {
+    if (!confirm(`¿Rechazar la solicitud de ${s.marca_nombre || nombreMarca(s.marca)}?`)) return;
+    ev.target.disabled = true; err.hidden = true;
+    try { await api(`wellness/panel/solicitudes/${encodeURIComponent(s.id)}/resolver`, { estado: "rechazada", nota: p.querySelector("textarea").value.trim() }); aviso("Solicitud rechazada"); refrescarYo(); alTerminar(); }
+    catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; ev.target.disabled = false; }
+  };
+}
+
+// ---------- Marcas: el catálogo (Summit) ----------
+let BUSCA_MARCA = "";
+async function catalogoMarcas(c) {
+  const v = vuelta;
+  c.innerHTML = cargando();
+  try { await cargarCatalogo(); } catch (x) { if (v === vuelta) fallo(x, c); return; }
+  if (v !== vuelta) return;
+  c.innerHTML = `<div class="barra-herr"><input type="search" class="buscar" placeholder="Buscar marca, giro o categoría" value="${esc(BUSCA_MARCA)}"><span class="nota cuenta"></span><a class="btn" href="#t=registrar">Registrar una marca</a></div><div class="marcas-lista"></div>`;
+  const caja = c.querySelector(".marcas-lista"), cuenta = c.querySelector(".cuenta");
+  const dibujar = () => {
+    const q = BUSCA_MARCA.toLowerCase();
+    const ls = CATALOGO.filter((m) => !q || `${m.nombre} ${m.giro} ${m.categoria} ${m.data?.ciudad || ""} ${m.data?.pais || ""}`.toLowerCase().includes(q));
+    cuenta.textContent = `${ls.length} de ${CATALOGO.length}`;
+    caja.innerHTML = ls.map(filaMarca).join("") || vacio(CATALOGO.length ? "Ninguna marca coincide." : "Todavía no hay marcas en el catálogo.");
+  };
+  c.querySelector(".buscar").oninput = (e) => { BUSCA_MARCA = e.target.value.trim(); dibujar(); };
+  dibujar();
+}
+function filaMarca(m) {
+  const d = m.data || {}, e = m.espacio && espacio(m.espacio), s = m.solicitud;
+  const lugar = e ? `<span class="paq" style="--c:${PAQUETES[e.tipo].color}">${esc(e.clave)} · ${esc(PAQUETES[e.tipo].corto)}</span>`
+    : s ? `<span class="estado sol-${esc(s.estado)}">Solicitud ${esc((ESTADO_SOL[s.estado] || s.estado).toLowerCase())}${PAQUETES[s.paquete] ? ` · ${esc(PAQUETES[s.paquete].corto)}` : ""}</span>` : `<span class="tenue">Sin espacio</span>`;
+  return `<a class="marca-fila" href="#marca=${esc(encodeURIComponent(m.id))}">${medallon(m.nombre, d.color, d.logo)}
+    <span class="mf-nom"><b>${esc(m.nombre)}</b><small>${esc([m.giro, m.categoria].filter(Boolean).join(" · ") || "Sin giro")}</small></span>
+    <span class="mf-dat">${lugar}<small>${num(m.miembros)} ${m.miembros === 1 ? "persona" : "personas"}${m.por ? ` · ${esc(m.por)}` : ""}${m.at ? ` · ${esc(fechaCorta(m.at))}` : ""}</small></span></a>`;
+}
+
+// ---------- Usuarios (Summit) ----------
+let FILTRO_US = "", BUSCA_US = "";
+async function usuariosSummit(c) {
+  const v = vuelta;
+  c.innerHTML = cargando();
+  let us;
+  try { const [r] = await Promise.all([api("wellness/panel/usuarios"), CATALOGO ? null : cargarCatalogo().catch(() => null)]); us = r.usuarios || []; }
+  catch (x) { if (v === vuelta) fallo(x, c); return; }
+  if (v !== vuelta) return;
+  const n = (k) => us.filter((u) => !k || u.interes === k).length;
+  c.innerHTML = `<div class="chips-filtro">${[["", "Todos"], ["exponer", INTERES.exponer], ["marca", INTERES.marca], ["visitar", INTERES.visitar]].map(([k, t]) => `<button data-f="${k}" class="${FILTRO_US === k ? "activo" : ""}${k === "exponer" ? " lead" : ""}">${esc(t)} <small>${num(n(k))}</small></button>`).join("")}</div>
+    <div class="barra-herr"><input type="search" class="buscar" placeholder="Buscar nombre, correo, empresa o país" value="${esc(BUSCA_US)}"><span class="nota cuenta"></span><button class="btn" data-csv ${us.length ? "" : "disabled"}>Descargar CSV</button></div>
+    <div class="usuarios"></div>`;
+  const caja = c.querySelector(".usuarios"), cuenta = c.querySelector(".cuenta");
+  const wa = (t) => String(t || "").replace(/\D/g, "");
+  const dibujar = () => {
+    const q = BUSCA_US.toLowerCase();
+    const ls = us.filter((u) => (!FILTRO_US || u.interes === FILTRO_US) && (!q || [u.nombre, u.email, u.whatsapp, u.empresa, u.cargo, u.pais, u.perfil].join(" ").toLowerCase().includes(q)));
+    cuenta.textContent = `${ls.length} de ${us.length}`;
+    caja.innerHTML = ls.map((u) => `<article class="usuario ${u.interes === "exponer" ? "lead" : ""}">
+      <header><div><b>${esc(u.nombre || u.email || "Sin nombre")}</b>${u.empresa || u.cargo ? `<small>${esc([u.cargo, u.empresa].filter(Boolean).join(" · "))}</small>` : ""}</div>${u.interes ? `<span class="interes ${esc(u.interes)}">${esc(INTERES[u.interes] || u.interes)}</span>` : ""}</header>
+      <dl>
+        ${u.email ? `<dt>Correo</dt><dd><a href="mailto:${esc(u.email)}">${esc(u.email)}</a>${u.cuenta === false ? ` <span class="tenue">(sin cuenta)</span>` : ""}</dd>` : ""}
+        ${u.whatsapp ? `<dt>WhatsApp</dt><dd>${wa(u.whatsapp).length >= 8 ? `<a href="https://wa.me/${wa(u.whatsapp)}" target="_blank" rel="noopener">${esc(u.whatsapp)}</a>` : esc(u.whatsapp)}</dd>` : ""}
+        ${u.pais ? `<dt>País</dt><dd>${esc(u.pais)}</dd>` : ""}
+        ${u.perfil ? `<dt>Perfil</dt><dd>${esc(u.perfil)}</dd>` : ""}
+        <dt>Comparte tarjeta</dt><dd>${u.permiso ? "Sí" : "No"}</dd>
+        ${(u.marcas || []).length ? `<dt>Marcas</dt><dd>${u.marcas.map((id) => `<a href="#marca=${esc(encodeURIComponent(id))}">${esc(nombreMarca(id))}</a>`).join(", ")}</dd>` : ""}
+        <dt>Días que entró</dt><dd>${num(u.dias)}</dd>
+        <dt>Registro</dt><dd>${esc(fechaCorta(u.registro))}</dd>
+        <dt>Última visita</dt><dd>${esc(fechaHora(u.ultima))}</dd>
+      </dl></article>`).join("") || vacio(us.length ? "Nadie coincide con la búsqueda." : "Todavía no hay usuarios registrados.");
+  };
+  c.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { FILTRO_US = b.dataset.f; c.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("activo", x === b)); dibujar(); }));
+  c.querySelector(".buscar").oninput = (e) => { BUSCA_US = e.target.value.trim(); dibujar(); };
+  c.querySelector("[data-csv]").onclick = (e) => descargar("wellness/panel/usuarios?csv=1", `usuarios-wbs-${hoyMx()}.csv`, e.target);
+  dibujar();
+}
+// descarga con la sesión (un enlace normal no lleva el token)
+async function descargar(path, nombre, b) {
+  const txt = b?.textContent; if (b) { b.disabled = true; b.textContent = "Preparando…"; }
+  try {
+    const s = sesion(), r = await fetch(API + path, { headers: s ? { Authorization: "Bearer " + s.token } : {} });
+    if (!r.ok) { let j = {}; try { j = await r.json(); } catch {} const x = new Error(j.error || "No se pudo descargar."); x.status = r.status; throw x; }
+    const blob = await r.blob(), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  } catch (x) { if (x.status === 401) return fallo(x); aviso(x.message || "No se pudo descargar.", "malo"); }
+  if (b) { b.disabled = false; b.textContent = txt; }
 }
 
 async function resumenSummit(c) {
@@ -272,61 +608,6 @@ async function resumenSummit(c) {
     </div>
     ${bloque("Lo que más tocan", barrasH((r.clics || []).map((k) => ({ t: nombreClic(k.clic), n: k.n, sub: `${num(k.personas)} personas` }))))}`;
   alPeriodo(c, resumenSummit);
-}
-
-async function espaciosSummit(c) {
-  const v = vuelta;
-  c.innerHTML = cargando();
-  let r;
-  try { r = await api("wellness/panel/espacios"); } catch (x) { if (v === vuelta) fallo(x, c); return; }
-  if (v !== vuelta) return;
-  const filas = new Map((r.espacios || []).map((e) => [e.id, e]));
-  let q = "";
-  const lista = () => MARCAS.map((m) => ({ m, e: filas.get(m.id) || { id: m.id, asignado: false, activo: false, equipo: [] } }));
-  c.innerHTML = `<div class="barra-herr"><input type="search" class="buscar" placeholder="Buscar espacio, marca o correo"><span class="nota">${MARCAS.length} espacios</span></div><div class="esp-grid"></div>`;
-  const grid = c.querySelector(".esp-grid");
-  c.querySelector(".buscar").oninput = (e) => { q = e.target.value.trim().toLowerCase(); dibujar(); };
-  function estado(e) { return e.activo ? ["pub", "Publicado"] : e.asignado ? ["ocu", "Oculto"] : ["demo", "De ejemplo"]; }
-  function dibujar() {
-    const ls = lista().filter(({ m, e }) => !q || [m.nombre, m.id, e.nombre, ...(e.equipo || []).map((p) => p.email)].join(" ").toLowerCase().includes(q));
-    grid.innerHTML = ls.length ? ls.map(({ m, e }) => {
-      const [ec, et] = estado(e);
-      return `<article class="esp" data-id="${esc(m.id)}" style="--c:${colorOk(m.color)}">
-        <header><span class="punto"></span><div class="esp-nom"><b>${esc(e.asignado && e.nombre ? e.nombre : m.nombre)}</b><small>${e.asignado && e.nombre ? `Espacio de ejemplo: ${esc(m.nombre)}` : "Contenido de ejemplo"}</small></div><span class="estado ${ec}">${et}</span></header>
-        <p class="esp-tipo">${TIPO(m)}</p>
-        <p class="esp-equipo">${(e.equipo || []).length ? e.equipo.map((p) => `<span title="${esc(ROL[p.rol] || p.rol)}">${esc(p.email)}${p.rol === "admin" ? " · admin" : ""}${p.cuenta === false ? " · sin cuenta" : ""}</span>`).join("") : `<span class="tenue">Sin equipo</span>`}</p>
-        ${e.at ? `<p class="nota">Último cambio: ${esc(fechaHora(e.at))}${e.por ? ` · ${esc(e.por)}` : ""}</p>` : ""}
-        <div class="fila"><a class="btn" href="#espacio=${esc(encodeURIComponent(m.id))}">Abrir</a><button class="btn sec" data-asignar>${e.asignado ? "Reasignar" : "Asignar a una marca"}</button><button class="btn sec" data-activo>${e.activo ? "Ocultar" : "Publicar"}</button></div>
-        <form class="forma asignar" hidden>
-          <label class="campo"><span>Nombre de la marca</span><input name="nombre" maxlength="60" required value="${esc(e.asignado ? e.nombre || "" : "")}"></label>
-          <label class="campo"><span>Correo de quien lo administra</span><input name="email" type="email" required></label>
-          <p class="nota">Esa persona entra a este panel con su cuenta de Vórtice VR. Si aún no tiene cuenta, tendrá acceso al registrarse con ese correo.</p>
-          <p class="error" hidden></p>
-          <div class="fila"><button class="btn" type="submit">Asignar</button><button class="btn sec" type="button" data-cancelar>Cancelar</button></div>
-        </form></article>`;
-    }).join("") : vacio("Ningún espacio coincide con la búsqueda.");
-    grid.querySelectorAll(".esp").forEach((card) => {
-      const id = card.dataset.id, e = filas.get(id) || { id, asignado: false, activo: false, equipo: [] }, f = card.querySelector(".asignar");
-      card.querySelector("[data-asignar]").onclick = () => { f.hidden = !f.hidden; if (!f.hidden) f.nombre.focus(); };
-      f.querySelector("[data-cancelar]").onclick = () => (f.hidden = true);
-      f.onsubmit = async (ev) => {
-        ev.preventDefault(); const err = f.querySelector(".error"); err.hidden = true;
-        const nombre = f.nombre.value.trim(), email = f.email.value.trim();
-        if (!nombre || !email) { err.textContent = "Escribe el nombre de la marca y el correo."; err.hidden = false; return; }
-        try { await api(`wellness/panel/espacios/${encodeURIComponent(id)}/asignar`, { nombre, email }); aviso(`Espacio asignado a ${nombre}`); espaciosSummit(c); }
-        catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; }
-      };
-      card.querySelector("[data-activo]").onclick = async (ev) => {
-        const activo = !e.activo;
-        if (!activo && !confirm("¿Ocultar este espacio? La isla volverá a mostrar el contenido de ejemplo hasta que lo publiques otra vez.")) return;
-        if (activo && !confirm("¿Publicar este espacio? La isla mostrará el contenido que guardó la marca.")) return;
-        ev.target.disabled = true;
-        try { await api(`wellness/panel/espacios/${encodeURIComponent(id)}/activo`, { activo }); aviso(activo ? "Espacio publicado" : "Espacio oculto"); espaciosSummit(c); }
-        catch (x) { fallo(x); aviso(x.message, "malo"); ev.target.disabled = false; }
-      };
-    });
-  }
-  dibujar();
 }
 
 async function adminsSummit(c) {
@@ -364,13 +645,14 @@ async function adminsSummit(c) {
 }
 
 // ---------- bitácora (del Summit o de un espacio) ----------
-async function bitacora(c, { summit, espacio, filtro = "" }) {
+async function bitacora(c, { summit, esp, filtro = "" }) {
   const v = vuelta;
-  const sel = summit ? `<div class="barra-herr"><label class="campo en-fila"><span>Espacio</span><select class="filtro"><option value="">Todos</option>${MARCAS.map((m) => `<option value="${esc(m.id)}"${m.id === filtro ? " selected" : ""}>${esc(m.nombre)}</option>`).join("")}</select></label></div>` : "";
+  const orden = [...ESPACIOS].sort((a, b) => a.clave.localeCompare(b.clave, "es", { numeric: true }));
+  const sel = summit ? `<div class="barra-herr"><label class="campo en-fila"><span>Espacio</span><select class="filtro"><option value="">Todos</option>${orden.map((e) => `<option value="${esc(e.id)}"${e.id === filtro ? " selected" : ""}>${esc(nombreEspacio(e.id))}</option>`).join("")}</select></label></div>` : "";
   c.innerHTML = sel + cargando();
   if (summit) c.querySelector(".filtro").onchange = (e) => bitacora(c, { summit, filtro: e.target.value });
   let r;
-  try { r = await api(summit ? `wellness/panel/bitacora${filtro ? `?espacio=${encodeURIComponent(filtro)}` : ""}` : `wellness/panel/espacios/${encodeURIComponent(espacio)}/bitacora`); }
+  try { r = await api(summit ? `wellness/panel/bitacora${filtro ? `?espacio=${encodeURIComponent(filtro)}` : ""}` : `wellness/panel/espacios/${encodeURIComponent(esp)}/bitacora`); }
   catch (x) { if (v === vuelta) fallo(x, c.querySelector(".cargando")); return; }
   if (v !== vuelta) return;
   const lista = r.bitacora || [];
@@ -383,7 +665,7 @@ async function bitacora(c, { summit, espacio, filtro = "" }) {
   c.querySelectorAll("[data-restaurar]").forEach((btn) => (btn.onclick = async () => {
     if (!confirm("¿Regresar el contenido a como estaba antes de este cambio? Se publica al instante y queda anotado como un cambio nuevo.")) return;
     btn.disabled = true;
-    try { await api(`wellness/panel/bitacora/${encodeURIComponent(btn.closest("li").dataset.id)}/restaurar`, {}); aviso("Contenido restaurado"); if (E) E.fresco = false; bitacora(c, { summit, espacio, filtro }); }
+    try { await api(`wellness/panel/bitacora/${encodeURIComponent(btn.closest("li").dataset.id)}/restaurar`, {}); aviso("Contenido restaurado"); if (E) E.fresco = false; bitacora(c, { summit, esp, filtro }); }
     catch (x) { fallo(x); aviso(x.message, "malo"); btn.disabled = false; }
   }));
 }
@@ -394,7 +676,17 @@ function detalleBit(accion, d) {
     if (cs.length) partes.push(`Cambió: ${cs.map((k) => CAMPOS[k] || k).join(", ")}`);
     if (d.restaura) partes.push("Regresó el contenido a como estaba antes de un cambio");
   }
-  if (d.nombre) partes.push(`Marca: ${d.nombre}`);
+  if (accion === "marca_editar") {
+    const a = d.antes || {}, b = d.despues || {}, plano = (o) => ({ ...o, ...(o.data || {}) });
+    const pa = plano(a), pb = plano(b);
+    const cs = Object.keys(CAMPOS_MARCA).filter((k) => JSON.stringify(pa[k] ?? "") !== JSON.stringify(pb[k] ?? ""));
+    if (cs.length) partes.push(`Cambió: ${cs.map((k) => CAMPOS_MARCA[k]).join(", ")}`);
+  }
+  if (d.marca) partes.push(`Marca: ${nombreMarca(d.marca)}`);
+  else if (d.nombre) partes.push(`Marca: ${d.nombre}`);
+  if (d.paquete) partes.push(`Paquete: ${PAQUETES[d.paquete]?.nombre || d.paquete}`);
+  if (d.espacio && espacio(d.espacio)) partes.push(`Espacio: ${ubicacion(d.espacio)}`);
+  if (d.nota) partes.push(`Nota: ${d.nota}`);
   if (d.email) partes.push(`Correo: ${d.email}`);
   if (d.rol) partes.push(`Rol: ${ROL[d.rol] || d.rol}`);
   if (d.campo) partes.push(`Campo: ${CAMPOS[d.campo] || d.campo}`);
@@ -438,17 +730,17 @@ async function vistaEspacio(id, t) {
   const selector = !YO.summit && mios.length > 1
     ? `<label class="campo en-fila selector"><span>Espacio</span><select id="cambiar">${mios.map((e) => `<option value="${esc(e.id)}"${e.id === id ? " selected" : ""}>${esc(e.id === id ? valor("nombre") : e.nombre || nombreEspacio(e.id))}</option>`).join("")}</select></label>` : "";
   app.innerHTML = `<div class="vista">
-    ${YO.summit ? `<a class="volver" href="#t=espacios">Todos los espacios</a>` : ""}${selector}
+    ${YO.summit ? `<a class="volver" href="#t=espacios">Todos los espacios</a>` : `<a class="volver" href="#t=marcas">Mis marcas</a>`}${selector}
     <header class="vista-cab esp-cab" style="--c:${colorOk(valor("color"))}">
       <div class="esp-id">${medallon(valor("nombre"), valor("color"), valor("logo"), "grande")}<div><h1 id="esp-nombre">${esc(valor("nombre"))}</h1>
-        <p class="sub">${TIPO(E.demo)}</p>
+        <p class="sub">${esc(TIPO(id))}${espacio(id) ? ` · ${esc(ubicacion(id))}` : ""}</p>
         <p class="insignias"><span class="rol">${ROL[E.rol] || E.rol}</span><span class="estado ${E.activo ? "pub" : "ocu"}">${E.activo ? "Publicado" : "Sin publicar"}</span></p></div></div>
       <a class="btn fino" href="../#marca=${esc(encodeURIComponent(id))}" target="_blank" rel="noopener">Ver en la isla</a>
     </header>
     ${nav(tabs, t, (k) => `#espacio=${encodeURIComponent(id)}&t=${k}`)}<div class="cuerpo" id="cuerpo"></div></div>`;
   const sel = app.querySelector("#cambiar"); if (sel) sel.onchange = () => (location.hash = "espacio=" + encodeURIComponent(sel.value));
   const c = app.querySelector("#cuerpo");
-  ({ contenido, equipo, informes: informesEspacio, contactos, bitacora: (c) => bitacora(c, { espacio: id }) })[t](c);
+  ({ contenido, equipo, informes: informesEspacio, contactos, bitacora: (c) => bitacora(c, { esp: id }) })[t](c);
 }
 // el nombre, el color o el logo cambiaron: la cabecera se actualiza sin recargar
 function refrescarCab() {
@@ -482,10 +774,12 @@ async function prepararImagen(f, max = 1600) {
   if (b.size > 8 * 1024 * 1024) throw new Error("La imagen pesa más de 8 MB, aun achicada.");
   return new File([b], f.name.replace(/\.\w+$/, "") + "." + b.type.split("/")[1], { type: b.type });
 }
-function subir(campo, f, alAvance) {
+const urlArchivoEspacio = (campo) => `${API}wellness/panel/espacios/${encodeURIComponent(E.id)}/archivo?campo=${encodeURIComponent(campo)}`;
+const urlArchivoMarca = (id) => `${API}wellness/panel/marcas/${encodeURIComponent(id)}/archivo`;
+function subir(url, f, alAvance) {
   return new Promise((ok, mal) => {
     const s = sesion(), x = new XMLHttpRequest();
-    x.open("POST", `${API}wellness/panel/espacios/${encodeURIComponent(E.id)}/archivo?campo=${encodeURIComponent(campo)}`);
+    x.open("POST", url);
     if (s) x.setRequestHeader("Authorization", "Bearer " + s.token);
     x.setRequestHeader("Content-Type", f.type);
     x.upload.onprogress = (e) => e.lengthComputable && alAvance && alAvance(e.loaded / e.total);
@@ -499,7 +793,7 @@ function subir(campo, f, alAvance) {
   });
 }
 // elige, revisa, achica y sube; pinta el avance en «prog»
-async function subirArchivo(campo, { video = false, max = 1600, multiple = false, prog } = {}) {
+async function subirArchivo(campo, { video = false, max = 1600, multiple = false, prog, url } = {}) {
   const fs = await elegir(video ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp", multiple);
   const urls = [];
   for (const [i, f0] of fs.entries()) {
@@ -511,7 +805,7 @@ async function subirArchivo(campo, { video = false, max = 1600, multiple = false
         if (f.size > 95 * 1024 * 1024) throw new Error("El video pesa más de 95 MB. Expórtalo en 1080p con menos calidad.");
       } else { pinta(0, "Preparando imagen…"); f = await prepararImagen(f, max); }
       const de = fs.length > 1 ? ` (${i + 1} de ${fs.length})` : "";
-      urls.push(await subir(campo, f, (k) => pinta(k, `Subiendo${de}… ${Math.round(k * 100)}%`)));
+      urls.push(await subir(url || urlArchivoEspacio(campo), f, (k) => pinta(k, `Subiendo${de}… ${Math.round(k * 100)}%`)));
     } catch (x) {
       if (x.status === 401) { fallo(x); return urls; }
       aviso(`${f0.name}: ${x.message}`, "malo");
@@ -577,7 +871,7 @@ function contenido(c) {
   c.innerHTML = `<p class="cinta ${E.activo ? "pub" : ""}">${E.activo ? "Lo que guardes se publica al instante en la isla." : "Este espacio aún no está publicado: la isla muestra el contenido de ejemplo. Lo que guardes aquí se verá cuando los organizadores lo publiquen."}
     Lo que dice <span class="tag">De ejemplo</span> todavía no lo ha cambiado tu marca.</p>`;
   const S = [secDatos(), secIdentidad(), secPantallas(), secFrases()];
-  if (!E.demo.gran) S.push(secArreglo());
+  if (tipoDe(E.id) !== "gran") S.push(secArreglo());
   S.push(secCatalogo(), secGaleria(), secAgenda(), secContacto());
   S.forEach((s) => c.appendChild(s));
 }
@@ -813,8 +1107,10 @@ async function equipo(c) {
   let r;
   try { r = await api(`wellness/panel/espacios/${encodeURIComponent(E.id)}/equipo`); } catch (x) { if (v === vuelta) fallo(x, c); return; }
   if (v !== vuelta) return;
-  const puede = !!r.puedeAdmin, gente = r.equipo || [];
+  const deMarca = r.marca || null, puede = !!r.puedeAdmin && !deMarca, gente = r.equipo || [];
+  if (deMarca) anotarMarcas([{ id: deMarca, nombre: r.marcaNombre || CAT.get(deMarca) }].filter((m) => m.nombre));
   c.innerHTML = `<section class="bloque"><h3>Equipo del espacio</h3>
+    ${deMarca ? `<p class="cinta clara">El equipo es el de la marca <b>${esc(nombreMarca(deMarca))}</b>. ${r.puedeAdmin ? `Para agregar o quitar personas ve a <a href="#marca=${esc(encodeURIComponent(deMarca))}&t=equipo">el equipo de la marca</a>.` : ""}</p>` : ""}
     <p class="nota"><b>Administrador:</b> edita, maneja el equipo y ve informes y contactos. <b>Editor:</b> solo edita el contenido.</p>
     <ul class="personas">${gente.map((p) => `<li data-email="${esc(p.email)}"><div class="persona"><b>${esc(p.name || p.email)}</b><small>${esc(p.email)}</small>
       ${p.cuenta === false ? `<small class="aviso-txt">Sin cuenta aún: tendrá acceso al registrarse con ese correo</small>` : ""}</div>
@@ -824,7 +1120,7 @@ async function equipo(c) {
       <label class="campo"><span>Correo</span><input name="email" type="email" required placeholder="correo@ejemplo.com"></label>
       <label class="campo"><span>Rol</span><select name="rol"><option value="editor">Editor</option><option value="admin">Administrador</option></select></label>
       <button class="btn" type="submit">Agregar</button></form><p class="error" hidden></p>
-      <p class="nota">Entra a este panel con su cuenta de Vórtice VR y ese mismo correo.</p></section>` : `<p class="nota">Solo los administradores del espacio pueden cambiar el equipo.</p>`}`;
+      <p class="nota">Entra a este panel con su cuenta de Vórtice VR y ese mismo correo.</p></section>` : deMarca ? "" : `<p class="nota">Solo los administradores del espacio pueden cambiar el equipo.</p>`}`;
   if (!puede) return;
   c.querySelectorAll("[data-rol]").forEach((s) => (s.onchange = async () => {
     const email = s.closest("li").dataset.email;
@@ -876,7 +1172,7 @@ async function informesEspacio(c) {
     </div>
     <div class="dos">
       ${bloque("De dónde entran", barrasH((r.origen || []).map((o) => ({ t: nombreZona(o.tz), n: o.n }))))}
-      ${E.demo.gran || lugares.length > 1 ? bloque(E.demo.gran ? "Pisos" : "Lugares", barrasH(lugares.map((l) => ({ t: nombreLugar(l.lugar), n: l.entradas, sub: dur(l.ms) })))) : ""}
+      ${tipoDe(E.id) === "gran" || lugares.length > 1 ? bloque(tipoDe(E.id) === "gran" ? "Pisos" : "Lugares", barrasH(lugares.map((l) => ({ t: nombreLugar(l.lugar), n: l.entradas, sub: dur(l.ms) })))) : ""}
     </div>`;
   alPeriodo(c, informesEspacio);
 }
@@ -928,6 +1224,319 @@ async function contactos(c) {
     } catch (x) { if (x.status === 401) return fallo(x); aviso(x.message || "No se pudo descargar.", "malo"); }
     b.disabled = false; b.textContent = "Descargar CSV";
   };
+}
+
+// ======================================================================
+// Marcas: Mis marcas, registrar, la ficha de una marca y solicitar un espacio
+// ======================================================================
+const ultimaSol = (id) => (YO.solicitudes || []).filter((s) => s.marca === id).sort((a, b) => (aFecha(b.at) || 0) - (aFecha(a.at) || 0))[0] || null;
+const esAdminMarca = (rol) => rol === "summit" || rol === "admin";
+
+function misMarcas() {
+  const ms = YO.marcas || [];
+  const sueltos = (YO.espacios || []).filter((e) => !ms.some((m) => m.espacio === e.id));
+  app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Mis marcas</h1><p class="sub">Tu marca en el Wellness Business Summit</p></div>${ms.length ? `<a class="btn fino" href="#t=registrar">Registrar otra marca</a>` : ""}</header>
+    <div class="cuerpo">
+      ${ms.length ? `<div class="mis-marcas">${ms.map(tarjetaMiMarca).join("")}</div>` : `<section class="bloque centro"><h3>Aún no tienes una marca registrada</h3>
+        <p>Registra tu marca para solicitar un espacio en la isla.</p>
+        <p class="nota">Si alguien de tu equipo ya la registró, pídele que te agregue con este correo: <b>${esc(YO.yo?.email || "")}</b></p>
+        <p><a class="btn" href="#t=registrar">Registrar mi marca</a></p></section>`}
+      ${sueltos.length ? bloque("Espacios que administras", `<ul class="personas">${sueltos.map((e) => `<li><div class="persona"><b>${esc(e.nombre || nombreEspacio(e.id))}</b><small>${esc(TIPO(e.id))} · ${esc(ubicacion(e.id))}</small></div><a class="btn fino" href="#espacio=${esc(encodeURIComponent(e.id))}">Abrir</a></li>`).join("")}</ul>`) : ""}
+      <p class="nota claro centro"><a href="../" target="_blank" rel="noopener">Ir a la isla</a></p>
+    </div></div>`;
+}
+function tarjetaMiMarca(m) {
+  const e = m.espacio && espacio(m.espacio), s = ultimaSol(m.id), id = encodeURIComponent(m.id);
+  const pie = e
+    ? `<p class="ubic"><span class="paq" style="--c:${PAQUETES[e.tipo].color}">${esc(PAQUETES[e.tipo].nombre)}</span> <b>${esc(e.clave)}</b> · ${esc(e.zona)}</p>
+       <div class="fila"><a class="btn" href="#espacio=${esc(encodeURIComponent(m.espacio))}">Abrir mi espacio</a><a class="btn sec" href="#marca=${esc(id)}">Datos y equipo</a></div>`
+    : `<p class="ubic">${s ? `<span class="estado sol-${esc(s.estado)}">Solicitud ${esc((ESTADO_SOL[s.estado] || s.estado).toLowerCase())}</span> ${PAQUETES[s.paquete] ? esc(PAQUETES[s.paquete].nombre) : ""}${s.espacio && espacio(s.espacio) ? ` · ${esc(espacio(s.espacio).clave)}` : ""}` : `<span class="tenue">Sin espacio todavía</span>`}</p>
+       ${s?.nota && s.estado !== "pendiente" ? `<p class="sol-nota"><span>Nota de los organizadores</span>${esc(s.nota)}</p>` : ""}
+       <div class="fila"><a class="btn sec" href="#marca=${esc(id)}">Abrir la marca</a>${esAdminMarca(m.rol) && s?.estado !== "pendiente" ? `<a class="btn" href="#marca=${esc(id)}&t=espacio&pedir=1">Solicitar un espacio</a>` : ""}</div>`;
+  return `<article class="mi-marca"><header>${medallon(m.nombre, m.color, m.logo)}<div><b>${esc(m.nombre)}</b><small>${esc([m.giro, m.categoria].filter(Boolean).join(" · "))}</small></div><span class="rol">${esc(ROL[m.rol] || m.rol)}</span></header>${pie}</article>`;
+}
+
+// enlace de la página pública: #solicitar=<espacio>
+function irASolicitar(espId) {
+  const e = espacio(espId), ms = YO.marcas || [], admins = ms.filter((m) => esAdminMarca(m.rol));
+  if (!e) { history.replaceState(null, "", "#t=marcas"); return pintar(); }
+  if (!ms.length) { history.replaceState(null, "", `#t=registrar&pedir=${encodeURIComponent(espId)}`); return vistaRegistrar(ruta()); }
+  if (admins.length === 1) { history.replaceState(null, "", `#marca=${encodeURIComponent(admins[0].id)}&t=espacio&pedir=${encodeURIComponent(espId)}`); return vistaMarca(admins[0].id, "espacio", ruta()); }
+  app.innerHTML = `<section class="tarjeta"><h1>Solicitar ${esc(e.clave)}</h1><p class="sub">${esc(PAQUETES[e.tipo].nombre)} · ${esc(e.zona)}</p>
+    ${admins.length ? `<p>¿Para qué marca es el espacio?</p><ul class="personas">${admins.map((m) => `<li><div class="persona"><b>${esc(m.nombre)}</b><small>${esc(m.giro || "")}</small></div><a class="btn fino" href="#marca=${esc(encodeURIComponent(m.id))}&t=espacio&pedir=${esc(encodeURIComponent(espId))}">Elegir</a></li>`).join("")}</ul>`
+      : `<p>Solo los administradores de una marca pueden solicitar un espacio. Pide a quien administra tu marca que lo solicite, o registra una marca propia.</p>`}
+    <div class="fila"><a class="btn sec" href="#t=registrar&pedir=${esc(encodeURIComponent(espId))}">Registrar otra marca</a><a class="btn sec" href="#t=marcas">Mis marcas</a></div></section>`;
+}
+
+function vistaRegistrar(r) {
+  const para = YO.summit ? "una" : "mi";
+  app.innerHTML = `<div class="vista"><a class="volver" href="#t=marcas">${YO.summit ? "Catálogo de marcas" : "Mis marcas"}</a>
+    <header class="vista-cab"><div><h1>Registrar ${para} marca</h1><p class="sub">${r.pedir ? "Primero tu marca; luego eliges tu espacio" : r.asignar ? `Para asignarle ${esc(espacio(r.asignar)?.clave || "el espacio")}` : "Los datos de la marca en el Summit"}</p></div></header>
+    <div class="cuerpo" id="cuerpo"></div></div>`;
+  formMarca(app.querySelector("#cuerpo"), null, {
+    alGuardar: async (id) => {
+      await refrescarYo();
+      if (r.asignar && YO.summit) {
+        try { await api(`wellness/panel/espacios/${encodeURIComponent(r.asignar)}/asignar`, { marca: id }); aviso(`Marca registrada y ${espacio(r.asignar)?.clave || "el espacio"} asignado`); SEL_ESP = r.asignar; location.hash = "t=espacios"; }
+        catch (x) { fallo(x); aviso(`La marca quedó registrada, pero no se pudo asignar: ${x.message}`, "malo"); location.hash = `marca=${encodeURIComponent(id)}`; }
+        return;
+      }
+      aviso("Marca registrada");
+      if (r.pedir) location.hash = `marca=${encodeURIComponent(id)}&t=espacio&pedir=${encodeURIComponent(r.pedir)}`;
+      else location.hash = `marca=${encodeURIComponent(id)}&t=${YO.summit ? "equipo" : "espacio"}`;
+    },
+  });
+}
+
+// formulario de la marca: nueva (m null) o editar. Al crear, el logo se sube después de tener id.
+function formMarca(c, m, { editable = true, alGuardar } = {}) {
+  const d = m?.data || {};
+  let logo = d.logo || "", pendiente = null;   // pendiente: archivo elegido antes de que exista la marca
+  const cats = CATEGORIAS.includes(m?.categoria) || !m?.categoria ? CATEGORIAS : [m.categoria, ...CATEGORIAS];
+  const campo = (n, t, extra = "", v = d[n]) => `<label class="campo"><span>${t}</span><input name="${n}" value="${esc(v || "")}" ${extra}></label>`;
+  c.innerHTML = `<form class="bloque forma marca-form" novalidate><h3>${m ? "Datos de la marca" : "Tu marca"}</h3>
+    <div class="campos">
+      ${campo("nombre", "Nombre de la marca *", 'maxlength="60" required', m?.nombre)}
+      ${campo("giro", "Giro", 'maxlength="80" placeholder="ej. Tés e infusiones"', m?.giro)}
+      <label class="campo"><span>Categoría</span><select name="categoria"><option value="">Elige una</option>${cats.map((k) => `<option${k === m?.categoria ? " selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
+      <label class="campo"><span>Color de la marca</span><span class="color"><input type="color" name="color" value="${esc(colorOk(d.color))}"><code>${esc(colorOk(d.color))}</code></span></label>
+      <label class="campo ancho"><span>Descripción</span><textarea name="descripcion" maxlength="1500" rows="4" placeholder="Quiénes son, qué hacen y qué hace especial a la marca.">${esc(d.descripcion || "")}</textarea></label>
+      <div class="campo ancho"><span>Logo</span><div class="fila logo-fila"><span class="logo-prev"></span><button type="button" class="btn sec fino" data-logo>Subir logo</button><button type="button" class="btn sec fino" data-sinlogo hidden>Quitar</button></div>
+        <small>Cuadrado, 1080 × 1080 px. Mejor PNG con fondo transparente.</small>${barraProg()}</div>
+      ${campo("web", "Sitio web", 'type="url" placeholder="https://tumarca.com"')}
+      ${campo("instagram", "Instagram", 'placeholder="@tumarca"')}
+      ${campo("correo", "Correo", 'type="email" placeholder="hola@tumarca.com"')}
+      ${campo("whatsapp", "WhatsApp", 'type="tel" placeholder="+52 999 000 0000"')}
+      ${campo("pais", "País", 'placeholder="México"')}
+      ${campo("ciudad", "Ciudad")}
+    </div>
+    <p class="error" hidden></p>
+    ${editable ? `<footer class="sec-pie"><span class="sec-estado"></span><button class="btn" type="submit">${m ? "Guardar" : "Registrar la marca"}</button></footer>` : `<p class="nota">Solo el equipo de la marca puede cambiar sus datos.</p>`}
+  </form>`;
+  const f = c.querySelector("form"), err = f.querySelector(".error"), prev = f.querySelector(".logo-prev"), sin = f.querySelector("[data-sinlogo]");
+  const verLogo = () => { prev.innerHTML = medallon(f.nombre.value || "?", f.color.value, pendiente ? URL.createObjectURL(pendiente) : logo, "grande"); sin.hidden = !(logo || pendiente) || !editable; };
+  verLogo();
+  f.color.oninput = () => { f.color.nextElementSibling.textContent = f.color.value; verLogo(); };
+  f.nombre.oninput = () => { if (!logo && !pendiente) verLogo(); };
+  if (!editable) { f.querySelectorAll("input, select, textarea, button").forEach((x) => (x.disabled = true)); return; }
+  sin.onclick = () => { logo = ""; pendiente = null; verLogo(); };
+  f.querySelector("[data-logo]").onclick = async (ev) => {
+    const b = ev.target; b.disabled = true;
+    if (m) {
+      const [url] = await subirArchivo("logo", { url: urlArchivoMarca(m.id), max: 1080, prog: f.querySelector(".progreso") });
+      if (url) logo = url;
+    } else {
+      const [a] = await elegir("image/jpeg,image/png,image/webp");
+      if (a) { try { pendiente = await prepararImagen(a, 1080); } catch (x) { aviso(x.message, "malo"); } }
+    }
+    b.disabled = false; verLogo();
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); err.hidden = true;
+    const v = (n) => String(f[n].value || "").trim();
+    if (!v("nombre")) { err.textContent = "Escribe el nombre de la marca."; err.hidden = false; f.nombre.focus(); return; }
+    const cuerpo = () => ({ nombre: v("nombre"), giro: v("giro"), categoria: v("categoria"),
+      data: { descripcion: v("descripcion"), logo, web: v("web"), instagram: v("instagram"), correo: v("correo"), whatsapp: v("whatsapp"), pais: v("pais"), ciudad: v("ciudad"), color: f.color.value } });
+    const b = f.querySelector("[type=submit]"), est = f.querySelector(".sec-estado"); b.disabled = true; est.textContent = "Guardando…";
+    try {
+      let id = m?.id;
+      if (m) await api(`wellness/panel/marcas/${encodeURIComponent(id)}`, cuerpo());
+      else {
+        id = (await api("wellness/panel/marcas", cuerpo())).id;
+        if (pendiente) {
+          est.textContent = "Subiendo el logo…";
+          try { logo = await subir(urlArchivoMarca(id), pendiente); await api(`wellness/panel/marcas/${encodeURIComponent(id)}`, cuerpo()); }
+          catch (x) { aviso(`La marca quedó registrada, pero el logo no se subió: ${x.message}`, "malo"); }
+        }
+      }
+      est.textContent = ""; if (alGuardar) alGuardar(id);
+    } catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; est.textContent = ""; b.disabled = false; }
+  };
+}
+
+// ---------- la ficha de una marca: Datos, Equipo y Espacio ----------
+let M = null;   // { marca, rol, miembros, solicitudes, espacio }
+const espacioDeMarca = () => (typeof M.espacio === "string" ? M.espacio : M.espacio?.id || M.marca.espacio || null);
+async function vistaMarca(id, t, r = {}) {
+  const v = vuelta;
+  app.innerHTML = cargando();
+  try { M = await api(`wellness/panel/marcas/${encodeURIComponent(id)}`); }
+  catch (x) { if (v === vuelta) { fallo(x, app); if (x.status !== 401) app.insertAdjacentHTML("beforeend", `<p class="centro"><a class="btn sec" href="#t=marcas">Regresar</a></p>`); } return; }
+  if (v !== vuelta) return;
+  anotarMarcas([M.marca]);
+  const m = M.marca, d = m.data || {}, espId = espacioDeMarca();
+  const tabs = [["datos", "Datos"], ["equipo", "Equipo"], ["espacio", "Espacio"]];
+  if (!tabs.some(([k]) => k === t)) t = r.pedir ? "espacio" : "datos";
+  app.innerHTML = `<div class="vista"><a class="volver" href="#t=marcas">${YO.summit ? "Catálogo de marcas" : "Mis marcas"}</a>
+    <header class="vista-cab esp-cab" style="--c:${colorOk(d.color)}">
+      <div class="esp-id">${medallon(m.nombre, d.color, d.logo, "grande")}<div><h1>${esc(m.nombre)}</h1>
+        <p class="sub">${esc([m.giro, m.categoria].filter(Boolean).join(" · ") || "Marca")}</p>
+        <p class="insignias"><span class="rol">${esc(ROL[M.rol] || M.rol)}</span>${espId && espacio(espId) ? `<span class="estado pub">${esc(espacio(espId).clave)} · ${esc(PAQUETES[espacio(espId).tipo].corto)}</span>` : ""}</p></div></div>
+      ${espId ? `<a class="btn fino" href="#espacio=${esc(encodeURIComponent(espId))}">Abrir su espacio</a>` : ""}
+    </header>
+    ${nav(tabs, t, (k) => `#marca=${encodeURIComponent(id)}&t=${k}`)}<div class="cuerpo" id="cuerpo"></div></div>`;
+  const c = app.querySelector("#cuerpo");
+  if (t === "datos") formMarca(c, m, { editable: !!M.rol, alGuardar: async () => { aviso("Datos guardados"); await refrescarYo(); vistaMarca(id, "datos"); } });
+  else if (t === "equipo") equipoMarca(c);
+  else espacioMarca(c, r);
+}
+
+function equipoMarca(c) {
+  const id = M.marca.id, puede = esAdminMarca(M.rol), gente = M.miembros || [];
+  const url = `wellness/panel/marcas/${encodeURIComponent(id)}/miembros`;
+  const otra = async () => { try { M = { ...M, ...(await api(`wellness/panel/marcas/${encodeURIComponent(id)}`)) }; } catch (x) { return fallo(x, c); } if (c.isConnected) equipoMarca(c); };
+  c.innerHTML = `<section class="bloque"><h3>Equipo de la marca</h3>
+    <p class="nota">Las personas que agregues podrán editar el stand de la marca; los administradores además ven informes y contactos y manejan el equipo. Si no tienen cuenta, el acceso les llega al registrarse con ese correo.</p>
+    <ul class="personas">${gente.map((p) => `<li data-email="${esc(p.email)}"><div class="persona"><b>${esc(p.name || p.email)}</b><small>${esc(p.email)}</small>
+      ${p.cuenta === false ? `<small class="aviso-txt">Sin cuenta aún: tendrá acceso al registrarse con ese correo</small>` : ""}${p.por ? `<small class="tenue">Agregado por ${esc(p.por)} · ${esc(fechaCorta(p.at))}</small>` : ""}</div>
+      ${puede ? `<select data-rol aria-label="Rol"><option value="admin"${p.rol === "admin" ? " selected" : ""}>Administrador</option><option value="editor"${p.rol === "editor" ? " selected" : ""}>Editor</option></select><button class="btn sec fino" data-quitar>Quitar</button>` : `<span class="rol">${esc(ROL[p.rol] || p.rol)}</span>`}
+    </li>`).join("") || `<li>${vacio("Todavía no hay nadie en el equipo.")}</li>`}</ul></section>
+    ${puede ? `<section class="bloque"><h3>Agregar al equipo</h3><form class="forma en-linea">
+      <label class="campo"><span>Correo</span><input name="email" type="email" required placeholder="correo@ejemplo.com"></label>
+      <label class="campo"><span>Rol</span><select name="rol"><option value="editor">Editor</option><option value="admin">Administrador</option></select></label>
+      <button class="btn" type="submit">Agregar</button></form><p class="error" hidden></p></section>` : `<p class="nota claro">Solo los administradores de la marca pueden cambiar el equipo.</p>`}`;
+  if (!puede) return;
+  c.querySelectorAll("[data-rol]").forEach((s) => (s.onchange = async () => {
+    try { await api(url, { email: s.closest("li").dataset.email, rol: s.value }); aviso("Rol cambiado"); }
+    catch (x) { fallo(x); aviso(x.message, "malo"); otra(); }
+  }));
+  c.querySelectorAll("[data-quitar]").forEach((b) => (b.onclick = async () => {
+    const email = b.closest("li").dataset.email;
+    if (!confirm(`¿Quitar a ${email} de la marca? Ya no podrá editar su stand.`)) return;
+    b.disabled = true;
+    try { await api(url, { email }, "DELETE"); aviso("Quitado de la marca"); if (email === YO.yo?.email) refrescarYo(); otra(); }
+    catch (x) { fallo(x); aviso(x.message, "malo"); b.disabled = false; }
+  }));
+  const f = c.querySelector("form.en-linea"), err = c.querySelector(".bloque:last-child .error");
+  f.onsubmit = async (e) => {
+    e.preventDefault(); err.hidden = true;
+    const email = f.email.value.trim(); if (!email) return;
+    try { await api(url, { email, rol: f.rol.value }); aviso("Agregado a la marca"); otra(); }
+    catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; }
+  };
+}
+
+function espacioMarca(c, r = {}) {
+  const m = M.marca, espId = espacioDeMarca(), admin = esAdminMarca(M.rol);
+  if (espId && espacio(espId)) {
+    const e = espacio(espId), P = PAQUETES[e.tipo];
+    c.innerHTML = `<section class="bloque ficha-marca" style="--c:${P.color}"><h3>Su espacio en la isla</h3>
+      <p class="ficha-clave"><b>${esc(e.clave)}</b><span>${esc(e.zona)}</span></p>
+      <p class="insignias"><span class="paq">${esc(P.nombre)}</span></p>
+      <div class="fila"><a class="btn" href="#espacio=${esc(encodeURIComponent(espId))}">Abrir el espacio</a><a class="btn sec" href="../#marca=${esc(encodeURIComponent(espId))}" target="_blank" rel="noopener">Ver en la isla</a></div>
+      <details class="incluye"><summary>Qué incluye</summary>${incluyeHtml(e.tipo)}</details></section>`;
+    return;
+  }
+  const sols = [...(M.solicitudes || [])].sort((a, b) => (aFecha(b.at) || 0) - (aFecha(a.at) || 0));
+  const pend = sols.find((s) => s.estado === "pendiente");
+  if (r.pedir && admin && !pend) {
+    const pre = r.pedir !== "1" ? r.pedir : null;
+    history.replaceState(null, "", `#marca=${encodeURIComponent(m.id)}&t=espacio`);
+    return flujoSolicitar(c, m, { espacio: pre });
+  }
+  c.innerHTML = `${r.pedir && pend ? `<p class="cinta">Ya tienes una solicitud pendiente. Puedes cancelarla para pedir otro espacio.</p>` : ""}
+    ${sols.length ? bloque("Solicitudes", `<div class="sols">${sols.map((s) => tarjetaSol({ ...s, marca_nombre: s.marca_nombre || m.nombre }, { cancelar: admin })).join("")}</div>`) : ""}
+    ${pend ? "" : `<section class="bloque centro"><h3>Sin espacio todavía</h3>
+      <p>Elige el tipo de espacio y el lugar en el croquis. Los organizadores revisan tu solicitud y te contactan con la propuesta.</p>
+      ${admin ? `<p><button class="btn" data-pedir>Solicitar un espacio</button></p>` : `<p class="nota">Solo los administradores de la marca pueden solicitar un espacio.</p>`}</section>`}`;
+  const b = c.querySelector("[data-pedir]"); if (b) b.onclick = () => flujoSolicitar(c, m, {});
+  c.querySelectorAll("[data-cancelar-sol]").forEach((x) => (x.onclick = async () => {
+    if (!confirm("¿Cancelar tu solicitud de espacio?")) return;
+    x.disabled = true;
+    try {
+      await api(`wellness/panel/solicitudes/${encodeURIComponent(x.closest(".sol").dataset.id)}/cancelar`, {});
+      aviso("Solicitud cancelada"); await refrescarYo(); vistaMarca(m.id, "espacio");
+    } catch (e) { fallo(e); aviso(e.message, "malo"); x.disabled = false; }
+  }));
+}
+
+// ---------- Solicitar un espacio: paquete, lugar en el croquis y mensaje ----------
+const TERMINOS = "Acepto que los organizadores del Wellness Business Summit revisen mi solicitud y me contacten con la propuesta. Si la aceptamos, ellos me asignan el espacio; el costo y las condiciones se acuerdan directamente con ellos.";
+async function flujoSolicitar(c, m, pre = {}) {
+  c.innerHTML = cargando();
+  let ocupados = {};
+  try { ocupados = (await api("wellness/espacios")).ocupados || {}; } catch {}
+  if (!c.isConnected) return;
+  const st = { paso: 1, paquete: null, espacio: null, mensaje: "", acepto: false };
+  const e0 = pre.espacio && espacio(pre.espacio);
+  if (e0) {
+    st.paquete = e0.tipo; st.paso = 2;
+    if (ocupados[e0.id]) aviso(`${e0.clave} ya está ocupado; elige otro de ${PAQUETES[e0.tipo].nombre}.`, "malo"); else st.espacio = e0.id;
+  }
+  const libres = (k) => ESPACIOS.filter((e) => e.tipo === k && !ocupados[e.id]).length;
+  const pasos = () => `<ol class="pasos">${["Tipo de espacio", "Lugar", "Enviar"].map((t, i) => `<li class="${st.paso === i + 1 ? "activo" : st.paso > i + 1 ? "hecho" : ""}"><i>${i + 1}</i>${t}</li>`).join("")}</ol>`;
+  function pintarPaso() {
+    if (st.paso === 1) {
+      c.innerHTML = `<section class="bloque"><h3>Solicitar un espacio para ${esc(m.nombre)}</h3>${pasos()}
+        <p class="nota">Elige el tipo de espacio. Los organizadores te contactan con la propuesta y las condiciones.</p>
+        <div class="paquetes">${ORDEN_PAQUETES.map((k) => { const P = PAQUETES[k], l = libres(k); return `<article class="paquete${st.paquete === k ? " sel" : ""}" style="--c:${P.color}">
+          <h4>${esc(P.nombre)}</h4><p class="lema">${esc(P.lema)}</p><p>${esc(P.resumen)}</p>
+          ${incluyeHtml(k)}
+          <p class="nota">${l ? `${l} ${l === 1 ? "espacio libre" : "espacios libres"}` : "Sin espacios libres por ahora"}</p>
+          <button type="button" class="btn" data-paq="${k}">Elegir ${esc(P.corto)}</button></article>`; }).join("")}</div>
+        <div class="fila"><button type="button" class="btn sec" data-salir>Cancelar</button></div></section>`;
+      c.querySelectorAll("[data-paq]").forEach((b) => (b.onclick = () => {
+        if (st.paquete !== b.dataset.paq) st.espacio = null;
+        st.paquete = b.dataset.paq; st.paso = 2; pintarPaso();
+      }));
+    } else if (st.paso === 2) {
+      const P = PAQUETES[st.paquete];
+      c.innerHTML = `<section class="bloque"><h3>${esc(P.nombre)}</h3>${pasos()}
+        <p class="nota">Toca un espacio libre en el croquis. Los grises ya están ocupados.</p>
+        <div class="cq-vista"><div class="cq-caja"></div><aside class="cq-lado"><div class="elegido"></div>
+          <button type="button" class="btn sec ancho" data-recomendar>Que los organizadores me recomienden uno</button></aside></div>
+        <div class="fila"><button type="button" class="btn sec" data-atras>Atrás</button><button type="button" class="btn" data-seguir>Continuar</button></div></section>`;
+      const elegido = c.querySelector(".elegido"), seguir = c.querySelector("[data-seguir]");
+      const marcar = () => {
+        const e = st.espacio && espacio(st.espacio);
+        elegido.innerHTML = e ? `<p class="ficha-clave"><b>${esc(e.clave)}</b><span>${esc(e.zona)}</span></p><p class="insignias"><span class="paq" style="--c:${P.color}">${esc(P.nombre)}</span><span class="estado pub">Libre</span></p>`
+          : `<p class="tenue">Aún no eliges un espacio.</p>`;
+        seguir.disabled = !e;
+      };
+      const dibujar = montarCroquis(c.querySelector(".cq-caja"), {
+        filtro: st.paquete, sel: st.espacio, estado: (e) => (ocupados[e.id] ? "ocupado" : "libre"), nombre: (e) => (ocupados[e.id] && ocupados[e.id] !== "Ocupado" ? ocupados[e.id] : ""),
+      }, (id) => {
+        const e = espacio(id);
+        if (e.tipo !== st.paquete) return aviso(`${e.clave} es ${PAQUETES[e.tipo].nombre}. Para elegirlo, regresa y cambia el tipo de espacio.`, "malo");
+        if (ocupados[id]) return aviso(`${e.clave} ya está ocupado.`, "malo");
+        st.espacio = id; dibujar(id); marcar();
+      });
+      marcar();
+      c.querySelector("[data-atras]").onclick = () => { st.paso = 1; pintarPaso(); };
+      c.querySelector("[data-recomendar]").onclick = () => { st.espacio = null; st.paso = 3; pintarPaso(); };
+      seguir.onclick = () => { st.paso = 3; pintarPaso(); };
+    } else {
+      const P = PAQUETES[st.paquete], e = st.espacio && espacio(st.espacio);
+      c.innerHTML = `<section class="bloque"><h3>Enviar la solicitud</h3>${pasos()}
+        <div class="resumen-sol" style="--c:${P.color}"><p><span class="paq">${esc(P.nombre)}</span></p>
+          <p>${e ? `Espacio <b>${esc(e.clave)}</b> · ${esc(e.zona)}` : "Que los organizadores te recomienden uno"}</p><p class="nota">Para ${esc(m.nombre)}</p></div>
+        <form class="forma">
+          <label class="campo"><span>Mensaje para los organizadores (opcional)</span><textarea name="mensaje" rows="4" maxlength="1000" placeholder="Qué te gustaría presentar, fechas, dudas.">${esc(st.mensaje)}</textarea></label>
+          <label class="acepto"><input type="checkbox" name="terminos" ${st.acepto ? "checked" : ""}><span>${esc(TERMINOS)}</span></label>
+          <p class="error" hidden></p>
+          <div class="fila"><button type="button" class="btn sec" data-atras>Atrás</button><button class="btn" type="submit">Enviar solicitud</button></div>
+        </form></section>`;
+      const f = c.querySelector("form"), err = f.querySelector(".error");
+      f.mensaje.oninput = () => (st.mensaje = f.mensaje.value);
+      f.terminos.onchange = () => (st.acepto = f.terminos.checked);
+      c.querySelector("[data-atras]").onclick = () => { st.paso = 2; pintarPaso(); };
+      f.onsubmit = async (ev) => {
+        ev.preventDefault(); err.hidden = true;
+        if (!f.terminos.checked) { err.textContent = "Para enviar la solicitud acepta que los organizadores la revisen y te contacten."; err.hidden = false; return; }
+        const b = f.querySelector("[type=submit]"); b.disabled = true;
+        try {
+          await api("wellness/panel/solicitudes", { marca: m.id, paquete: st.paquete, ...(st.espacio ? { espacio: st.espacio } : {}), mensaje: f.mensaje.value.trim(), terminos: true });
+          c.innerHTML = `<section class="bloque centro listo"><h3>Solicitud enviada</h3><p>Recibimos tu solicitud. Te avisamos en tu buzón de la isla y por correo.</p>
+            <p><a class="btn" href="#marca=${esc(encodeURIComponent(m.id))}&t=espacio" data-ver>Ver mi solicitud</a></p></section>`;
+          c.querySelector("[data-ver]").onclick = (x) => { x.preventDefault(); vistaMarca(m.id, "espacio"); };
+          refrescarYo();
+        } catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; b.disabled = false; }
+      };
+    }
+    c.querySelector("[data-salir]")?.addEventListener("click", () => vistaMarca(m.id, "espacio"));
+    c.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }
+  pintarPaso();
 }
 
 // ---------- la verificación de edad de la isla, con rutas desde aquí ----------

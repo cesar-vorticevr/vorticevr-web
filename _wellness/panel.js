@@ -38,8 +38,15 @@ async function migrar(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS wc_ev_marca ON wc_ev (marca, at)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS wc_ev_at ON wc_ev (at)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS wc_ev_user ON wc_ev (user_id, marca)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_marcas (id TEXT PRIMARY KEY, nombre TEXT NOT NULL, giro TEXT, categoria TEXT, data TEXT, por TEXT, at INTEGER, actualizado INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_miembros (marca TEXT NOT NULL, email TEXT NOT NULL, rol TEXT NOT NULL, por TEXT, at INTEGER, PRIMARY KEY (marca, email))"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS wc_miembros_email ON wc_miembros (email)"),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS wc_solicitudes (id INTEGER PRIMARY KEY AUTOINCREMENT, marca TEXT NOT NULL, paquete TEXT, espacio TEXT, mensaje TEXT, email TEXT, user_id INTEGER,
+      at INTEGER, estado TEXT DEFAULT 'pendiente', terminos INTEGER, resuelto_por TEXT, resuelto_at INTEGER, nota TEXT)`),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wc_contactos (espacio TEXT NOT NULL, user_id INTEGER NOT NULL, primera INTEGER, ultima INTEGER, veces INTEGER DEFAULT 1, producto TEXT, origen TEXT, PRIMARY KEY (espacio, user_id))"),
   ]);
+  // el espacio guarda qué marca registrada lo ocupa (13 dic 2026: catálogo de marcas)
+  try { await env.DB.prepare("ALTER TABLE wc_espacios ADD COLUMN marca TEXT").run(); } catch {}
   listo = true;
 }
 
@@ -48,6 +55,18 @@ const txt = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "
 const largo = (v, n) => String(v ?? "").replace(/\r/g, "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, n);
 const url = (v) => { const s = String(v || "").trim(); return /^\/api\/wellness\/archivo\/[\w-]+\/[\w.-]+$/.test(s) || /^https:\/\/[^\s"'<>]+$/.test(s) ? s.slice(0, 500) : ""; };
 const COLOR = /^#[0-9a-f]{6}$/i;
+// paquetes de espacio (WEED/wbs/js/espacios.js) y el tipo de cada espacio
+const PAQ = new Set(["basico", "pro", "terraza", "gran"]);
+const TIPO = { sal: "basico", aroma: "basico", pulso: "basico", sueno: "basico", agua: "basico", hoja: "basico", fruta: "basico", eco: "basico", brisa: "basico", libro: "basico", fibra: "basico", semilla: "basico",
+  huerto: "pro", rueda: "pro", telar: "pro", tropico: "pro", copal: "pro", hamaca: "pro",
+  bosque: "terraza", yoga: "terraza", raiz: "terraza", miel: "terraza", barro: "terraza", lino: "terraza", paso: "terraza", cacao: "terraza", selva: "gran", luna: "gran", mar: "gran", maiz: "gran" };
+const NOMBRE_PAQ = { basico: "Local de galería", pro: "Local Pro", terraza: "Pabellón con terraza", gran: "Gran pabellón de 3 pisos" };
+const slug = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "marca";
+function limpiarMarca(b = {}) {
+  const c = b.data || {};
+  return { nombre: txt(b.nombre, 60), giro: txt(b.giro, 80), categoria: txt(b.categoria, 40),
+    data: { descripcion: largo(c.descripcion, 1500), logo: url(c.logo), web: txt(c.web, 120), instagram: txt(c.instagram, 60), correo: txt(c.correo, 120).toLowerCase(), whatsapp: txt(c.whatsapp, 30), pais: txt(c.pais, 60), ciudad: txt(c.ciudad, 60), color: COLOR.test(c.color || "") ? c.color.toLowerCase() : "" } };
+}
 const ARREGLOS = new Set(["tienda", "videos", "doble", "medios"]);
 export function limpiarContenido(d = {}) {
   const o = {};
@@ -74,7 +93,7 @@ export function limpiarContenido(d = {}) {
 }
 
 export async function panelApi(request, env, ctx, url_, path, me, h) {
-  if (!/^\/api\/wellness\/(marcas|archivo|eventos|contacto|panel)(\/|$)/.test(path)) return null;
+  if (!/^\/api\/wellness\/(marcas|espacios|archivo|eventos|contacto|panel)(\/|$)/.test(path)) return null;
   const { json, limit, isAdmin } = h, M = request.method;
   await migrar(env);
   let m;
@@ -88,6 +107,13 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     const espacios = {}; let v = 0;
     for (const r of results) { try { espacios[r.espacio] = JSON.parse(r.data); v = Math.max(v, r.at || 0); } catch {} }
     return new Response(JSON.stringify({ espacios, v }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
+  }
+  // ---------- público: qué espacios están ocupados (página «Expón tu marca», Aurora) ----------
+  if (path === "/api/wellness/espacios" && M === "GET") {
+    const { results } = await env.DB.prepare("SELECT e.espacio, e.activo, e.marca, e.data FROM wc_espacios e WHERE e.marca IS NOT NULL OR e.activo = 1").all();
+    const ocupados = {};
+    for (const r of results) { let d = {}; try { d = JSON.parse(r.data || "{}"); } catch {} ocupados[r.espacio] = r.activo ? d.nombre || "Ocupado" : "Ocupado"; }
+    return new Response(JSON.stringify({ ocupados }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=30" } });
   }
   // ---------- público: los archivos de las marcas (R2), con Range para los videos ----------
   if ((m = path.match(/^\/api\/wellness\/archivo\/([\w-]+)\/([\w.-]+)$/)) && (M === "GET" || M === "HEAD")) {
@@ -146,8 +172,34 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   const rolEn = async (esp) => {
     if (adminSummit) return "summit";
     const r = await env.DB.prepare("SELECT rol FROM wc_equipo WHERE espacio = ? AND email = ?").bind(esp, email).first();
+    if (r) return r.rol;
+    const q = await env.DB.prepare("SELECT m.rol FROM wc_espacios e JOIN wc_miembros m ON m.marca = e.marca WHERE e.espacio = ? AND m.email = ?").bind(esp, email).first();
+    return q ? q.rol : null;
+  };
+  const rolMarca = async (id) => {
+    if (adminSummit) return "summit";
+    const r = await env.DB.prepare("SELECT rol FROM wc_miembros WHERE marca = ? AND email = ?").bind(id, email).first();
     return r ? r.rol : null;
   };
+  // el equipo de un espacio: el de su marca registrada (wc_miembros) o, si no tiene, el asignado a mano (wc_equipo)
+  const equipoDe = async (esp) => {
+    const e = await env.DB.prepare("SELECT marca FROM wc_espacios WHERE espacio = ?").bind(esp).first();
+    return e?.marca ? { t: "wc_miembros", k: "marca", v: e.marca } : { t: "wc_equipo", k: "espacio", v: esp };
+  };
+  const admins = async () => { const { results } = await env.DB.prepare("SELECT email FROM wc_admins").all(); return [...new Set([...duenos(), ...results.map((r) => r.email)])]; };
+  // un mensaje en el buzón del Summit con esa cuenta (lado "v": lo manda la cuenta; "b": lo mandan los organizadores)
+  const alBuzon = async (userId, lado, body) => {
+    try {
+      const now = Date.now();
+      await env.DB.prepare("INSERT OR IGNORE INTO wc_hilos (buzon, user_id, created) VALUES ('summit', ?, ?)").bind(userId, now).run();
+      const t = await env.DB.prepare("SELECT id FROM wc_hilos WHERE buzon = 'summit' AND user_id = ?").bind(userId).first();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO wc_msgs (hilo, lado, autor, body, at) VALUES (?, ?, ?, ?, ?)").bind(t.id, lado, me.id, body.slice(0, 2000), now),
+        env.DB.prepare(`UPDATE wc_hilos SET last_at = ?, last_lado = ?, last_text = ?, ${lado === "v" ? "v_read" : "b_read"} = ? WHERE id = ?`).bind(now, lado, body.slice(0, 200), now, t.id),
+      ]);
+    } catch (x) { console.error("alBuzon", x); }
+  };
+  const correoA = async (para, asunto, html) => { try { if (h.sendMail) for (const p of [].concat(para)) await h.sendMail(env, p, asunto, html); } catch {} };
   const anotar = (esp, accion, detalle) => env.DB.prepare("INSERT INTO wc_bitacora (at, user_id, email, espacio, accion, detalle) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(Date.now(), me.id, email, esp || null, accion, detalle ? JSON.stringify(detalle) : null).run();
   const leerEspacio = async (esp) => {
@@ -164,9 +216,20 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
 
   // quién soy y qué administro
   if (sub === "/yo" && M === "GET") {
-    const { results } = adminSummit ? { results: [] } : await env.DB.prepare("SELECT q.espacio, q.rol, e.data FROM wc_equipo q LEFT JOIN wc_espacios e ON e.espacio = q.espacio WHERE q.email = ? ORDER BY q.espacio").bind(email).all();
     const nombre = (d) => { try { return JSON.parse(d || "{}").nombre || ""; } catch { return ""; } };
-    return json({ yo: { id: me.id, email, name: me.name || me.handle || "" }, summit: dueno ? "dueno" : adminSummit ? "admin" : null, espacios: results.map((r) => ({ id: r.espacio, rol: r.rol, nombre: nombre(r.data) })) });
+    const { results: ma } = await env.DB.prepare(`SELECT k.id, k.nombre, k.giro, k.categoria, k.data, m.rol, (SELECT espacio FROM wc_espacios WHERE marca = k.id LIMIT 1) AS espacio
+      FROM wc_miembros m JOIN wc_marcas k ON k.id = m.marca WHERE m.email = ? ORDER BY k.nombre`).bind(email).all();
+    let espacios = [];
+    if (!adminSummit) {
+      const { results } = await env.DB.prepare(`SELECT q.espacio, q.rol, e.data FROM wc_equipo q LEFT JOIN wc_espacios e ON e.espacio = q.espacio WHERE q.email = ?
+        UNION SELECT e.espacio, m.rol, e.data FROM wc_espacios e JOIN wc_miembros m ON m.marca = e.marca WHERE m.email = ?`).bind(email, email).all();
+      const vistos = new Set(); espacios = results.filter((r) => !vistos.has(r.espacio) && vistos.add(r.espacio)).map((r) => ({ id: r.espacio, rol: r.rol, nombre: nombre(r.data) }));
+    }
+    const { results: so } = ma.length ? await env.DB.prepare(`SELECT id, marca, paquete, espacio, estado, at, nota FROM wc_solicitudes WHERE marca IN (${ma.map(() => "?").join(",")}) ORDER BY id DESC LIMIT 50`).bind(...ma.map((x) => x.id)).all() : { results: [] };
+    const pend = adminSummit ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM wc_solicitudes WHERE estado = 'pendiente'").first()).n : 0;
+    return json({ yo: { id: me.id, email, name: me.name || me.handle || "" }, summit: dueno ? "dueno" : adminSummit ? "admin" : null, espacios,
+      marcas: ma.map((r) => { let d = {}; try { d = JSON.parse(r.data || "{}"); } catch {} return { id: r.id, nombre: r.nombre, giro: r.giro, categoria: r.categoria, logo: d.logo || "", rol: r.rol, espacio: r.espacio }; }),
+      solicitudes: so, pendientes: pend });
   }
 
   // ---- admins del Summit (solo admins; al dueño no se le quita) ----
@@ -192,17 +255,200 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     }
   }
 
+  // ---- asignar un espacio a una marca registrada: su equipo pasa a ser el de la marca ----
+  async function asignarMarca(esp, marcaId) {
+    const k = await env.DB.prepare("SELECT * FROM wc_marcas WHERE id = ?").bind(marcaId).first();
+    if (!k) return { error: "Esa marca no está en el catálogo." };
+    const ocupa = await env.DB.prepare("SELECT espacio FROM wc_espacios WHERE espacio = ? AND marca IS NOT NULL AND marca != ?").bind(esp, marcaId).first();
+    if (ocupa) return { error: "Ese espacio ya lo tiene otra marca. Libéralo primero." };
+    const otro = await env.DB.prepare("SELECT espacio FROM wc_espacios WHERE marca = ? AND espacio != ?").bind(marcaId, esp).first();
+    if (otro) return { error: "Esa marca ya tiene otro espacio. Libéralo primero." };
+    const antes = await leerEspacio(esp); let d = {}; try { d = JSON.parse(k.data || "{}"); } catch {}
+    const nueva = !antes || (await env.DB.prepare("SELECT marca FROM wc_espacios WHERE espacio = ?").bind(esp).first())?.marca !== marcaId;
+    // si es una marca nueva para el espacio, empieza con sus datos del catálogo (lo de ejemplo se ve hasta que suba lo suyo)
+    const base = nueva ? {} : antes.data;
+    const data = { ...base, nombre: base.nombre || k.nombre, ...(k.giro && !base.giro ? { giro: k.giro } : {}), ...(d.logo && !base.logo ? { logo: d.logo } : {}), ...(d.color && !base.color ? { color: d.color } : {}),
+      ...(!base.contacto && (d.correo || d.whatsapp || d.web || d.instagram) ? { contacto: { correo: d.correo || "", whatsapp: d.whatsapp || "", web: d.web || "", instagram: d.instagram || "" } } : {}) };
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR REPLACE INTO wc_espacios (espacio, data, activo, at, por, marca) VALUES (?, ?, 1, ?, ?, ?)").bind(esp, JSON.stringify(data), Date.now(), email, marcaId),
+      env.DB.prepare("DELETE FROM wc_equipo WHERE espacio = ?").bind(esp),
+    ]);
+    await anotar(esp, "espacio_asignar", { marca: marcaId, nombre: k.nombre, antes: antes?.data || null });
+    return { ok: true };
+  }
+
+  // ---- catálogo de marcas registradas (13 dic 2026, César: "una persona puede registrar su marca desde su usuario y esa se puede
+  // compartir con otros usuarios y es la que se pondría en el stand") ----
+  if (sub === "/marcas" && M === "GET") {
+    const q = adminSummit ? env.DB.prepare(`SELECT k.*, (SELECT COUNT(*) FROM wc_miembros WHERE marca = k.id) AS miembros, (SELECT espacio FROM wc_espacios WHERE marca = k.id LIMIT 1) AS espacio,
+        (SELECT estado || ':' || COALESCE(paquete, '') || ':' || COALESCE(espacio, '') FROM wc_solicitudes WHERE marca = k.id ORDER BY id DESC LIMIT 1) AS solicitud FROM wc_marcas k ORDER BY k.at DESC`)
+      : env.DB.prepare(`SELECT k.*, m.rol, (SELECT COUNT(*) FROM wc_miembros WHERE marca = k.id) AS miembros, (SELECT espacio FROM wc_espacios WHERE marca = k.id LIMIT 1) AS espacio
+        FROM wc_marcas k JOIN wc_miembros m ON m.marca = k.id AND m.email = ? ORDER BY k.nombre`).bind(email);
+    const { results } = await q.all();
+    return json({ marcas: results.map((r) => { let d = {}; try { d = JSON.parse(r.data || "{}"); } catch {} const [est, paq, sesp] = (r.solicitud || "").split(":");
+      return { id: r.id, nombre: r.nombre, giro: r.giro, categoria: r.categoria, data: d, por: r.por, at: r.at, actualizado: r.actualizado, miembros: r.miembros, espacio: r.espacio, rol: r.rol || (adminSummit ? "summit" : null),
+        solicitud: r.solicitud ? { estado: est, paquete: paq || null, espacio: sesp || null } : null }; }) });
+  }
+  if (sub === "/marcas" && M === "POST") {
+    if (!(await limit(env, "wcmar:" + me.id, 10, 86400e3))) return json({ error: "Ya registraste varias marcas hoy. Intenta mañana." }, 429);
+    const b = limpiarMarca(await request.json().catch(() => ({})));
+    if (!b.nombre) return json({ error: "Escribe el nombre de la marca." }, 400);
+    let id = slug(b.nombre), n = 1;
+    while (ESPACIOS.has(id) || (await env.DB.prepare("SELECT 1 FROM wc_marcas WHERE id = ?").bind(id).first())) id = `${slug(b.nombre).slice(0, 36)}-${++n}`;
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO wc_marcas (id, nombre, giro, categoria, data, por, at, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, b.nombre, b.giro, b.categoria, JSON.stringify(b.data), email, now, now),
+      env.DB.prepare("INSERT INTO wc_miembros (marca, email, rol, por, at) VALUES (?, ?, 'admin', ?, ?)").bind(id, email, email, now),
+    ]);
+    await anotar(null, "marca_registrar", { marca: id, nombre: b.nombre });
+    return json({ ok: true, id });
+  }
+  if ((m = sub.match(/^\/marcas\/([\w-]+)(\/.*)?$/))) {
+    const id = m[1], resto = m[2] || "", rol = await rolMarca(id);
+    const k = await env.DB.prepare("SELECT * FROM wc_marcas WHERE id = ?").bind(id).first();
+    if (!k) return json({ error: "Esa marca no existe." }, 404);
+    if (!rol) return json({ error: "No eres parte de esta marca." }, 403);
+    const puedeAdmin = rol === "summit" || rol === "admin";
+    if (resto === "" && M === "GET") {
+      const { results: mi } = await env.DB.prepare("SELECT email, rol, por, at FROM wc_miembros WHERE marca = ? ORDER BY at").bind(id).all();
+      const { results: so } = await env.DB.prepare("SELECT * FROM wc_solicitudes WHERE marca = ? ORDER BY id DESC").bind(id).all();
+      const es = await env.DB.prepare("SELECT espacio, activo FROM wc_espacios WHERE marca = ?").bind(id).first();
+      let d = {}; try { d = JSON.parse(k.data || "{}"); } catch {}
+      return json({ marca: { id, nombre: k.nombre, giro: k.giro, categoria: k.categoria, data: d, por: k.por, at: k.at, actualizado: k.actualizado }, rol, miembros: await conCuenta(mi), solicitudes: so, espacio: es?.espacio || null });
+    }
+    if (resto === "" && M === "POST") {
+      const b = limpiarMarca(await request.json().catch(() => ({})));
+      if (!b.nombre) return json({ error: "Escribe el nombre de la marca." }, 400);
+      let antes = {}; try { antes = JSON.parse(k.data || "{}"); } catch {}
+      await env.DB.prepare("UPDATE wc_marcas SET nombre = ?, giro = ?, categoria = ?, data = ?, actualizado = ? WHERE id = ?").bind(b.nombre, b.giro, b.categoria, JSON.stringify(b.data), Date.now(), id).run();
+      await anotar(null, "marca_editar", { marca: id, antes: { nombre: k.nombre, giro: k.giro, categoria: k.categoria, ...antes }, despues: { nombre: b.nombre, giro: b.giro, categoria: b.categoria, ...b.data } });
+      return json({ ok: true });
+    }
+    // el logo de la marca (catálogo): mismo almacenamiento que los espacios, en wbs/m-<marca>/
+    if (resto === "/archivo" && M === "POST") {
+      if (!env.MEDIA) return json({ error: "El almacenamiento no está disponible." }, 500);
+      if (!(await limit(env, "wcarch:" + me.id, 200, 3600e3))) return json({ error: "Demasiados archivos seguidos. Espera un rato." }, 429);
+      const tipo = (request.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
+      const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[tipo];
+      if (!ext) return json({ error: "Sube una imagen JPG, PNG o WebP." }, 400);
+      const n = +(request.headers.get("Content-Length") || 0);
+      if (!n || n > MAX_IMG) return json({ error: "La imagen pesa más de 8 MB." }, 413);
+      const nombre = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      await env.MEDIA.put(`wbs/m-${id}/${nombre}`, request.body, { httpMetadata: { contentType: tipo } });
+      return json({ ok: true, url: `/api/wellness/archivo/m-${id}/${nombre}` });
+    }
+    if (resto === "/miembros") {
+      if (!puedeAdmin) return json({ error: "Solo los administradores de la marca manejan su equipo." }, 403);
+      const b = await request.json().catch(() => ({})), e = correo(b.email);
+      if (!CORREO.test(e)) return json({ error: "Escribe un correo válido." }, 400);
+      if (M === "POST") {
+        const r = b.rol === "admin" ? "admin" : "editor";
+        const antes = await env.DB.prepare("SELECT rol FROM wc_miembros WHERE marca = ? AND email = ?").bind(id, e).first();
+        await env.DB.prepare("INSERT OR REPLACE INTO wc_miembros (marca, email, rol, por, at) VALUES (?, ?, ?, ?, ?)").bind(id, e, r, email, Date.now()).run();
+        await anotar(null, antes ? "miembro_rol" : "miembro_agregar", { marca: id, email: e, rol: r, antes: antes?.rol || null });
+        return json({ ok: true });
+      }
+      if (M === "DELETE") {
+        if (e === email && rol !== "summit") {
+          const { results } = await env.DB.prepare("SELECT email FROM wc_miembros WHERE marca = ? AND rol = 'admin'").bind(id).all();
+          if (results.length <= 1) return json({ error: "Eres el único administrador de la marca: agrega a otro antes de salirte." }, 400);
+        }
+        const r = await env.DB.prepare("DELETE FROM wc_miembros WHERE marca = ? AND email = ?").bind(id, e).run();
+        if (r.meta?.changes) await anotar(null, "miembro_quitar", { marca: id, email: e });
+        return json({ ok: true });
+      }
+    }
+    return json({ error: "No existe" }, 404);
+  }
+
+  // ---- solicitudes de espacio: la marca la hace desde la plataforma, el Summit la aprueba y le asigna el stand ----
+  if (sub === "/solicitudes" && M === "GET") {
+    const base = `SELECT s.*, k.nombre AS marca_nombre, k.giro AS marca_giro, u.name AS user_name FROM wc_solicitudes s LEFT JOIN wc_marcas k ON k.id = s.marca LEFT JOIN users u ON u.id = s.user_id`;
+    const { results } = adminSummit ? await env.DB.prepare(`${base} ORDER BY s.estado = 'pendiente' DESC, s.id DESC LIMIT 500`).all()
+      : await env.DB.prepare(`${base} WHERE s.marca IN (SELECT marca FROM wc_miembros WHERE email = ?) ORDER BY s.id DESC LIMIT 100`).bind(email).all();
+    return json({ solicitudes: results });
+  }
+  if (sub === "/solicitudes" && M === "POST") {
+    if (!(await limit(env, "wcsol:" + me.id, 10, 86400e3))) return json({ error: "Ya enviaste varias solicitudes hoy." }, 429);
+    const b = await request.json().catch(() => ({})), id = String(b.marca || ""), paquete = String(b.paquete || ""), espa = b.espacio ? String(b.espacio) : null;
+    const rol = await rolMarca(id);
+    if (rol !== "admin" && rol !== "summit") return json({ error: "Solo un administrador de la marca puede solicitar un espacio." }, 403);
+    const k = await env.DB.prepare("SELECT nombre FROM wc_marcas WHERE id = ?").bind(id).first();
+    if (!k) return json({ error: "Esa marca no existe." }, 404);
+    if (!PAQ.has(paquete)) return json({ error: "Elige el tipo de espacio." }, 400);
+    if (espa && (!ESPACIOS.has(espa) || TIPO[espa] !== paquete)) return json({ error: "Ese espacio no es de ese tipo." }, 400);
+    if (!b.terminos) return json({ error: "Para enviar la solicitud acepta los términos." }, 400);
+    if (await env.DB.prepare("SELECT 1 FROM wc_solicitudes WHERE marca = ? AND estado = 'pendiente'").bind(id).first()) return json({ error: "Esta marca ya tiene una solicitud pendiente. Espera la respuesta o cancélala." }, 400);
+    const mensaje = largo(b.mensaje, 1000), now = Date.now();
+    const r = await env.DB.prepare("INSERT INTO wc_solicitudes (marca, paquete, espacio, mensaje, email, user_id, at, estado, terminos) VALUES (?, ?, ?, ?, ?, ?, ?, 'pendiente', ?)").bind(id, paquete, espa, mensaje, email, me.id, now, now).run();
+    const sid = r.meta?.last_row_id;
+    await anotar(espa, "solicitud_nueva", { solicitud: sid, marca: id, paquete, espacio: espa });
+    const texto = `Solicitud de espacio\nMarca: ${k.nombre}\nTipo: ${NOMBRE_PAQ[paquete]}${espa ? `\nEspacio que le interesa: ${espa}` : ""}${mensaje ? `\n\n${mensaje}` : ""}`;
+    await alBuzon(me.id, "v", texto);
+    await correoA(await admins(), `Solicitud de espacio: ${k.nombre}`, `<p><b>${k.nombre}</b> solicita un <b>${NOMBRE_PAQ[paquete]}</b>${espa ? ` (espacio ${espa})` : ""} en el Wellness Business Summit.</p>${mensaje ? `<p>${mensaje.replace(/[<>&]/g, "")}</p>` : ""}<p>Revísala en https://vorticevr.mx/wbs/panel/#t=solicitudes</p>`);
+    return json({ ok: true, id: sid });
+  }
+  if ((m = sub.match(/^\/solicitudes\/(\d+)\/(resolver|cancelar)$/)) && M === "POST") {
+    const so = await env.DB.prepare("SELECT s.*, k.nombre AS marca_nombre FROM wc_solicitudes s LEFT JOIN wc_marcas k ON k.id = s.marca WHERE s.id = ?").bind(+m[1]).first();
+    if (!so) return json({ error: "Esa solicitud no existe." }, 404);
+    if (so.estado !== "pendiente") return json({ error: "Esa solicitud ya se resolvió." }, 400);
+    const b = await request.json().catch(() => ({})), now = Date.now();
+    if (m[2] === "cancelar") {
+      const rol = await rolMarca(so.marca); if (rol !== "admin" && rol !== "summit") return json({ error: "Solo un administrador de la marca." }, 403);
+      await env.DB.prepare("UPDATE wc_solicitudes SET estado = 'cancelada', resuelto_por = ?, resuelto_at = ? WHERE id = ?").bind(email, now, so.id).run();
+      await anotar(so.espacio, "solicitud_cancelar", { solicitud: so.id, marca: so.marca });
+      return json({ ok: true });
+    }
+    if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
+    const estado = b.estado === "aprobada" ? "aprobada" : "rechazada", nota = largo(b.nota, 1000);
+    let espa = null;
+    if (estado === "aprobada") {
+      espa = String(b.espacio || so.espacio || "");
+      if (!ESPACIOS.has(espa)) return json({ error: "Elige el espacio que le vas a asignar." }, 400);
+      const r = await asignarMarca(espa, so.marca); if (r.error) return json(r, 400);
+    }
+    await env.DB.prepare("UPDATE wc_solicitudes SET estado = ?, espacio = COALESCE(?, espacio), resuelto_por = ?, resuelto_at = ?, nota = ? WHERE id = ?").bind(estado, espa, email, now, nota, so.id).run();
+    await anotar(espa || so.espacio, estado === "aprobada" ? "solicitud_aprobar" : "solicitud_rechazar", { solicitud: so.id, marca: so.marca, espacio: espa, nota });
+    const msj = estado === "aprobada"
+      ? `¡Tu solicitud fue aprobada! ${so.marca_nombre} ya tiene su ${NOMBRE_PAQ[TIPO[espa]]} (espacio ${espa}). Entra al panel para subir tu contenido: https://vorticevr.mx/wbs/panel/${nota ? `\n\n${nota}` : ""}`
+      : `Revisamos tu solicitud de espacio para ${so.marca_nombre} y por ahora no la pudimos aprobar.${nota ? `\n\n${nota}` : ""}`;
+    if (so.user_id) await alBuzon(so.user_id, "b", msj);
+    if (so.email) await correoA(so.email, estado === "aprobada" ? `Tu espacio en el Wellness Business Summit` : `Tu solicitud en el Wellness Business Summit`, `<p>${msj.replace(/[<>&]/g, "").replace(/\n/g, "<br>")}</p>`);
+    return json({ ok: true });
+  }
+
+  // ---- catálogo de usuarios registrados al Summit (con su tarjeta) ----
+  if (sub === "/usuarios" && M === "GET") {
+    if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
+    const { results } = await env.DB.prepare(`SELECT t.user_id, t.data, t.permiso, t.rol, t.at, u.email, u.name, u.handle,
+        (SELECT GROUP_CONCAT(marca) FROM wc_miembros WHERE email = u.email) AS marcas,
+        (SELECT MAX(at) FROM wc_ev WHERE user_id = t.user_id) AS ultima, (SELECT COUNT(DISTINCT dia) FROM wc_ev WHERE user_id = t.user_id) AS dias
+      FROM wc_tarjetas t JOIN users u ON u.id = t.user_id ORDER BY t.at DESC LIMIT 5000`).all();
+    const lista = results.map((r) => { let d = {}; try { d = JSON.parse(r.data); } catch {}
+      return { id: r.user_id, email: r.email, cuenta: r.name || r.handle || "", nombre: d.nombre || "", whatsapp: d.whatsapp || "", pais: d.pais || "", empresa: d.empresa || "", cargo: d.cargo || "", perfil: d.perfil || "",
+        interes: d.interes || (r.rol === "marca" ? "marca" : "visitar"), permiso: !!r.permiso, registro: r.at, ultima: r.ultima || null, dias: r.dias || 0, marcas: r.marcas ? r.marcas.split(",") : [] }; });
+    if (url_.searchParams.get("csv")) {
+      await anotar(null, "usuarios_descargar", { n: lista.length });
+      const f = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`, fecha = (t) => (t ? new Date(t - MX).toISOString().slice(0, 16).replace("T", " ") : "");
+      const csv = "\ufeff" + ["nombre,correo,whatsapp,pais,empresa,cargo,perfil,interes,comparte,marcas,dias,registro,ultima_visita", ...lista.map((u) => [u.nombre || u.cuenta, u.email, u.whatsapp, u.pais, u.empresa, u.cargo, u.perfil, u.interes, u.permiso ? "sí" : "no", u.marcas.join(" | "), u.dias, fecha(u.registro), fecha(u.ultima)].map(f).join(","))].join("\r\n");
+      return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="usuarios-wbs.csv"', "Cache-Control": "no-store" } });
+    }
+    return json({ usuarios: lista });
+  }
+
+
   // ---- todos los espacios (solo admins del Summit) ----
   if (sub === "/espacios" && M === "GET") {
     if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
     const [{ results: esp }, { results: eq }] = await Promise.all([
-      env.DB.prepare("SELECT espacio, data, activo, at, por FROM wc_espacios").all(),
-      env.DB.prepare("SELECT espacio, email, rol, por, at FROM wc_equipo ORDER BY at").all(),
+      env.DB.prepare("SELECT e.espacio, e.data, e.activo, e.at, e.por, e.marca, k.nombre AS marca_nombre FROM wc_espacios e LEFT JOIN wc_marcas k ON k.id = e.marca").all(),
+      env.DB.prepare(`SELECT espacio, email, rol, por, at FROM wc_equipo UNION ALL
+        SELECT e.espacio, m.email, m.rol, m.por, m.at FROM wc_miembros m JOIN wc_espacios e ON e.marca = m.marca ORDER BY at`).all(),
     ]);
     const equipo = await conCuenta(eq);
     const out = [...ESPACIOS].map((id) => {
       const r = esp.find((x) => x.espacio === id); let d = {}; try { d = r ? JSON.parse(r.data) : {}; } catch {}
-      return { id, asignado: !!r, activo: !!r?.activo, nombre: d.nombre || "", at: r?.at || null, por: r?.por || null, equipo: equipo.filter((x) => x.espacio === id) };
+      return { id, tipo: TIPO[id], asignado: !!(r && (r.marca || equipo.some((x) => x.espacio === id))), activo: !!r?.activo, nombre: d.nombre || "", marca: r?.marca || null, marcaNombre: r?.marca_nombre || null, at: r?.at || null, por: r?.por || null, equipo: equipo.filter((x) => x.espacio === id) };
     });
     return json({ espacios: out });
   }
@@ -218,7 +464,9 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     // asignar el espacio a una marca (admins del Summit): nombre y el correo de quien lo va a administrar
     if (resto === "/asignar" && M === "POST") {
       if (rol !== "summit") return json({ error: "Solo administradores del Summit." }, 403);
-      const b = await request.json().catch(() => ({})), e = correo(b.email), nombre = txt(b.nombre, 60);
+      const b = await request.json().catch(() => ({}));
+      if (b.marca) { const r = await asignarMarca(esp, String(b.marca)); return json(r.error ? r : { ok: true }, r.error ? 400 : 200); }
+      const e = correo(b.email), nombre = txt(b.nombre, 60);
       if (!nombre) return json({ error: "Escribe el nombre de la marca." }, 400);
       if (!CORREO.test(e)) return json({ error: "Escribe el correo de quien va a administrar el espacio." }, 400);
       const antes = await leerEspacio(esp);
@@ -228,6 +476,14 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
         env.DB.prepare("INSERT OR REPLACE INTO wc_equipo (espacio, email, rol, por, at) VALUES (?, ?, 'admin', ?, ?)").bind(esp, e, email, Date.now()),
       ]);
       await anotar(esp, "espacio_asignar", { nombre, email: e, antes: antes?.data || null });
+      return json({ ok: true });
+    }
+    // liberar el espacio: queda sin marca y la isla vuelve a mostrar lo de ejemplo (lo de antes queda en la bitácora)
+    if (resto === "/liberar" && M === "POST") {
+      if (rol !== "summit") return json({ error: "Solo administradores del Summit." }, 403);
+      const antes = await env.DB.prepare("SELECT data, marca FROM wc_espacios WHERE espacio = ?").bind(esp).first();
+      await env.DB.batch([env.DB.prepare("DELETE FROM wc_espacios WHERE espacio = ?").bind(esp), env.DB.prepare("DELETE FROM wc_equipo WHERE espacio = ?").bind(esp)]);
+      await anotar(esp, "espacio_liberar", { marca: antes?.marca || null, antes: antes?.data ? JSON.parse(antes.data) : null });
       return json({ ok: true });
     }
     // prender o apagar lo publicado (apagado: la isla vuelve a mostrar lo de ejemplo)
@@ -272,28 +528,30 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
       await anotar(esp, "archivo", { url: u, tipo, bytes: n, campo: txt(url_.searchParams.get("campo"), 40) || null });
       return json({ ok: true, url: u });
     }
-    // el equipo del espacio
+    // el equipo del espacio: el de su marca registrada o el asignado a mano
     if (resto === "/equipo") {
+      const T = await equipoDe(esp);
       if (M === "GET") {
-        const { results } = await env.DB.prepare("SELECT email, rol, por, at FROM wc_equipo WHERE espacio = ? ORDER BY at").bind(esp).all();
-        return json({ equipo: await conCuenta(results), puedeAdmin });
+        const { results } = await env.DB.prepare(`SELECT email, rol, por, at FROM ${T.t} WHERE ${T.k} = ? ORDER BY at`).bind(T.v).all();
+        const mk = T.t === "wc_miembros" ? await env.DB.prepare("SELECT nombre FROM wc_marcas WHERE id = ?").bind(T.v).first() : null;
+        return json({ equipo: await conCuenta(results), puedeAdmin, marca: T.t === "wc_miembros" ? T.v : null, marcaNombre: mk?.nombre || null });
       }
       if (!puedeAdmin) return json({ error: "Solo los administradores del espacio manejan el equipo." }, 403);
       const b = await request.json().catch(() => ({})), e = correo(b.email);
       if (!CORREO.test(e)) return json({ error: "Escribe un correo válido." }, 400);
       if (M === "POST") {
         const r = b.rol === "admin" ? "admin" : "editor";
-        const antes = await env.DB.prepare("SELECT rol FROM wc_equipo WHERE espacio = ? AND email = ?").bind(esp, e).first();
-        await env.DB.prepare("INSERT OR REPLACE INTO wc_equipo (espacio, email, rol, por, at) VALUES (?, ?, ?, ?, ?)").bind(esp, e, r, email, Date.now()).run();
-        await anotar(esp, antes ? "equipo_rol" : "equipo_agregar", { email: e, rol: r, antes: antes?.rol || null });
+        const antes = await env.DB.prepare(`SELECT rol FROM ${T.t} WHERE ${T.k} = ? AND email = ?`).bind(T.v, e).first();
+        await env.DB.prepare(`INSERT OR REPLACE INTO ${T.t} (${T.k}, email, rol, por, at) VALUES (?, ?, ?, ?, ?)`).bind(T.v, e, r, email, Date.now()).run();
+        await anotar(esp, antes ? "equipo_rol" : "equipo_agregar", { email: e, rol: r, antes: antes?.rol || null, marca: T.t === "wc_miembros" ? T.v : undefined });
         return json({ ok: true });
       }
       if (M === "DELETE") {
         if (e === email && rol !== "summit") {
-          const { results } = await env.DB.prepare("SELECT email FROM wc_equipo WHERE espacio = ? AND rol = 'admin'").bind(esp).all();
-          if (results.length <= 1) return json({ error: "Eres el único administrador del espacio: agrega a otro antes de salirte." }, 400);
+          const { results } = await env.DB.prepare(`SELECT email FROM ${T.t} WHERE ${T.k} = ? AND rol = 'admin'`).bind(T.v).all();
+          if (results.length <= 1) return json({ error: "Eres el único administrador: agrega a otro antes de salirte." }, 400);
         }
-        const r = await env.DB.prepare("DELETE FROM wc_equipo WHERE espacio = ? AND email = ?").bind(esp, e).run();
+        const r = await env.DB.prepare(`DELETE FROM ${T.t} WHERE ${T.k} = ? AND email = ?`).bind(T.v, e).run();
         if (r.meta?.changes) await anotar(esp, "equipo_quitar", { email: e });
         return json({ ok: true });
       }

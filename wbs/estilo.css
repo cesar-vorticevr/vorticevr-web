@@ -843,6 +843,15 @@ input, textarea, select { font-size: max(16px, 1em); }
 @media (prefers-reduced-motion: reduce) { .bv-caja { animation: none; } }
 .bv-caja { margin-block: auto; }
 .tj-campos label > span small { font-weight: 400; color: var(--suave); margin-left: 4px; }
+/* ¿Tienes o representas una marca? (13 dic 2026: una cuenta por persona) */
+.tj-interes { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; }
+.tj-interes legend { font-weight: 600; margin-bottom: 6px; }
+.tj-interes label { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: 14px; border: 1px solid rgba(154, 116, 38, .28); cursor: pointer; transition: border-color .2s, background .2s; }
+.tj-interes label:has(input:checked) { border-color: #9a7426; background: rgba(232, 204, 138, .16); }
+.tj-interes input { margin-top: 3px; accent-color: #9a7426; }
+.tj-interes span { display: grid; gap: 2px; }
+.tj-interes small { color: var(--suave); font-size: .84rem; font-weight: 400; }
+a.bv-op { text-decoration: none; }
 
 /* Verificación de edad del Summit (js/edad.js): encima de todo, como la bienvenida */
 .edad { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse 80% 60% at 50% 35%, #2f4a3a 0%, #1f2e26 60%, #17231d 100%); color: #f4ecdf; transition: opacity .5s; }
@@ -934,3 +943,15 @@ input, textarea, select { font-size: max(16px, 1em); }
 .ir-marcas button.pro { border-color: rgba(201, 162, 90, .75); }
 .pisos .pisos-abrir { min-width: 0; background: none; border: 0; box-shadow: none; }
 .hud-mini .ir { font-size: 0; }
+/* Aurora presenta los espacios (13 dic 2026): tipos de espacio, lo que incluye y a dónde ir; sin precios */
+.anf-paq { display: grid; gap: 8px; margin: 10px 0 4px; }
+@media (min-width: 560px) { .anf-paq { grid-template-columns: 1fr 1fr; } }
+.anf-paq button { display: grid; gap: 2px; text-align: left; padding: 11px 13px; border-radius: 14px; background: #fff; border: 1px solid #e3d3f2; border-left: 4px solid var(--c, #c9a25a); }
+.anf-paq button b { font-family: Cinzel, serif; font-size: .92rem; color: #3b2a12; }
+.anf-paq button small { color: #6a5d70; font-size: .84rem; }
+.anf-paq button i { font-style: normal; font-size: .78rem; color: #8a6a32; font-weight: 600; }
+.anf-incluye { padding-left: 18px; margin: 6px 0; } .anf-incluye li { margin: 5px 0; line-height: 1.45; }
+.anf-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.anf-acciones > * { padding: 9px 14px; border-radius: 999px; font-weight: 600; font-size: .9rem; text-decoration: none; background: #fff; border: 1px solid #c9a25a; color: #6b4e17; }
+.anf-acciones > [data-ver-paq] { background: linear-gradient(180deg, #ecd08f, #c9a25a); color: #1f2e26; border-color: transparent; }
+.anf-pie { font-size: .88rem; } .anf-pie a { color: #7a4fa0; }

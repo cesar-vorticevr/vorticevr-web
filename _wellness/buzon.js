@@ -127,7 +127,9 @@ export async function buzonApi(request, env, ctx, url, path, me, h) {
     if (!d.correo && !d.whatsapp) return json({ error: "Deja al menos tu correo o tu WhatsApp." }, 400);
     if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) return json({ error: "Revisa tu correo." }, 400);
     if (d.whatsapp && d.whatsapp.replace(/\D/g, "").length < 10) return json({ error: "Revisa tu WhatsApp (10 dígitos o más)." }, 400);
-    const rol = b.rol === "marca" ? "marca" : "visitante";
+    // ¿tiene o representa una marca? (13 dic 2026: una cuenta por persona; ya no se elige visitante o marca al entrar)
+    d.interes = ["visitar", "marca", "exponer"].includes(b.interes) ? b.interes : b.rol === "marca" ? "marca" : "visitar";
+    const rol = d.interes === "visitar" ? "visitante" : "marca";
     await env.DB.prepare("INSERT OR REPLACE INTO wc_tarjetas (user_id, data, permiso, rol, at) VALUES (?, ?, ?, ?, ?)").bind(me.id, JSON.stringify(d), b.permiso ? 1 : 0, rol, Date.now()).run();
     return json({ ok: true, tarjeta: { ...d, permiso: !!b.permiso, rol } });
   }

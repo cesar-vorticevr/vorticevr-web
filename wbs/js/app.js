@@ -25,6 +25,7 @@ import { crearBuzon, api, sesion } from "./buzon.js";
 import { crearChat } from "./chat.js";
 import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bienvenida.js";
 import { crearVR } from "./vr.js";
+import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe } from "./espacios.js";
 const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -754,6 +755,7 @@ var trasPersonaje = null;
 function despuesRecepcion(r) {
   if (r?.ir) { const m = MARCAS.find((x) => x.id === r.ir), d = m && puertaDe(m); if (d) transportar(d); }
   else if (r?.pedir) buzon.escribirA("summit");
+  else if (r?.aurora === "exponer") llevarConAurora();
 }
 function elegirPersonaje(primera) {
   const caja = modal(`<h2>${primera ? "¿Con quién recorres el Summit?" : "Cambiar personaje"}</h2>
@@ -1084,7 +1086,13 @@ function elementoMicro(caja, m, sec, sel, pts, cartel) {
   caja.scrollTop = 0;
 }
 // enlace directo al micrositio (…/wbs/#marca=<id>): se abre encima de la pantalla de carga, sin esperar al mundo
-function abrirHash() { const id = (location.hash.match(/marca=([\w-]+)/) || [])[1], m = id && MARCAS.find((x) => x.id === id); if (m) micrositio(m); }
+function abrirHash() {
+  const h = location.hash, id = (h.match(/marca=([\w-]+)/) || [])[1], m = id && MARCAS.find((x) => x.id === id); if (m) micrositio(m);
+  // enlaces de la página «Expón tu marca»: ver un espacio en la isla, Aurora que te los presenta, el buzón de los organizadores
+  const e = (h.match(/espacio=([\w-]+)/) || [])[1]; if (e) cuandoEntre(() => verEspacio(e));
+  if (/aurora=exponer/.test(h)) cuandoEntre(() => llevarConAurora());
+  if (/buzon=summit/.test(h)) cuandoEntre(() => buzon.escribirA("summit"));
+}
 addEventListener("hashchange", abrirHash); setTimeout(abrirHash, 0);
 const locales3D = (m) => mundo.locales?.find((L) => L.m === m) || null;
 
@@ -1236,6 +1244,7 @@ const PREGUNTAS = [
   ["¿Cómo me muevo?", () => `<p>${tactil ? "Usa el <b>joystick</b> de abajo a la izquierda o <b>toca el suelo</b> a donde quieras ir. Arrastra con el dedo para girar la vista." : "Camina con <b>WASD</b> o las <b>flechas</b>, o haz clic en el suelo. <b>Shift</b> para correr y arrastra para girar la vista."} Si tocas un local o una pantalla, caminas hasta ahí.</p>`],
   ["¿Qué hay hoy?", () => htmlHoy()],
   ["¿Qué es el milagro de las 4:20?", () => `<p>A las 4:20 de la tarde y de la madrugada el árbol de la vida florece en luz, llegan mariposas monarca de luz y todos en la isla se elevan un momento. Dura minuto y medio.</p>`],
+  ["Quiero exponer mi marca", () => htmlExponer()],
   ["Escribir a los organizadores", () => { setTimeout(() => buzon.escribirA("summit"), 0); return "<p>Te abro el buzón de los organizadores…</p>"; }],
   ["¿A dónde puedo ir?", () => `<p>Toca un lugar y te llevo:</p>${botonesDestino()}`],
 ];
@@ -1246,8 +1255,62 @@ function hablarAurora(i = -1) {
     <div class="anf-globo">${resp}</div>
     <div class="anf-chips">${PREGUNTAS.map(([q], k) => `<button data-q="${k}" class="${k === i ? "activa" : ""}">${q}</button>`).join("")}</div></div>`);
   caja.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => hablarAurora(+b.dataset.q)));
-  conDestinos(caja); enlazarHoy(caja);
+  conDestinos(caja); enlazarHoy(caja); enlazarExponer(caja);
 }
+// ---------- Aurora vende los espacios (13 dic 2026, César: "quizás Aurora te pueda hacer el acompañamiento... vendiéndote los espacios
+// y diciendo todo lo que incluye"). Sin precios: manda a la solicitud o a los organizadores. Paquetes y espacios en js/espacios.js ----------
+let ocupados = null;
+async function espaciosOcupados() {
+  if (ocupados) return ocupados;
+  try { const r = await fetch(new URL("../api/wellness/espacios", location.href)); ocupados = r.ok ? (await r.json()).ocupados || {} : {}; } catch { ocupados = {}; }
+  return ocupados;
+}
+espaciosOcupados();
+const libresDe = (tipo) => ESPACIOS.filter((e) => e.tipo === tipo && !(ocupados || {})[e.id]);
+function htmlExponer(tipo = null) {
+  const P = tipo && PAQUETES[tipo];
+  if (!P) return `<p>¡Qué gusto! Te cuento cómo funciona: con tu cuenta registras tu marca, compartes el acceso con tu equipo y solicitas el espacio que te interese. Los organizadores revisan tu solicitud, te contactan con la propuesta y te asignan tu stand.</p>
+    <p>Hay cuatro tipos de espacio. ¿Cuál te cuento?</p>
+    <div class="anf-paq">${ORDEN_PAQUETES.map((k) => { const p = PAQUETES[k], n = libresDe(k).length;
+      return `<button data-paq="${k}" style="--c:${p.color}"><b>${p.nombre}</b><small>${esc(p.lema)}</small><i>${p.cotizacion ? "Patrocinador principal" : n ? `${n} disponibles` : "Sin lugares por ahora"}</i></button>`; }).join("")}</div>
+    <p class="anf-pie"><a href="../exponer/" target="_blank" rel="noopener">Ver el croquis con todos los espacios</a></p>`;
+  const n = libresDe(tipo).length;
+  return `<p><b>${P.nombre}</b> · <i>${esc(P.lema)}</i></p><p>${esc(P.resumen)}</p>
+    <ul class="anf-incluye">${P.incluye.map(([t, d]) => `<li><b>${esc(t)}</b> ${esc(d)}</li>`).join("")}</ul>
+    <p>${P.cotizacion ? "Es el espacio del patrocinador principal: lo platicamos contigo." : n ? `Hay ${n} disponibles. El costo depende del espacio y del tiempo; te lo comparten los organizadores al revisar tu solicitud.` : "Por ahora están todos ocupados, pero puedes dejar tu solicitud y te avisamos."}</p>
+    <div class="anf-acciones">
+      <button data-ver-paq="${tipo}">Llévame a ver uno</button>
+      <a href="../exponer/#${tipo}" target="_blank" rel="noopener">Ver los espacios libres</a>
+      <a href="../panel/#solicitar=" target="_blank" rel="noopener" data-solicitar>Solicitar un espacio</a>
+      <button data-paq="">Otros espacios</button>
+    </div>`;
+}
+function enlazarExponer(caja) {
+  $$("[data-paq]", caja).forEach((b) => (b.onclick = () => { metricas.clic("aurora_paquete", null, b.dataset.paq); auroraExponer(b.dataset.paq || null); }));
+  $$("[data-ver-paq]", caja).forEach((b) => (b.onclick = () => { metricas.clic("aurora_ver", null, b.dataset.verPaq); verEspacio(ejemploDe(b.dataset.verPaq), true); }));
+  $$("[data-solicitar]", caja).forEach((a) => (a.onclick = () => metricas.clic("aurora_solicitar")));
+}
+function auroraExponer(tipo) {
+  const i = PREGUNTAS.findIndex(([q]) => q === "Quiero exponer mi marca");
+  hablarAurora(i); const g = $(".anf-globo"); if (g) { g.innerHTML = htmlExponer(tipo); enlazarExponer(g.parentElement); }
+}
+// uno libre de ese tipo (o cualquiera, si no hay) para ir a verlo
+const ejemploDe = (tipo) => { const l = libresDe(tipo), t = ESPACIOS.filter((e) => e.tipo === tipo); return (l[Math.floor(Math.random() * l.length)] || t[0])?.id; };
+// te lleva a la puerta del espacio y te dice qué es, con botón para que Aurora te cuente lo que incluye
+function verEspacio(id, conAurora = false) {
+  const e = espacioDe(id), m = e && MARCAS.find((x) => x.id === id), d = m && puertaDe(m);
+  if (!d) return;
+  const P = PAQUETES[e.tipo], libre = !(ocupados || {})[id];
+  transportar({ ...d, aviso: `${P.nombre} · ${e.zona}${libre ? " · disponible" : ""}` });
+  setTimeout(() => notificar({ titulo: conAurora ? `Aurora: este es un ${P.nombre.toLowerCase()}` : `${P.nombre} · ${e.clave}`,
+    texto: `${e.zona}. ${libre ? "Está disponible: lo que ves es contenido de ejemplo." : "Este ya tiene marca."}`,
+    boton: "Lo que incluye", fn: () => auroraExponer(e.tipo) }), 1400);
+}
+// desde la bienvenida o el enlace #aurora=exponer: Aurora te presenta los espacios
+function llevarConAurora() { metricas.clic("aurora_exponer"); auroraExponer(null); }
+// espera a que termine la carga y la bienvenida (si no, la ventana se encima)
+function cuandoEntre(fn) { const t = setInterval(() => { if (!document.querySelector("#bienvenida, .registro, #modal-caja .personajes") && $("#cargando")?.classList.contains("fuera")) { clearInterval(t); setTimeout(fn, 600); } }, 400); }
+
 // lo de hoy (hora de México): lo que está en vivo o lo que sigue, en grande, y la tabla del día; botón a toda la agenda
 // ---------- Mi agenda (11 dic 2026, César: "que también puedas agendar eventos... y que te salga una notificación arriba") ----------
 // Agendas un evento desde la agenda, Aurora, las anfitrionas o la página de la marca; te avisa arriba 10 minutos antes y cuando

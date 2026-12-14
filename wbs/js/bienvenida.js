@@ -9,6 +9,8 @@ import { campoPass } from "./ojo.js";
 
 const LLAVE = "wcb-bienvenida";   // { email, rol }: esta cuenta ya pasó la bienvenida en este navegador
 export const PERFILES = ["Visitante", "Founder o emprendedor", "Inversionista", "Marca wellness", "Hospitality", "Longevidad y biohacking", "Belleza", "Medios", "Otro"];
+// 13 dic 2026 (César): una cuenta por persona; ya no se elige visitante o marca al entrar, la tarjeta pregunta esto
+export const INTERESES = [["visitar", "No, vengo a recorrer", "Pláticas, música, marcas y encuentros."], ["marca", "Sí, tengo o represento una marca", "Entra a tu stand o registra tu marca."], ["exponer", "Me interesa exponer", "Conoce los espacios y lo que incluye cada uno."]];
 const PAISES = ["México", "Estados Unidos", "Canadá", "España", "Colombia", "Argentina", "Chile", "Perú", "Guatemala", "Costa Rica", "Brasil", "Otro"];
 const SELLO = new URL("../modelos/locales/texturas/wbs-sello.png", import.meta.url).href;
 
@@ -25,6 +27,9 @@ export function camposTarjeta(t, cuenta) {
     <label><span>País</span><input name="pais" list="tj-paises" autocomplete="country-name" placeholder="México" value="${v("pais")}"></label>
     <label><span>Empresa <small>opcional</small></span><input name="empresa" autocomplete="organization" value="${v("empresa")}"></label>
     <label><span>Cargo <small>opcional</small></span><input name="cargo" autocomplete="organization-title" value="${v("cargo")}"></label>
+    <fieldset class="tj-interes ancho"><legend>¿Tienes o representas una marca?</legend>
+      ${INTERESES.map(([k, tt, dd]) => `<label><input type="radio" name="interes" value="${k}"${(t?.interes || "visitar") === k ? " checked" : ""}><span><b>${tt}</b><small>${dd}</small></span></label>`).join("")}
+    </fieldset>
     <label class="ancho"><span>Me describe mejor</span><select name="perfil">${PERFILES.map((p) => `<option${(t?.perfil || "Visitante") === p ? " selected" : ""}>${p}</option>`).join("")}</select></label>
     <datalist id="tj-paises">${PAISES.map((p) => `<option value="${p}">`).join("")}</datalist>
     <label class="check ancho"><input type="checkbox" name="permiso"${!t || t.permiso ? " checked" : ""}><span>Acepto que las marcas cuyos locales visite o cuyo contacto abra en el Wellness Business Summit reciban mi tarjeta, según el <a href="../privacidad/" target="_blank" rel="noopener">aviso de privacidad</a>. Lo puedo quitar cuando quiera en Mis datos.</span></label>
@@ -32,7 +37,7 @@ export function camposTarjeta(t, cuenta) {
 }
 export function leerTarjeta(form) {
   const d = Object.fromEntries(new FormData(form)), s = (k) => String(d[k] || "").trim();
-  const t = { nombre: s("nombre"), correo: s("correo"), whatsapp: s("whatsapp"), pais: s("pais"), empresa: s("empresa"), cargo: s("cargo"), perfil: s("perfil") || "Visitante", permiso: !!d.permiso };
+  const t = { nombre: s("nombre"), correo: s("correo"), whatsapp: s("whatsapp"), pais: s("pais"), empresa: s("empresa"), cargo: s("cargo"), perfil: s("perfil") || "Visitante", permiso: !!d.permiso, interes: ["marca", "exponer"].includes(d.interes) ? d.interes : "visitar" };
   if (!t.nombre) return { error: "Escribe tu nombre." };
   if (!t.correo && !t.whatsapp) return { error: "Deja al menos tu correo o tu WhatsApp." };
   if (t.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.correo)) return { error: "Revisa tu correo." };
@@ -41,7 +46,7 @@ export function leerTarjeta(form) {
 }
 // guarda con la cuenta (si hay sesión) y en el navegador
 export async function guardarTarjeta(t, rol) {
-  const local = { ...t, rol: rol || t.rol || "visitante", fecha: new Date().toISOString() };
+  const local = { ...t, rol: rol || (t.interes && t.interes !== "visitar" ? "marca" : t.rol) || "visitante", fecha: new Date().toISOString() };
   if (sesion()) await api("wellness/buzon/tarjeta", { ...local });
   localStorage.setItem("wcb-tarjeta", JSON.stringify(local));
   return local;
@@ -58,13 +63,13 @@ export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
 
   // 1) ¿cómo entras?
   function inicio() {
-    pintar(`${cab("Un encuentro de bienestar, negocios y experiencias. ¿Cómo entras hoy?")}
+    pintar(`${cab("Un encuentro de bienestar, negocios y experiencias.")}
       <div class="bv-ops">
-        <button class="bv-op" data-rol="visitante"><b>Soy visitante</b><span>Recorre el Summit, ve las pláticas en vivo y conoce a las marcas.</span></button>
-        <button class="bv-op" data-rol="marca"><b>Soy marca expositora</b><span>Tu espacio, tus pantallas, los contactos que recibes y tus métricas.</span></button>
+        <button class="bv-op" data-m="crear"><b>Crear mi cuenta</b><span>Es gratis y la usas en todos los mundos de Vórtice VR.</span></button>
+        <button class="bv-op" data-m="entrar"><b>Ya tengo cuenta</b><span>Entra con tu correo de Vórtice VR.</span></button>
       </div>
-      <p class="bv-nota">Para entrar necesitas tu cuenta de Vórtice VR. Es gratis y la usas en todos los mundos.</p>`);
-    capa.querySelectorAll("[data-rol]").forEach((b) => (b.onclick = () => { rol = b.dataset.rol; metricas?.clic("bienvenida_" + rol); sesion() ? tarjeta() : cuentaPaso("crear"); }));
+      <p class="bv-nota">Una cuenta por persona: con ella recorres el Summit y, si tienes una marca, la registras y la administras con tu equipo.</p>`);
+    capa.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { metricas?.clic("bienvenida_" + b.dataset.m); cuentaPaso(b.dataset.m); }));
   }
 
   // 2) la cuenta de Vórtice VR
@@ -114,42 +119,43 @@ export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
     try { const r = await api("wellness/buzon/tarjeta"); cuenta = r.cuenta; t = r.tarjeta; }
     catch (x) { if (x.status === 401) return cuentaPaso("entrar"); t = leerLocal("wcb-tarjeta"); cuenta = sesion()?.user || null; }
     if (!t) t = leerLocal("wcb-tarjeta");
-    if (rol === "marca" && t && !t.perfil) t = { ...t, perfil: "Marca wellness" };
-    if (rol === "marca" && !t) t = { perfil: "Marca wellness" };
     const quien = sesion()?.user;
     pintar(`${cab()}${pasos(2)}<h2>Tu tarjeta</h2>
       <p class="bv-texto">La llenas una sola vez. Es lo que reciben las marcas que te interesen para contactarte después.</p>
       <form class="bv-form tj">${camposTarjeta(t, cuenta)}<p class="bv-error" role="alert" hidden></p>
-        <button class="bv-btn" type="submit">${rol === "marca" ? "Guardar y seguir" : "Guardar y entrar"}</button></form>
+        <button class="bv-btn" type="submit">Guardar y seguir</button></form>
       ${quien ? `<p class="bv-quien">Entraste como <b>${escH(quien.name || quien.handle || quien.email)}</b> · <button data-otra>Usar otra cuenta</button></p>` : ""}
       <button class="bv-atras" data-atras>Regresar</button>`);
-    atras(inicio);
+    atras(sesion() ? null : inicio); if (sesion()) capa.querySelector("[data-atras]")?.remove();
     const otra = capa.querySelector("[data-otra]"); if (otra) otra.onclick = () => { localStorage.removeItem(SES); localStorage.removeItem(LLAVE); cuentaPaso("entrar"); };
     const f = capa.querySelector("form"), err = capa.querySelector(".bv-error");
     f.onsubmit = async (e) => {
       e.preventDefault(); err.hidden = true;
       const r = leerTarjeta(f); if (r.error) { err.textContent = r.error; err.hidden = false; return; }
       const b = f.querySelector("[type=submit]"); b.disabled = true;
-      try { await guardarTarjeta(r.t, rol); metricas?.clic("tarjeta_registro"); rol === "marca" ? marca() : terminar(); }
+      rol = r.t.interes === "visitar" ? "visitante" : "marca";
+      try { await guardarTarjeta(r.t, rol); metricas?.clic("tarjeta_registro"); metricas?.clic("interes_" + r.t.interes); rol === "marca" ? marca(r.t.interes) : terminar(); }
       catch (x) { err.textContent = x.message; err.hidden = false; b.disabled = false; }
     };
   }
 
-  // 4) marca: su espacio (el panel del expositor y la página de espacios vienen después)
-  async function marca() {
-    pintar(`${cab()}${pasos(3)}<p class="bv-texto">Buscando tu espacio…</p>`);
+  // 4) tiene una marca o le interesa exponer: su stand, registrar la marca y solicitar un espacio (en el panel), o conocer los espacios
+  async function marca(interes = "marca") {
+    pintar(`${cab()}${pasos(3)}<p class="bv-texto">Buscando tus marcas…</p>`);
     let mias = [], admin = false;
-    // un admin contesta el Summit y todas las marcas sin dueño: esas no son «suyas»
-    try { const q = await api("wellness/buzon/yo"); admin = !!q.admin; mias = admin ? [] : q.buzones.filter((x) => x !== "summit"); } catch {}
-    const lista = mias.map((id) => MARCAS.find((m) => m.id === id)).filter(Boolean);
-    pintar(`${cab()}${pasos(3)}<h2>${lista.length ? "Tu espacio en el Summit" : "Todavía no tienes un espacio"}</h2>
-      ${lista.length ? `<div class="bv-ops">${lista.map((m) => `<button class="bv-op" data-ir="${escH(m.id)}" style="--c:${escH(m.color)}"><b>${escH(m.nombre)}</b><span>Entrar directo a la puerta de tu local.</span></button>`).join("")}</div>`
-        : `<p class="bv-texto">${admin ? "Entras como organizador: contestas el buzón del Summit y el de las marcas sin dueño." : "Pronto verás aquí los espacios disponibles y lo que incluye cada uno. Mientras, pide el tuyo a los organizadores y recorre el Summit."}</p>
-        ${admin ? "" : `<div class="bv-ops"><button class="bv-op" data-pedir><b>Solicitar un espacio</b><span>Les escribes a los organizadores desde el buzón.</span></button></div>`}`}
+    try { const q = await api("wellness/panel/yo"); admin = !!q.summit; mias = (q.espacios || []).map((e) => MARCAS.find((m) => m.id === e.id)).filter(Boolean); } catch {}
+    const ops = (b) => `<div class="bv-ops">${b}</div>`;
+    pintar(`${cab()}${pasos(3)}<h2>${mias.length ? "Tu stand en el Summit" : interes === "exponer" ? "Expón tu marca en el Summit" : "Tu marca en el Summit"}</h2>
+      ${mias.length ? ops(mias.map((m) => `<button class="bv-op" data-ir="${escH(m.id)}" style="--c:${escH(m.color)}"><b>${escH(m.nombre)}</b><span>Entrar directo a la puerta de tu stand.</span></button>`).join(""))
+        : `<p class="bv-texto">${admin ? "Entras como organizador del Summit." : "Registra tu marca desde tu cuenta, comparte el acceso con tu equipo y solicita el espacio que te interese. Los organizadores revisan tu solicitud y te asignan tu stand."}</p>`}
+      ${ops(`<button class="bv-op" data-aurora><b>Conocer los espacios con Aurora</b><span>Te acompaña a verlos en la isla y te cuenta todo lo que incluye cada uno.</span></button>
+        <a class="bv-op" href="../exponer/" target="_blank" rel="noopener"><b>Ver los espacios y lo que incluyen</b><span>El croquis de la isla, por categoría, con los que están libres.</span></a>
+        <a class="bv-op" href="../panel/${mias.length ? "" : "#t=marcas"}" target="_blank" rel="noopener"><b>${mias.length ? "Administrar mi stand" : "Registrar mi marca y solicitar un espacio"}</b><span>${mias.length ? "Tu contenido, tu equipo, tus contactos e informes." : "Desde el panel del Summit, con tu misma cuenta."}</span></a>`)}
       <button class="bv-btn sec" data-recorrer>Entrar a recorrer</button><button class="bv-atras" data-atras>Regresar</button>`);
     atras(tarjeta);
     capa.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => terminar({ ir: b.dataset.ir })));
-    const p = capa.querySelector("[data-pedir]"); if (p) p.onclick = () => terminar({ pedir: true });
+    capa.querySelector("[data-aurora]").onclick = () => { metricas?.clic("bienvenida_aurora"); terminar({ aurora: "exponer" }); };
+    capa.querySelectorAll("a.bv-op").forEach((a) => (a.onclick = () => metricas?.clic("bienvenida_" + (a.href.includes("exponer") ? "espacios" : "panel"))));
     capa.querySelector("[data-recorrer]").onclick = () => terminar();
   }
 
@@ -164,7 +170,7 @@ export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
     const s = sesion(), b = leerLocal(LLAVE), t = leerLocal("wcb-tarjeta");
     if (dev || (s && b && b.email && b.email === s.user?.email && t)) { rol = b?.rol || "visitante"; listo({ rol, yaEstaba: true }); return hecho; }
     document.body.appendChild(capa);
-    if (s && b && b.rol) { rol = b.rol; tarjeta(); } else inicio();
+    if (s) { rol = b?.rol || null; tarjeta(); } else inicio();
     return hecho;
   }
   return { iniciar, hecho, rol: () => rol };

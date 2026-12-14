@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Expón tu marca · Wellness Business Summit</title>
+<meta name="description" content="Espacios para marcas en el Wellness Business Summit, un encuentro de bienestar y negocios dentro de Vórtice VR: croquis de la isla, categorías de locales y lo que incluye cada uno. Solicita tu espacio.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f2a20">
+<meta property="og:title" content="Expón tu marca en el Wellness Business Summit">
+<meta property="og:description" content="Un encuentro de bienestar y negocios dentro de Vórtice VR. Conoce los espacios y solicita el tuyo.">
+<meta property="og:image" content="../modelos/locales/texturas/wbs-sello.png">
+<link rel="icon" href="../modelos/locales/texturas/wbs-sello.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="exponer.css">
+</head>
+<body>
+  <a class="saltar" href="#espacios">Ir a los espacios</a>
+  <header class="cab">
+    <a class="cab-marca" href="#inicio" aria-label="Wellness Business Summit, inicio">
+      <img src="../modelos/locales/texturas/wbs-sello.png" alt="" width="42" height="42">
+      <span><b>Wellness Business Summit</b><small>Espacios para marcas</small></span>
+    </a>
+    <nav class="cab-nav" aria-label="Secciones">
+      <a href="#espacios">Croquis</a>
+      <a href="#categorias">Categorías</a>
+      <a href="#contacto">Contacto</a>
+    </nav>
+    <a class="btn fino" href="../panel/#solicitar=">Solicitar</a>
+  </header>
+
+  <main>
+    <!-- 1. Portada -->
+    <section class="hero" id="inicio" aria-labelledby="hero-t">
+      <div class="hero-brillo" aria-hidden="true"></div>
+      <img class="hero-sello" src="../modelos/locales/texturas/wbs-sello.png" alt="Sello del Wellness Business Summit" width="148" height="148">
+      <p class="hero-pre">Powered by Vórtice VR</p>
+      <h1 id="hero-t">Expón tu marca en el Wellness Business Summit</h1>
+      <p class="hero-sub">Un encuentro de bienestar y negocios dentro de Vórtice VR, que se visita desde el celular, la computadora y el visor de realidad virtual.</p>
+      <div class="hero-btns">
+        <a class="btn grande" href="#espacios">Ver los espacios</a>
+        <a class="btn grande claro" href="../panel/#solicitar=">Solicitar un espacio</a>
+      </div>
+      <a class="hero-isla" href="../">Recorrer la isla</a>
+      <div class="filete" aria-hidden="true"><i></i></div>
+    </section>
+
+    <!-- 2. Por qué exponer -->
+    <section class="seccion" id="por-que" aria-labelledby="pq-t">
+      <header class="sec-cab">
+        <p class="sec-pre">Por qué exponer</p>
+        <h2 id="pq-t">Tu marca, abierta al mundo todos los días</h2>
+      </header>
+      <ul class="valores">
+        <li><span class="num" aria-hidden="true">I</span><h3>Tu stand abierto siempre</h3><p>La isla no cierra: tu local recibe visitas de día y de noche, desde cualquier país.</p></li>
+        <li><span class="num" aria-hidden="true">II</span><h3>Contactos reales</h3><p>La gente entra, ve tus videos y tus productos y te deja su tarjeta, siempre con su permiso.</p></li>
+        <li><span class="num" aria-hidden="true">III</span><h3>Informes claros</h3><p>Quién entró, cuánto tiempo se quedó, qué le interesó y qué porcentaje de la gente del Summit visitó tu stand.</p></li>
+        <li><span class="num" aria-hidden="true">IV</span><h3>Presentaciones en la agenda</h3><p>Tus charlas y demostraciones aparecen en la agenda del Summit y en las pantallas de la isla.</p></li>
+        <li><span class="num" aria-hidden="true">V</span><h3>Página de tu marca</h3><p>Catálogo, videos, galería y contacto, con un enlace directo para compartir en tus redes.</p></li>
+        <li><span class="num" aria-hidden="true">VI</span><h3>Sin viajes ni montaje</h3><p>Tu equipo administra todo desde un panel y los cambios se publican al instante.</p></li>
+      </ul>
+    </section>
+
+    <!-- 3. Croquis -->
+    <section class="seccion" id="espacios" aria-labelledby="esp-t">
+      <header class="sec-cab">
+        <p class="sec-pre">Croquis de la isla</p>
+        <h2 id="esp-t">Elige dónde quieres estar</h2>
+        <p class="sec-sub">Toca un espacio para ver qué incluye. Filtra por categoría para encontrar el que buscas.</p>
+      </header>
+      <div class="chips" id="chips" role="group" aria-label="Filtrar por categoría"></div>
+      <div class="mapa-zona">
+        <div class="mapa-caja">
+          <div id="mapa" class="mapa"></div>
+          <ul class="leyenda" aria-label="Leyenda">
+            <li><i class="lib" aria-hidden="true"></i>Disponible</li>
+            <li><i class="ocu" aria-hidden="true"></i>Ocupado</li>
+            <li class="nota">N ↑ norte arriba · llegada por el muelle del sur</li>
+          </ul>
+        </div>
+        <aside class="detalle" id="detalle" aria-labelledby="det-t" tabindex="-1">
+          <div class="det-vacio" id="det-vacio">
+            <img src="../modelos/locales/texturas/wbs-sello.png" alt="" width="64" height="64">
+            <p>Toca un espacio del croquis para conocer su categoría, su ubicación y todo lo que incluye.</p>
+          </div>
+          <div class="det-contenido" id="det-contenido" hidden></div>
+        </aside>
+      </div>
+      <div class="velo" id="velo" hidden></div>
+
+      <details class="lista-esp">
+        <summary>Ver todos los espacios en lista</summary>
+        <div id="lista"></div>
+      </details>
+    </section>
+
+    <!-- 4. Categorías -->
+    <section class="seccion" id="categorias" aria-labelledby="cat-t">
+      <header class="sec-cab">
+        <p class="sec-pre">Categorías</p>
+        <h2 id="cat-t">Lo que incluye cada espacio</h2>
+        <p class="sec-sub">Todos incluyen la página de tu marca, contactos e informes. El costo depende del espacio y del tiempo; te lo compartimos al revisar tu solicitud.</p>
+      </header>
+      <div class="categorias" id="lista-cat"></div>
+    </section>
+
+    <!-- 5. Cómo funciona -->
+    <section class="seccion" id="como" aria-labelledby="como-t">
+      <header class="sec-cab">
+        <p class="sec-pre">Cómo funciona</p>
+        <h2 id="como-t">De tu solicitud a tu stand abierto</h2>
+      </header>
+      <ol class="pasos">
+        <li><h3>Crea tu cuenta de Vórtice VR</h3><p>Una por persona, con tu correo.</p></li>
+        <li><h3>Registra tu marca</h3><p>Y comparte el acceso con tu equipo.</p></li>
+        <li><h3>Elige tu espacio</h3><p>Escoge el que te interesa y envía tu solicitud desde la plataforma.</p></li>
+        <li><h3>Te contactamos</h3><p>Los organizadores revisan tu solicitud y te comparten la propuesta.</p></li>
+        <li><h3>Abre tu stand</h3><p>Al aceptarla te asignan tu espacio y subes tu contenido desde el panel: se publica al instante.</p></li>
+      </ol>
+    </section>
+
+    <!-- 6. Contacto -->
+    <section class="seccion contacto" id="contacto" aria-labelledby="cto-t">
+      <div class="cto-caja">
+        <p class="sec-pre">Contacto</p>
+        <h2 id="cto-t">¿Tienes dudas? Platícalas con nosotros</h2>
+        <p class="sec-sub">Te ayudamos a elegir el espacio que mejor va con tu marca.</p>
+        <div class="cto-btns">
+          <a class="btn grande" href="../panel/#solicitar=">Solicitar un espacio</a>
+          <a class="btn grande claro" href="../#buzon=summit">Escribir a los organizadores</a>
+          <a class="btn grande claro" href="../#aurora=exponer">Pregúntale a Aurora en la isla</a>
+        </div>
+        <p class="letra-chica">Los espacios se asignan por solicitud. El Wellness Business Summit es un evento de Vórtice VR.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <img src="../modelos/locales/texturas/wbs-sello.png" alt="" width="56" height="56">
+    <b>Wellness Business Summit</b>
+    <small>Powered by Vórtice VR</small>
+  </footer>
+
+  <script src="../js/edad.js"></script>
+  <script type="module" src="exponer.js"></script>
+</body>
+</html>
