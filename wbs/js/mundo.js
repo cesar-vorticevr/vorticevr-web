@@ -1278,9 +1278,10 @@ vec4 pasto(sampler2D m, vec2 uv) {
     caja(tw + 0.5, 0.05, 0.08, matOro, 0, ty - th / 2 - 0.2, zp + 0.17, o); caja(tw + 0.5, 0.05, 0.08, matOro, 0, ty + th / 2 + 0.2, zp + 0.17, o);
     caja(tw + 0.08, th + 0.08, 0.04, C.oscuro, 0, ty, zp + 0.17, o);
     { const pt = pantalla(g, tw, 0, ty, zp + 0.2, { L, variante: 2, nombre: "Pantalla de la terraza", nota: L.i * 3 + 2, exterior: true }); pt.terraza = true; L.pantallas.push(pt); }
-    { const r = 0.55, aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 10, 40), matOro); aro.position.set(0, top + 0.1, zp + 0.06); g.add(aro);
-      const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 40), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(0, top + 0.1, zp + 0.02); g.add(disco);
-      logoCirculo(g, im, r - 0.07, 0, top + 0.1, zp + 0.09, 0); }
+    // (14 dic 2026, César: el logo se veía tapado a la mitad) el medallón completo, apoyado sobre el filete de oro del muro
+    { const r = 0.55, yc = top + r + 0.1, aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 10, 40), matOro); aro.position.set(0, yc, zp + 0.06); g.add(aro);
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 40), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(0, yc, zp + 0.02); g.add(disco);
+      logoCirculo(g, im, r - 0.07, 0, yc, zp + 0.09, 0); }
     // --- pérgola en dos alas: postes y vigas de teca, listones ondulados ---
     const zA = dk.z0 + 0.35, zB2 = 1.0, yP = yT + 4.2, matTeca = typeof C.madera === "string" ? mat(C.madera) : C.madera;   // (antes los postes recibían el color y no se dibujaban: la pérgola flotaba)
     [-1, 1].forEach((s) => {
@@ -1789,10 +1790,12 @@ vec4 pasto(sampler2D m, vec2 uv) {
       caja(tw + 0.6, top - y2, 0.3, matMuro, 0, (y2 + top) / 2, zp, { ...o, tam: 1.6 }); caja(tw + 0.7, 0.05, 0.4, matOro, 0, top + 0.02, zp, o);
       caja(tw + 0.5, 0.05, 0.08, matOro, 0, ty - th / 2 - 0.2, zp + 0.17, o); caja(tw + 0.5, 0.05, 0.08, matOro, 0, ty + th / 2 + 0.2, zp + 0.17, o);
       caja(tw + 0.08, th + 0.08, 0.04, C.oscuro, 0, ty, zp + 0.17, o);
-      G.niveles[2].pantallas.push(pantalla(g, tw, 0, ty, zp + 0.2, { L: G.niveles[2], variante: 1, nombre: "Pantalla de la azotea", nota: G.i * 3 + 2 }));
-      const r = 0.7, aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.08, 10, 40), matOro); aro.position.set(0, top + 0.15, zp + 0.06); g.add(aro);
-      const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 40), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(0, top + 0.15, zp + 0.02); g.add(disco);
-      logoCirculo(g, im, r - 0.08, 0, top + 0.15, zp + 0.1, 0);
+      // (14 dic 2026, César: lo programado en «Pantalla de la terraza» no salía) es la pantalla de la terraza para la programación
+      { const pt = pantalla(g, tw, 0, ty, zp + 0.2, { L: G.niveles[2], variante: 1, nombre: "Pantalla de la terraza", nota: G.i * 3 + 2 }); pt.terraza = true; G.niveles[2].pantallas.push(pt); }
+      // (14 dic 2026, César: el logo se veía tapado a la mitad) el medallón completo, apoyado sobre el filete de oro del muro
+      const r = 0.7, yc = top + r + 0.12, aro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.08, 10, 40), matOro); aro.position.set(0, yc, zp + 0.06); g.add(aro);
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 40), mat("#efe4cf")); disco.rotation.x = Math.PI / 2; disco.position.set(0, yc, zp + 0.02); g.add(disco);
+      logoCirculo(g, im, r - 0.08, 0, yc, zp + 0.1, 0);
       G.bloques.push({ x0: -tw / 2 - 0.5, x1: tw / 2 + 0.5, z0: zp - 0.45, z1: zp + 0.45, y0: y2, y1: y2 + 3 });
       const mira = G.aMundo(0, zp);
       [-1.8, 0, 1.8].forEach((cx, i) => [-4.4, -2.6].forEach((cz, j) => { const p = G.aMundo(cx, cz); cojinesGran.push([p.x, y2 + 0.1, p.z, ry + (i - 1) * 0.15, ["#efe6d4", "#dccbaa", "#c9a27a", "#e9dcc3"][(i + j * 2) % 4]]); asientos.push({ x: p.x, z: p.z, y: y2, mira, piso: true }); })); }
