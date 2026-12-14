@@ -670,17 +670,23 @@ function showPanel(data){
   $("pMeter").classList.toggle("full",full); $("pMeter").firstElementChild.style.width=Math.min(100,Math.max(2,lim?active/lim*100:100))+"%";
   $("pPlan").textContent=member?`Tu cuenta es parte del equipo de ${T.owner}; ellos manejan el plan.`:`Videos de hasta ${P.videoMB} MB · `
     +(P.id==="gratis"?`cada experiencia dura 15 días y hasta ${nf(P.views||1000)} vistas.`:B.subscribed?(B.period==="anio"?"pago anual automático.":"pago mensual automático."):P.until?`pagado hasta el ${fmtD(P.until)}.`:"sin vencimiento.");
-  $("pUpgrade").hidden=P.id==="escuela"||member; $("pUpgrade").textContent=P.id==="gratis"?"Mejorar plan":"Cambiar de plan";
-  $("pCodeBtn").hidden=member; $("pTeamBtn").hidden=!owner; $("pRefBtn").hidden=member;
+  $("pUpgrade").hidden=P.id==="escuela"||member; $("pUpgrade").textContent=data.cerrado?"Ser aliado":P.id==="gratis"?"Mejorar plan":"Cambiar de plan";
+  // Recomienda y gana: los planes ya no se venden en línea (14 de diciembre de 2026); solo lo ve quien ya gana con él
+  $("pCodeBtn").hidden=member; $("pTeamBtn").hidden=!owner; $("pRefBtn").hidden=member||(!data.admin&&!(data.referral&&data.referral.eligible));
   if(data.tempPassword) banner("Estás usando una contraseña temporal. Cámbiala por una tuya en Mi cuenta → Cambiar contraseña.","warn");
   // the main action; at the limit it explains instead
   $("pCreate").classList.toggle("full",full); $("pCreate").href=full?"#planes":"../crear/";
   $("pCreateT").textContent=full?`Llegaste a tu límite (${nf(active)}/${nf(lim)})`:"+ Crear experiencia";
   $("pCreateS").textContent=full?(member?"Borra una experiencia o pide más a quien administra tu equipo.":owner?"Borra una, quita experiencias a tu equipo o mejora tu plan.":P.id==="escuela"?"Borra una experiencia para crear otra.":"Borra una experiencia o mejora tu plan para crear más."):"Elige qué crear, llena unos campos y obtén tu link y tu QR";
+  // ya nada es gratis (14 de diciembre de 2026): sin plan activado no se crean experiencias; se invita a ser aliado
+  if(data.cerrado){ $("pCreate").classList.add("full"); $("pCreate").href="../?tema=aliado#contacto"; $("pCreateT").textContent="Activa tu cuenta como aliado";
+    $("pCreateS").textContent="Las herramientas para crear experiencias son para nuestros aliados. Escríbenos y te activamos la cuenta.";
+    $("pPlan").textContent=experiences.length?"Tu cuenta no tiene un plan activo: tus experiencias siguen hasta su fecha de vencimiento.":"Tu cuenta no tiene un plan activo."; }
   // plans: pay online with Stripe when it is on (billing.enabled); otherwise "Lo quiero" opens the contact form
   renderPlans();
   $("pNote").innerHTML=(data.referral&&data.referral.discount?`<b style="color:var(--sun)">✦ Tienes ${data.referral.discount}% de descuento en tu primer pago por invitación; se aplica al pagar.</b> `:"")+(B.enabled?(B.test?"Modo de prueba (solo lo ves tú como administrador): se paga con la tarjeta de prueba de Stripe 4242 4242 4242 4242. ":"Pago seguro con tarjeta a través de Stripe. Se cobra automáticamente cada mes o cada año, según elijas, y cancelas cuando quieras. ")
     :"El pago con tarjeta en línea llega pronto; por ahora escríbenos y activamos tu plan. ")+'¿Necesitas más? <a href="../?tema=empresa#contacto">Pregúntanos por un plan a tu medida</a>.';
+  if(!data.admin) $("pNote").innerHTML=B.subscribed?"Para cambiar tu tarjeta, cambiar de plan o cancelar, usa «Administrar suscripción» en el menú Mi cuenta.":"";
   if(location.hash==="#planes"&&P.id!=="escuela"&&!member) openPlans(true);
   if(B.pastDue) banner("No pudimos cobrar tu última mensualidad. Actualiza tu tarjeta en “Administrar suscripción” para que tu plan siga activo.","warn");
   renderList();
@@ -695,6 +701,11 @@ function showPanel(data){
 let PERIOD="mes";
 function renderPlans(){
   const {user}=DATA, P=DATA.plan||{id:"gratis"}, B=DATA.billing||{enabled:false}, yr=PERIOD==="anio";
+  // los planes ya no se contratan en línea (14 de diciembre de 2026): la plataforma es para aliados; solo un admin ve la tabla
+  $("pPeriod").hidden=!DATA.admin;
+  if(!DATA.admin){ $("pPlans").innerHTML=`<div class="plan cur" style="grid-column:1/-1;text-align:center"><h3>${P.id==="gratis"?"Sé aliado de Vórtice VR":"Tu plan: "+esc(P.name)}</h3>
+    <p class="tagline">Las herramientas de Vórtice VR son para nuestros aliados: agencias, escuelas, museos y creativos que trabajan con el estudio. ${P.id==="gratis"?"Platícanos tu proyecto y te activamos la cuenta.":"Si necesitas más experiencias u otro plan, escríbenos."}</p>
+    <a class="btn sun" href="../?tema=aliado#contacto">${P.id==="gratis"?"Quiero ser aliado":"Escribirnos"}</a></div>`; return; }
   document.querySelectorAll("#pPeriod button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.period===PERIOD)));
   const shown=LEGACY[P.id]?[...PLANS,LEGACY[P.id]]:PLANS;
   $("pPlans").innerHTML=shown.map(([id,name,price,year,tagline,items])=>{ const cur=id===P.id;
@@ -880,10 +891,10 @@ function renderList(){
   $("pVis").hidden=exps.length<2; vb1.textContent=`🌐 Públicas (${nPub})`; vb2.textContent=`🔒 Privadas (${exps.length-nPub})`;
   vb1.setAttribute("aria-pressed",String(visSel==="pub")); vb2.setAttribute("aria-pressed",String(visSel==="priv"));
   const lim=DATA.limit??((DATA.plan&&DATA.plan.exp)||1), act=exps.length-paused;
-  $("pCount").textContent=lim>=1e6?`${nf(act)} · ilimitadas`:`${nf(act)}/${nf(lim)}`; $("pSearch").hidden=$("pSort").hidden=exps.length<2;
+  $("pCount").textContent=DATA.cerrado?"":lim>=1e6?`${nf(act)} · ilimitadas`:`${nf(act)}/${nf(lim)}`; $("pSearch").hidden=$("pSort").hidden=exps.length<2;
   $("pPausedOnly").hidden=!paused; $("pPausedOnly").textContent=`Pausadas (${paused})`;
   if(!exps.length){ $("pMore").hidden=true;
-    list.innerHTML=`<div class="card empty"><h2>Todavía no tienes experiencias</h2><p>Realidad aumentada, dibujos para colorear, trivias y más: elige qué crear, llena unos campos y comparte tu link o tu QR.</p><a class="btn primary" href="../crear/">Crear mi primera experiencia</a></div>`; return; }
+    list.innerHTML=`<div class="card empty"><h2>Todavía no tienes experiencias</h2><p>Realidad aumentada, dibujos para colorear, trivias y más: elige qué crear, llena unos campos y comparte tu link o tu QR.</p>${DATA.cerrado?`<a class="btn primary" href="../?tema=aliado#contacto">Quiero ser aliado</a>`:`<a class="btn primary" href="../crear/">Crear mi primera experiencia</a>`}</div>`; return; }
   const q=$("pSearch").value.trim().toLowerCase(), sort=$("pSort").value;
   const counts={}; for(const x of exps) counts[kindOf(x)]=(counts[kindOf(x)]||0)+1;
   const kinds=Object.keys(KINDS).filter(k=>counts[k]); if(kindSel!=="all"&&!counts[kindSel]) kindSel="all";

@@ -94,7 +94,7 @@ else VC.call("mis").then(r => {
       <div><h3>${E(c.title)}</h3><div class="mute" style="font-size:.9rem;margin-bottom:10px">${E(VC.MODALITY[c.modality] || "")}${c.duration_hours ? " · " + VC.hours(c.duration_hours) : ""}</div>
         <div class="bar"><i style="width:${c.progress}%"></i></div><div class="mute" style="font-size:.82rem;margin-top:4px">${c.completed ? "Completado" : c.progress + "% completado"}</div></div>
       <div class="acts"><a class="btn ${c.completed ? "" : "sun"}" href="/cursos/aprender/${E(c.slug)}/">${c.completed ? "Repasar" : c.progress ? "Continuar" : "Empezar"}</a></div></div>`).join("")
-    : `<div class="panel empty">Todavía no tienes cursos.<div style="margin-top:14px"><a class="btn sun" href="/cursos/">Ver el catálogo</a></div></div>`;
+    : `<div class="panel empty">Todavía no tienes cursos.</div>`;
   // workshops (vorticevr.mx/constancia/<CÓDIGO>): their certificates go in the same gallery
   VC.call("talleres/mias").then(w => showCerts(w.list.map(k => ({ kind: "taller", title: k.title, period: k.period, folio: k.folio, token: k.token, revoked: k.revoked })))).catch(() => {});
 }).catch(e => {

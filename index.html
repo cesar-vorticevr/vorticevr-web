@@ -454,6 +454,7 @@ footer img{height:24px;width:auto;margin-bottom:10px}
 // formulario → /api/contact (correo a hola@vorticevr.mx); los enlaces con data-tema dejan elegido el tema
 const sel=document.querySelector("#cform select[name=tema]");
 document.querySelectorAll("[data-tema]").forEach(a=>a.addEventListener("click",()=>{ sel.value=a.dataset.tema; }));
+{ const t=new URLSearchParams(location.search).get("tema"); if(t&&[...sel.options].some(o=>o.value===t)) sel.value=t; }
 const TOPIC={proyecto:"proyecto",recorrido:"recorrido",aliado:"aliado",escuela:"escuela",otro:"otro"};
 document.getElementById("cform").addEventListener("submit",async e=>{
   e.preventDefault(); const f=e.target, m=document.getElementById("cmsg"), b=f.querySelector("button");
