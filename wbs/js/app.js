@@ -26,7 +26,7 @@ import { crearChat } from "./chat.js";
 import { crearRecepcion, camposTarjeta, leerTarjeta, guardarTarjeta } from "./bienvenida.js";
 import { crearVR } from "./vr.js";
 import { crearVivo } from "./vivo.js";
-import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe } from "./espacios.js";
+import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe, conPropios } from "./espacios.js";
 const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -584,6 +584,7 @@ function barraLocal() {
   // sin emojis ni tipo de local (11 dic 2026, César): medallón con el logo, nombre y giro
   $("#lb-medallon").outerHTML = medallon(L.m).replace("<span class=\"medallon ", "<span id=\"lb-medallon\" class=\"medallon ");
   $("#lb-nombre").textContent = L.m.nombre;
+  $("#lb-2d").textContent = L.m.libre ? "Solicitar este espacio" : "Página de la marca";
   $("#lb-giro").textContent = L.m.giro + (L.gran ? ` · ${mundo.GRAN.nombres[L.piso]}` : "");
   const suena = audioActivo?.L === L;
   $("#lb-sonido").innerHTML = L.silencio ? ICONO_MUDO : ICONO_SONIDO;
@@ -1022,6 +1023,7 @@ function vivos(caja) {
 // sel: el elemento que se tocó en el mundo o en la página ({ tipo: "producto", p } · { tipo: "foto", k } · { tipo: "video", pt }).
 // Se abre dentro de su sección; su × regresa a la sección completa.
 function micrositio(m, sec = "inicio", sel = null) {
+  if (m?.libre) return solicitarEspacio(m.libre);   // local en renta: todo lo que se toca abre la solicitud
   soltarVideos(); metricas.clic(`micrositio_${sec}`, m.id);
   const ag = (m.agenda || []).map((ev) => ({ ...ev, ...fechaEvento(ev) }));
   const evHtml = (ev, grande) => `<div class="mi-evento${grande ? " grande" : ""}"><div><small>${esc(ev.dia)} · ${esc(ev.hora)}</small><b>${esc(ev.titulo)}</b><span>${esc(ev.lugar)} · Wellness Business Summit</span></div>${btnAgendar(`${instanteMx(ev.dia, ev.h)}|${ev.titulo}`)}</div>`;
@@ -1206,15 +1208,17 @@ function puertaDe(m) {
 }
 function abrirIr(pestana = "lugares", q = "") {
   activarAudio();
-  const conLugar = MARCAS.filter((m) => puertaDe(m)), t = q.trim().toLowerCase();
+  const conLugar = MARCAS.filter((m) => puertaDe(m) && !m.libre), t = q.trim().toLowerCase(), nLibres = MARCAS.filter((m) => m.libre).length;   // los espacios en renta no son marcas: van en un botón aparte
   const lista = conLugar.filter((m) => !t || `${m.nombre} ${m.giro}`.toLowerCase().includes(t)).sort((a, b) => rangoMarca(a) - rangoMarca(b));
   const caja = modal(`<div class="ir-lujo"><small>Wellness Business Summit</small><h2>¿A dónde quieres ir?</h2><i class="ir-filete"></i>
       <nav class="ir-tabs"><button data-tab="lugares" class="${pestana === "lugares" ? "activo" : ""}">Lugares</button><button data-tab="marcas" class="${pestana === "marcas" ? "activo" : ""}">Marcas · ${conLugar.length}</button></nav>
       ${pestana === "lugares" ? botonesDestino() : `<input id="ir-buscar" type="search" placeholder="Busca una marca o lo que vende" aria-label="Buscar marca" value="${esc(q)}">
-        <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}"${m.gran ? ' class="top"' : m.pro ? ' class="pro"' : ""}>${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${m.vivo ? `<i class="en-vivo">En vivo</i> ${esc(m.vivo.titulo || m.giro)}` : esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>`}
+        <div class="ir-marcas">${lista.map((m) => `<button data-m="${m.id}"${m.gran ? ' class="top"' : m.pro ? ' class="pro"' : ""}>${medallon(m)}<span><b>${esc(m.nombre)}</b><small>${m.vivo ? `<i class="en-vivo">En vivo</i> ${esc(m.vivo.titulo || m.giro)}` : esc(m.giro)}</small></span></button>`).join("") || `<p class="vacio">No encontramos «${esc(q)}».</p>`}</div>
+        ${nLibres && !t ? `<button class="btn ir-libres" data-libres>Espacios disponibles para tu marca · ${nLibres}</button>` : ""}`}
     </div>`, "modal-ir");
   conDestinos(caja);
-  $$("[data-tab]", caja).forEach((b) => (b.onclick = () => abrirIr(b.dataset.tab)));
+  const bl = $("[data-libres]", caja); if (bl) bl.onclick = () => { cerrarModal(); metricas.clic("ir_libres"); auroraExponer(null); };
+  $("[data-tab]", caja).forEach((b) => (b.onclick = () => abrirIr(b.dataset.tab)));
   $$("[data-m]", caja).forEach((b) => (b.onclick = () => { const m = MARCAS.find((x) => x.id === b.dataset.m); metricas.clic("ir_marca", m.id); transportar(puertaDe(m)); }));
   const bus = $("#ir-buscar", caja); if (bus) { bus.oninput = (e) => { const v = e.target.value, pos = e.target.selectionStart; abrirIr("marcas", v); const nb = $("#ir-buscar"); nb.focus(); nb.setSelectionRange(pos, pos); }; if (!tactil) bus.focus(); }
 }
@@ -1265,7 +1269,7 @@ function hablarAurora(i = -1) {
 let ocupados = null;
 async function espaciosOcupados() {
   if (ocupados) return ocupados;
-  try { const r = await fetch(new URL("../api/wellness/espacios", location.href)); ocupados = r.ok ? (await r.json()).ocupados || {} : {}; } catch { ocupados = {}; }
+  try { const r = await fetch(new URL("../api/wellness/espacios", location.href)); ocupados = conPropios(r.ok ? (await r.json()).ocupados : {}); } catch { ocupados = conPropios({}); }
   return ocupados;
 }
 espaciosOcupados();
@@ -1306,8 +1310,65 @@ function verEspacio(id, conAurora = false) {
   const P = PAQUETES[e.tipo], libre = !(ocupados || {})[id];
   transportar({ ...d, aviso: `${P.nombre} · ${e.zona}${libre ? " · disponible" : ""}` });
   setTimeout(() => notificar({ titulo: conAurora ? `Aurora: este es un ${P.nombre.toLowerCase()}` : `${P.nombre} · ${e.clave}`,
-    texto: `${e.zona}. ${libre ? "Está disponible: lo que ves es contenido de ejemplo." : "Este ya tiene marca."}`,
-    boton: "Lo que incluye", fn: () => auroraExponer(e.tipo) }), 1400);
+    texto: `${e.zona}. ${libre ? "Está disponible: toca cualquier pantalla y solicítalo para tu marca." : "Este ya tiene marca."}`,
+    boton: libre ? "Solicitarlo" : "Lo que incluye", fn: () => (libre && m.libre ? solicitarEspacio(m.libre) : auroraExponer(e.tipo)) }), 1400);
+}
+// ---------- Solicitar un espacio desde la isla (13 dic 2026, César: "debe de poder darse clic y solicitarlo agregando su marca") ----------
+// Todo lo que se toca en un local libre (pantallas, vitrina, galería, la barra) abre esta ventana: qué incluye, con tu cuenta de
+// Vórtice VR eliges una de tus marcas o registras una nueva y mandas la solicitud (/api/wellness/panel/solicitudes). Los admins la
+// ven en el panel (Solicitudes). Los términos son los mismos del panel.
+const TERMINOS_SOL = "Acepto que los organizadores del Wellness Business Summit revisen mi solicitud y me contacten con la propuesta. Si la aceptamos, ellos me asignan el espacio; el costo y las condiciones se acuerdan directamente con ellos.";
+async function solicitarEspacio(libre, paso = "info") {
+  const e = espacioDe(libre.espacio), P = PAQUETES[libre.tipo];
+  if (!e || !P) return;
+  const cab = `<div class="sol-cab"><img src="anuncios/renta-${libre.tipo}-vertical.jpg" alt=""><div><small>Espacio disponible · ${esc(e.clave)}</small><h2>${esc(P.nombre)}</h2><p>${esc(e.zona)} · <i>${esc(P.lema)}</i></p></div></div>`;
+  if (paso === "info") {
+    metricas.clic("renta_ver", null, e.id);
+    const caja = modal(`<div class="sol-esp">${cab}<p class="sol-res">${esc(P.resumen)}</p>
+      <ul class="sol-inc">${P.incluye.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ul>
+      <p class="sol-nota">El costo depende del espacio y del tiempo; los organizadores te lo comparten al revisar tu solicitud.</p>
+      <div class="sol-acc"><button class="btn" data-sol>Solicitar este espacio para mi marca</button><button class="btn sec" data-aurora>Que Aurora me cuente más</button></div></div>`, "modal-sol");
+    $("[data-sol]", caja).onclick = () => solicitarEspacio(libre, "form");
+    $("[data-aurora]", caja).onclick = () => { cerrarModal(); auroraExponer(libre.tipo); };
+    return;
+  }
+  // con cuenta: tus marcas (las que administras) o una nueva
+  if (!sesion()) return buzon.entrar(() => solicitarEspacio(libre, "form"), "crear");
+  const caja = modal(`<div class="sol-esp">${cab}<p class="sol-cargando">Un momento…</p></div>`, "modal-sol");
+  let yoP;
+  try { yoP = await api("wellness/panel/yo"); }
+  catch (x) { if (x.status === 401) return buzon.entrar(() => solicitarEspacio(libre, "form")); $(".sol-cargando", caja).textContent = x.message; return; }
+  const mias = (yoP.marcas || []).filter((m) => m.rol === "admin" || yoP.summit);
+  const pend = (id) => (yoP.solicitudes || []).find((s) => s.marca === id && s.estado === "pendiente");
+  const opc = mias.map((m) => `<option value="${esc(m.id)}"${pend(m.id) ? " disabled" : ""}>${esc(m.nombre)}${m.espacio ? " · ya tiene espacio" : ""}${pend(m.id) ? " · solicitud pendiente" : ""}</option>`).join("");
+  $(".sol-cargando", caja).outerHTML = `<form class="sol-form">
+    <h3>¿Para qué marca es?</h3>
+    ${mias.length ? `<label>Tu marca<select name="marca">${opc}<option value="">+ Registrar otra marca</option></select></label>` : `<p class="sol-nota">Registra tu marca: queda en tu cuenta y después puedes compartir el acceso con tu equipo desde el panel.</p>`}
+    <div class="sol-nueva"${mias.length ? " hidden" : ""}><label>Nombre de la marca<input name="nombre" maxlength="60" autocomplete="organization"></label>
+      <label>¿A qué se dedica?<input name="giro" maxlength="80" placeholder="Ej. cosmética natural, yoga, café de altura"></label></div>
+    <label>Mensaje para los organizadores (opcional)<textarea name="mensaje" rows="3" maxlength="1000" placeholder="Cuéntanos de tu marca o pregunta lo que quieras"></textarea></label>
+    <label class="acepto"><input type="checkbox" name="terminos"><span>${esc(TERMINOS_SOL)}</span></label>
+    <p class="error" hidden></p>
+    <div class="sol-acc"><button class="btn" type="submit">Enviar solicitud</button><button class="btn sec" type="button" data-atras>Atrás</button></div></form>`;
+  const fm = $(".sol-form", caja), err = $(".error", fm), sel = fm.marca, nueva = $(".sol-nueva", fm);
+  if (sel) { const ver = () => (nueva.hidden = !!sel.value); sel.onchange = ver; if (sel.selectedOptions[0]?.disabled) { const ok = [...sel.options].find((o) => !o.disabled); if (ok) sel.value = ok.value; } ver(); }
+  $("[data-atras]", fm).onclick = () => solicitarEspacio(libre, "info");
+  fm.onsubmit = async (ev) => {
+    ev.preventDefault(); err.hidden = true;
+    const mal = (t) => { err.textContent = t; err.hidden = false; };
+    let id = sel?.value || "";
+    if (!id && !fm.nombre.value.trim()) return mal("Escribe el nombre de tu marca.");
+    if (!fm.terminos.checked) return mal("Para enviar la solicitud acepta que los organizadores la revisen y te contacten.");
+    const b = $("[type=submit]", fm); b.disabled = true; b.textContent = "Enviando…";
+    try {
+      if (!id) id = (await api("wellness/panel/marcas", { nombre: fm.nombre.value.trim(), giro: fm.giro.value.trim() })).id;
+      await api("wellness/panel/solicitudes", { marca: id, paquete: libre.tipo, espacio: e.id, mensaje: fm.mensaje.value.trim(), terminos: true });
+      metricas.clic("renta_solicitud", null, e.id);
+      $(".sol-esp", caja).innerHTML = `${cab}<div class="sol-listo"><h3>Solicitud enviada</h3><p>Los organizadores revisan tu solicitud y te contactan con la propuesta. Te avisamos en tu buzón de la isla y por correo.</p>
+        <div class="sol-acc"><a class="btn" href="../panel/#marca=${encodeURIComponent(id)}&t=espacio" target="_blank" rel="noopener">Ver mi solicitud en el panel</a><button class="btn sec" data-cerrar>Seguir en la isla</button></div></div>`;
+      $("[data-cerrar]", caja).onclick = cerrarModal;
+    } catch (x) { b.disabled = false; b.textContent = "Enviar solicitud"; if (x.status === 401) return buzon.entrar(() => solicitarEspacio(libre, "form")); mal(x.message); }
+  };
 }
 // desde la bienvenida o el enlace #aurora=exponer: Aurora te presenta los espacios
 function llevarConAurora() { metricas.clic("aurora_exponer"); auroraExponer(null); }

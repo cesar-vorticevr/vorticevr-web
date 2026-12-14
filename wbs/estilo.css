@@ -958,3 +958,25 @@ a.bv-op { text-decoration: none; }
 /* marca transmitiendo en vivo (js/vivo.js) */
 .en-vivo { display: inline-flex; align-items: center; gap: 5px; font-style: normal; font-weight: 700; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: #e5484d; padding: 1px 8px 1px 6px; border-radius: 999px; }
 .en-vivo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+/* Solicitar un espacio en renta desde la isla (13 dic 2026): vidrio con filete de oro, el anuncio vertical a la izquierda */
+.modal-sol #modal-caja { width: min(640px, 100%); }
+.sol-cab { display: flex; gap: 16px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid rgba(201, 162, 90, .45); }
+.sol-cab img { width: 78px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; border: 1px solid rgba(201, 162, 90, .6); box-shadow: 0 6px 18px rgba(47, 39, 33, .18); }
+.sol-cab small { font-family: Cinzel, serif; letter-spacing: .08em; font-size: .78rem; color: #8a6a32; }
+.sol-cab h2 { font-family: Cinzel, serif; font-weight: 600; font-size: 1.5rem; margin: 2px 0; }
+.sol-cab p { margin: 0; color: var(--suave); } .sol-cab i { font-family: "Cormorant Garamond", serif; font-size: 1.08rem; }
+.sol-res { line-height: 1.5; margin: 14px 0 8px; }
+.sol-inc { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.sol-inc li { display: grid; gap: 2px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .7); border-left: 3px solid var(--oro); }
+.sol-inc b { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.12rem; } .sol-inc span { font-size: .92rem; line-height: 1.45; color: var(--suave); }
+.sol-nota { font-size: .9rem; color: var(--suave); }
+.sol-acc { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .sol-acc .btn { flex: 1 1 220px; text-align: center; text-decoration: none; white-space: normal; }
+.sol-form { display: grid; gap: 12px; margin-top: 12px; } .sol-form h3 { font-family: Cinzel, serif; font-weight: 600; margin: 0; }
+.sol-form label { display: grid; gap: 4px; font-weight: 500; font-size: .95rem; }
+.sol-form input, .sol-form select, .sol-form textarea { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(201, 162, 90, .55); background: rgba(255, 255, 255, .85); }
+.sol-form .acepto { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .88rem; line-height: 1.4; color: var(--suave); }
+.sol-form .acepto input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.sol-form .error { color: #b3261e; margin: 0; }
+.sol-cargando { padding: 20px 0; text-align: center; color: var(--suave); }
+.sol-listo { text-align: center; padding: 12px 0 4px; } .sol-listo h3 { font-family: Cinzel, serif; font-weight: 600; font-size: 1.3rem; }
+.ir-libres { display: block; width: 100%; margin-top: 12px; white-space: normal; }

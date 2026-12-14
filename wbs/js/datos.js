@@ -1,3 +1,4 @@
+import { PAQUETES, ESPACIOS, PROPIOS } from "./espacios.js";
 // Wellness Business Summit (bloqueo): 20 marcas y productos de EJEMPLO. Ninguna es real; los contactos son ficticios.
 // pro: ocupa uno de los 8 locales Pro (los 2 de en medio de cada lado).
 // arreglo: qué va en cada pared (lo elige el expositor). vitrina: "repetir" llena los lugares; "solo" muestra los que hay, más grandes.
@@ -155,7 +156,7 @@ export const MARCAS = BASE.map((b, k) => {
 // ---------- contenido publicado por las marcas desde su panel (/wbs/panel/; servidor en vorticevr-web/_wellness/panel.js) ----------
 // Cada espacio de la isla tiene el id de su marca de ejemplo. Lo que la marca publica reemplaza, campo por campo, lo de ejemplo
 // (en el mismo objeto, así todo lo que ya apunta a la marca lo ve). Si el servidor no contesta en 2.5 s, se queda lo de ejemplo.
-const API_MARCAS = new URL("../api/wellness/marcas", location.href).href;
+const API_MARCAS = new URL("../api/wellness/marcas", location.href).href, API_ESPACIOS = new URL("../api/wellness/espacios", location.href).href;
 // la agenda del panel trae fecha y hora de México; la isla la cuenta en días desde hoy (agenda.js)
 function diasDesdeHoy(fecha) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -180,13 +181,71 @@ export function aplicarContenido(m, d) {
   m.real = true;
   [m.logo, m.vertical, ...(m.productos || []).map((p) => p.img), ...(m.galeria || []).map((g) => g.img)].forEach((s) => s && imagenDe(s));
 }
+// ---------- espacios en renta y el local de Vórtice VR (13 dic 2026, César: "las imágenes y videos para poner en cada local que se
+// renta... en lugar de las que hay"; "uno grande de 3 pisos que sea de Vórtice VR, e inclúyelo en las partes que llevan publicidad") ----------
+// Un espacio sin marca asignada (no sale en /api/wellness/espacios) deja el contenido de ejemplo y muestra el anuncio de su paquete:
+// logo «Disponible», vertical y video hechos con tools/anuncios-renta/generar.html (archivos en anuncios/). Todo lo que se toca ahí
+// abre la solicitud del espacio (app.js, solicitarEspacio). ?ejemplo deja las marcas de ejemplo como antes (para demos).
+const A = "anuncios/";
+const FOTOS_PAQ = {
+  basico: ["gal-fuera", "local1-dentro", "isla-mirador"],
+  terraza: ["local2-fuera", "local2-terraza", "local1-dentro"],
+  gran: ["gran-fuera", "gran-dentro", "gran-terraza", "gran-salon"],
+};
+export function enRenta(m, e) {
+  const P = PAQUETES[e.tipo], fotos = FOTOS_PAQ[e.tipo].map((n) => A + n + ".jpg");
+  Object.assign(m, {
+    nombre: "Espacio disponible", giro: `${P.nombre} · ${e.clave}`, lema: "Tu marca aquí", icono: "", color: "#a8813e",
+    descripcion: P.resumen, logo: A + "renta-logo.png", vertical: A + `renta-${e.tipo}-vertical.jpg`, videos: [A + `renta-${e.tipo}.mp4`],
+    frases: ["Espacio disponible", "Tu marca aquí", "Solicítalo desde la isla"], arreglo: "tienda", vitrina: "solo",
+    productos: P.incluye.map(([t, d], i) => ({ id: `${m.id}-r${i + 1}`, icono: "", nombre: t, cat: "Incluye", precio: "Incluido", desc: d, img: fotos[i % fotos.length] })),
+    galeria: fotos.map((img, i) => ({ titulo: P.incluye[i % P.incluye.length][0], icono: "", img })),
+    agenda: [], contacto: {}, libre: { espacio: e.id, tipo: e.tipo, clave: e.clave },
+  });
+  [m.logo, m.vertical, ...fotos].forEach((s) => imagenDe(s));
+}
+// Vórtice VR, dueño de la plataforma: el gran pabellón «mar» (el de junto al Beach Club). No se renta (espacios.js: PROPIOS).
+export function deVortice(m) {
+  const g = (n, t) => ({ titulo: t, icono: "", img: A + `vortice-galeria-${n}.jpg` });
+  const servicios = [
+    ["Islas y eventos virtuales", "Mundos 3D como el Wellness Business Summit para tu evento, expo o marca: se visitan desde el celular, la compu o un visor de realidad virtual.", 1],
+    ["Realidad virtual", "Experiencias para visor, compu y celular, como Del Cacao al Chocolate.", 2],
+    ["Galerías virtuales", "Galerías 3D para artistas, museos y marcas, con obra, esculturas y recorrido.", 3],
+    ["Pantalla mágica", "Experiencias compartidas: la gente pinta y su dibujo vuela en la pantalla.", 4],
+    ["Realidad aumentada", "Tu imagen impresa con un video encima, filtros para la cara y productos en 3D, con un link o un QR y sin instalar apps.", 5],
+    ["Educación inmersiva", "El sistema solar en 3D, lengua de señas con inteligencia artificial y realidad virtual para escuelas.", 6],
+    ["Proyectos de marca", "Juegos, recorridos 360 y experiencias que cuentan la historia de tu marca.", 7],
+    ["Pabellones de autor", "Arquitectura virtual hecha a la medida de cada marca.", 8],
+  ];
+  Object.assign(m, {
+    nombre: "Vórtice VR", giro: "Experiencias inmersivas", lema: "Creamos mundos que se viven", icono: "", color: "#6b2a9a",
+    descripcion: "Estudio mexicano de tecnología inmersiva: realidad virtual, aumentada y mixta, e inteligencia artificial. El Wellness Business Summit es un evento de Vórtice VR.",
+    logo: A + "vortice-logo.png", vertical: A + "vortice-vertical.jpg", videos: [A + "vortice-1.mp4", A + "vortice-2.mp4"],
+    frases: ["Realidad virtual y aumentada", "Eventos e islas virtuales", "Hecho en México"], arreglo: "medios", vitrina: "solo",
+    productos: servicios.map(([t, d, n], i) => ({ id: `mar-v${i + 1}`, icono: "", nombre: t, cat: "Servicios", precio: "Cotiza en vorticevr.mx", desc: d, img: A + `vortice-galeria-${n}.jpg` })),
+    galeria: [g(1, "Wellness Business Summit"), g(2, "Del Cacao al Chocolate"), g(3, "Galerías Vórtice VR"), g(4, "Pantalla mágica"), g(5, "Realidad aumentada"), g(6, "Educación inmersiva"), g(7, "Selva Tierra Lila"), g(8, "Pabellones de autor")],
+    agenda: [{ dia: 0, h: 17, titulo: "Cómo llevar tu evento a la realidad virtual", lugar: "En su local" }, { dia: 2, h: 12, titulo: "Demostración de realidad aumentada", lugar: "En su local" }],
+    contacto: { correo: "hola@vorticevr.mx", web: "vorticevr.mx", whatsapp: "", instagram: "@vorticevr" }, propio: true, real: true,
+  });
+  [m.logo, m.vertical, ...m.galeria.map((x) => x.img)].forEach((s) => imagenDe(s));
+}
+// ocupados: lo de /api/wellness/espacios (null si no contestó: todos los que no son propios van en renta)
+function prepararEspacios(ocupados) {
+  if (/[?&]ejemplo\b/.test(location.search)) return;
+  for (const e of ESPACIOS) {
+    const m = MARCAS.find((x) => x.id === e.id); if (!m) continue;
+    if (PROPIOS[e.id]) deVortice(m);
+    else if (!(ocupados || {})[e.id]) enRenta(m, e);
+  }
+  // los eventos y fiestas de ejemplo de marcas que ya no están: el evento queda del Summit, la fiesta se quita
+  EVENTOS.forEach((ev) => { if (MARCAS.find((x) => x.id === ev.marca)?.libre) ev.marca = null; });
+  for (let i = FIESTAS.length - 1; i >= 0; i--) if (MARCAS.find((x) => x.id === FIESTAS[i].marca)?.libre) FIESTAS.splice(i, 1);
+}
 export async function cargarMarcas() {
-  if (/[?&]sinservidor\b/.test(location.search)) return;
-  try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
-    const r = await fetch(API_MARCAS, { signal: ctl.signal }); clearTimeout(t);
-    if (!r.ok) return;
-    const { espacios } = await r.json();
-    for (const [id, d] of Object.entries(espacios || {})) { const m = MARCAS.find((x) => x.id === id); if (m && d) aplicarContenido(m, d); }
-  } catch {}
+  if (/[?&]sinservidor\b/.test(location.search)) return prepararEspacios(null);
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
+  const pedir = (u) => fetch(u, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [pub, esp] = await Promise.all([pedir(API_MARCAS), pedir(API_ESPACIOS)]); clearTimeout(t);
+  for (const [id, d] of Object.entries(pub?.espacios || {})) { const m = MARCAS.find((x) => x.id === id); if (m && d && !PROPIOS[id]) aplicarContenido(m, d); }
+  prepararEspacios(esp?.ocupados || null);
 }

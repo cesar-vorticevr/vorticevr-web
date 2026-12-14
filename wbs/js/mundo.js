@@ -1446,7 +1446,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
         const tw = w * S + 0.4, th = h * S + 0.4, ancho = tw - 0.5, alto = (ancho * 9) / 16, yTop = (y + h / 2) * S - 0.05;
         caja(tw, th, 0.16, C.madera, 0, y * S, zA - 0.02, { padre: g, solido: false, muro: false });
         const pt = pantalla(g, ancho, 0, yTop - alto / 2, zA - 0.11, { L, variante: 1, nombre: "Pantalla de atrás", nota: L.i * 3 + 2, exterior: true }); pt.mesh.rotation.y = Math.PI; L.pantallas.push(pt);
-        placa(`${m.icono}  ${m.nombre}`, g, 0, (yTop - alto + (y - h / 2) * S - 0.2) / 2, zA - 0.11, Math.min(ancho, 3), { fondo: m.color, color: "#ffffff", tam: 76 }).rotation.y = Math.PI;
+        placa(`${m.icono}  ${m.nombre}`.trim(), g, 0, (yTop - alto + (y - h / 2) * S - 0.2) / 2, zA - 0.11, Math.min(ancho, 3), { fondo: m.color, color: "#ffffff", tam: 76 }).rotation.y = Math.PI;
       }
     }
     // logo de atrás: en el Pro, al revés del medallón del frente (se ve por la terraza); en el normal, medallón de oro nuevo
@@ -2182,7 +2182,14 @@ vec4 pasto(sampler2D m, vec2 uv) {
   //  · dos alas que se abren hacia el público: columnas de caliza con anillos de oro y, entre ellas, verticales 9:16 de patrocinadores
   //    en marco de oro con luz al pie; cornisa y, encima de cada ala, un ático con una pantalla 16:9 de patrocinadores que rota
   // Coordenadas de padre: la pantalla en (0, py, zs) mirando a +z. Devuelve frente, atrás y ancho total.
-  function patroLista() { return [...marcas.filter((m) => m.gran), ...marcas.filter((m) => m.pro && !m.gran)]; }
+  // patrocinadores (13 dic 2026, César: Vórtice VR "inclúyelo en las partes que llevan publicidad"): Vórtice VR, las marcas que ya
+  // tienen espacio de 2 o 3 pisos y, entre ellas, el anuncio de los espacios en renta (al tocarlo se solicita). Con ?ejemplo, como antes.
+  function patroLista() {
+    const propias = marcas.filter((m) => m.propio), reales = marcas.filter((m) => !m.libre && !m.propio && (m.gran || m.pro));
+    const renta = ["gran", "terraza"].map((t) => marcas.find((m) => m.libre?.tipo === t)).filter(Boolean);
+    const l = [...propias, ...reales, ...renta.slice(0, 1), ...propias, ...renta.slice(1)];
+    return l.length ? l : marcas.filter((m) => m.gran || m.pro);
+  }
   function proscenio(padre, { W, py, zs, yb, ySuelo = 0, nV, vw, ataque = 0.3, k0 = 0 }) {
     const H = (W * 9) / 16, b = Math.max(0.45, 0.065 * W), d = Math.max(0.6, 0.045 * W), ft = Math.max(0.025, W / 640), mI = interior.mats;
     const est = (geo, mt, x, y, z, g = padre, sombra = true) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = sombras && sombra; o.receiveShadow = sombras; o.userData.est = true; g.add(o); return o; };
@@ -2530,7 +2537,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
   // con filete de oro, de cara al camino del muelle; cada uno rota entre las marcas que más pagan (grandes pabellones y Pro)
   piso(uvMundo(plano(44, 16), TAM.laja), matLaja, -40, 100, 0.03); piso(uvMundo(plano(44, 16), TAM.laja), matLaja, 40, 100, 0.03);
   {
-    const lista = [...marcas.filter((m) => m.gran), ...marcas.filter((m) => m.pro && !m.gran)];
+    const lista = patroLista();
     const W = 6.4, H = (W * 9) / 16, Y0 = 1.5;
     [-50, -30, 30, 50].forEach((x, k) => {
       const z = 100, ry = Math.atan2(0 - x, 124 - z), P = new THREE.Group(); P.position.set(x, altura(x, z), z); P.rotation.y = ry; scene.add(P);
@@ -2552,7 +2559,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
   // de cara al centro: dos pantallas 16:9 que rotan cada 12 s a los lados de la cabina (no suenan: en la pista manda la música) y
   // cuatro estelas de caliza con una vertical 9:16 por cada cara del lado de tierra, sin tapar la entrada de «Ir a».
   {
-    const lista = [...marcas.filter((m) => m.gran), ...marcas.filter((m) => m.pro && !m.gran)];
+    const lista = patroLista();
     let n = 0;
     for (const Pq of PISTAS) {
       const o = Math.atan2(Pq.z, Pq.x), cara = (P, x, z) => { P.position.set(x, altura(x, z), z); P.rotation.y = Math.atan2(Pq.x - x, Pq.z - z); scene.add(P); };

@@ -367,7 +367,7 @@ export function crearVR({ renderer, scene, camera, yo, mundo, choca, marcas, acc
       },
       marcas() {
         marco("Marcas", "Te dejamos en la puerta de su local");
-        const lista = marcas.filter((m) => acciones.puertaDe?.(m)), por = 10, pag = M.datos.pag || 0;
+        const lista = marcas.filter((m) => acciones.puertaDe?.(m) && !m.libre), por = 10, pag = M.datos.pag || 0;
         lista.slice(pag * por, pag * por + por).forEach((m, i) => {
           boton(70 + (i % 2) * 580, 168 + Math.floor(i / 2) * 104, 560, 92, m.nombre, () => { M.cerrar(); acciones.irA(acciones.puertaDe(m)); }, { sub: m.giro, chico: true });
         });

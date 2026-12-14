@@ -4,7 +4,7 @@
 // Sesión: la cuenta de Vórtice VR (vvr-sesion, la misma que la isla y vorticevr.mx). Servidor: /api/wellness/panel/*.
 import { MARCAS, ARREGLOS } from "../js/datos.js";
 import { campoPass } from "../js/ojo.js";
-import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS } from "../js/espacios.js";
+import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS, conPropios, PROPIOS } from "../js/espacios.js";
 
 const API = new URL("../../api/", location.href).href;
 const SES = "vvr-sesion";
@@ -293,6 +293,10 @@ function incluyeHtml(tipo) {
 // ---------- datos del Summit que se usan en varias pestañas ----------
 let ESP_SUMMIT = new Map();   // filas de panel/espacios por id
 let CATALOGO = null;          // marcas de panel/marcas
+// solicitudes por espacio (13 dic 2026, César: "debemos de ver cuántas solicitudes hay como administradores")
+let SOLS = [];
+const solsDe = (id) => SOLS.filter((s) => s.espacio === id);
+async function cargarSolicitudes() { try { SOLS = (await api("wellness/panel/solicitudes")).solicitudes || []; } catch { SOLS = []; } return SOLS; }
 async function cargarEspaciosSummit() {
   const r = await api("wellness/panel/espacios");
   ESP_SUMMIT = new Map((r.espacios || []).map((e) => [e.id, e]));
@@ -312,13 +316,13 @@ let VISTA_ESP = "croquis", FILTRO_ESP = null, SEL_ESP = null, BUSCA_ESP = "";
 async function espaciosSummit(c) {
   const v = vuelta;
   c.innerHTML = cargando();
-  try { await Promise.all([cargarEspaciosSummit(), cargarCatalogo()]); } catch (x) { if (v === vuelta) fallo(x, c); return; }
+  try { await Promise.all([cargarEspaciosSummit(), cargarCatalogo(), cargarSolicitudes()]); } catch (x) { if (v === vuelta) fallo(x, c); return; }
   if (v !== vuelta) return;
   const recargar = async () => {
-    try { await Promise.all([cargarEspaciosSummit(), cargarCatalogo()]); } catch (x) { fallo(x); return; }
+    try { await Promise.all([cargarEspaciosSummit(), cargarCatalogo(), cargarSolicitudes()]); } catch (x) { fallo(x); return; }
     if (c.isConnected) todo();
   };
-  const cuenta = (tipo) => { const ls = ESPACIOS.filter((e) => !tipo || e.tipo === tipo); return [ls.length, ls.filter((e) => !filaEsp(e.id).asignado).length]; };
+  const cuenta = (tipo) => { const ls = ESPACIOS.filter((e) => !tipo || e.tipo === tipo); return [ls.length, ls.filter((e) => !filaEsp(e.id).asignado && !PROPIOS[e.id]).length]; };
   function todo() {
     const chips = [[null, "Todos"], ...ORDEN_PAQUETES.map((k) => [k, PAQUETES[k].corto])].map(([k, t]) => {
       const [n, l] = cuenta(k);
@@ -334,7 +338,7 @@ async function espaciosSummit(c) {
   }
   function verCroquis(caja) {
     caja.innerHTML = `<div class="cq-vista"><div class="cq-caja"></div><aside class="cq-ficha" hidden></aside></div>
-      <p class="nota leyenda"><i class="ley libre"></i>Libre <i class="ley ocupado"></i>Ocupado. Toca un espacio para ver su ficha.</p>`;
+      <p class="nota leyenda"><i class="ley libre"></i>Libre <i class="ley ocupado"></i>Ocupado <i class="ley pendiente"></i>Con solicitudes pendientes. Toca un espacio para ver su ficha.</p>`;
     const ficha = caja.querySelector(".cq-ficha");
     const abrir = (id) => {
       SEL_ESP = id; dibujar(id);
@@ -342,7 +346,7 @@ async function espaciosSummit(c) {
       conectarFicha(ficha, id, recargar, () => { ficha.hidden = true; SEL_ESP = null; dibujar(null); });
     };
     const dibujar = montarCroquis(caja.querySelector(".cq-caja"), {
-      filtro: FILTRO_ESP, estado: (e) => (filaEsp(e.id).asignado ? "ocupado" : "libre"), nombre: (e) => ocupante(filaEsp(e.id)),
+      filtro: FILTRO_ESP, estado: (e) => (filaEsp(e.id).asignado || PROPIOS[e.id] ? "ocupado" : solsDe(e.id).some((s) => s.estado === "pendiente") ? "pendiente" : "libre"), nombre: (e) => ocupante(filaEsp(e.id)),
     }, abrir);
     if (SEL_ESP && espacio(SEL_ESP)) abrir(SEL_ESP);
   }
@@ -365,6 +369,26 @@ async function espaciosSummit(c) {
   }
   todo();
 }
+// cuántas solicitudes tiene un espacio (en su ficha)
+function solsHtml(id) {
+  const l = solsDe(id), p = l.filter((s) => s.estado === "pendiente").length;
+  if (!l.length) return "";
+  return `<p class="esp-sols"><a href="#t=solicitudes"><b>${num(l.length)}</b> ${l.length === 1 ? "solicitud" : "solicitudes"}${p ? ` · <em>${num(p)} ${p === 1 ? "pendiente" : "pendientes"}</em>` : ""}</a></p>`;
+}
+// cuántas solicitudes hay (Resumen del Summit): por estado, por tipo de local y los espacios más pedidos; todas, no solo las del periodo
+function resumenSolicitudes() {
+  const por = (k) => SOLS.filter((s) => s.estado === k).length, pend = por("pendiente");
+  const cuenta = {}; SOLS.forEach((s) => s.espacio && (cuenta[s.espacio] = (cuenta[s.espacio] || 0) + 1));
+  const top = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => { const e = espacio(id); return { t: e ? `${e.clave} · ${PAQUETES[e.tipo].nombre}` : id, n, sub: e?.zona || "" }; });
+  const tipos = ORDEN_PAQUETES.map((k) => { const l = SOLS.filter((s) => s.paquete === k); return { t: PAQUETES[k].nombre, n: l.length, sub: `${num(l.filter((s) => s.estado === "pendiente").length)} pendientes` }; }).filter((x) => x.n);
+  return bloque("Solicitudes de espacio", `<div class="tiles">
+      ${tile(num(SOLS.length), "Solicitudes", "desde el inicio", "grande")}
+      ${tile(num(pend), "Pendientes", pend ? "esperan respuesta" : "nada por revisar")}
+      ${tile(num(por("aprobada")), "Aprobadas")}${tile(num(por("rechazada")), "Rechazadas")}${tile(num(por("cancelada")), "Canceladas")}
+    </div>
+    <div class="dos">${bloque("Por tipo de local", barrasH(tipos, "Todavía no hay solicitudes."))}${bloque("Espacios más pedidos", barrasH(top, "Todavía no hay solicitudes con un espacio elegido."))}</div>
+    <p><a class="btn fino" href="#t=solicitudes">Ver las solicitudes</a></p>`, "resumen-sols");
+}
 // la ficha de un espacio (en el croquis y en la lista)
 function fichaEspacio(id, { cerrar = false } = {}) {
   const e = espacio(id), f = filaEsp(id), P = PAQUETES[e.tipo], nom = ocupante(f), [ec, et] = estadoEsp(f);
@@ -373,7 +397,8 @@ function fichaEspacio(id, { cerrar = false } = {}) {
     <p class="ficha-clave"><b>${esc(e.clave)}</b><span>${esc(e.zona)}</span></p>
     <h4>${esc(nom || "Libre")}</h4>
     <p class="insignias"><span class="paq">${esc(P.nombre)}</span><span class="estado ${ec}">${et}</span></p>
-    ${nom ? "" : `<p class="nota">La isla muestra el contenido de ejemplo: ${esc(demo(id)?.nombre || id)}.</p>`}
+    ${nom ? "" : PROPIOS[id] ? `<p class="nota">Local de ${esc(PROPIOS[id])}: no se renta.</p>` : `<p class="nota">La isla muestra el anuncio «Espacio disponible»; al tocarlo se solicita.</p>`}
+    ${solsHtml(id)}
     <p class="esp-equipo">${(f.equipo || []).length ? f.equipo.map((p) => `<span>${esc(p.email)}${p.rol === "admin" ? " · admin" : ""}${p.cuenta === false ? " · sin cuenta" : ""}</span>`).join("") : `<span class="tenue">Sin equipo</span>`}</p>
     ${f.at ? `<p class="nota">Último cambio: ${esc(fechaHora(f.at))}${f.por ? ` · ${esc(f.por)}` : ""}</p>` : ""}
     <div class="fila"><a class="btn fino" href="#espacio=${esc(encodeURIComponent(id))}">Abrir</a><button type="button" class="btn sec fino" data-asignar>${f.asignado ? "Reasignar" : "Asignar"}</button>
@@ -585,10 +610,10 @@ async function resumenSummit(c) {
   c.innerHTML = periodo() + cargando();
   alPeriodo(c, resumenSummit);
   let r;
-  try { r = await api(`wellness/panel/informes?dias=${DIAS}`); } catch (x) { if (v === vuelta) fallo(x, c.querySelector(".cargando")); return; }
+  try { [r] = await Promise.all([api(`wellness/panel/informes?dias=${DIAS}`), cargarSolicitudes()]); } catch (x) { if (v === vuelta) fallo(x, c.querySelector(".cargando")); return; }
   if (v !== vuelta) return;
   const marcas = [...(r.marcas || [])].sort((a, b) => (b.visitantes || 0) - (a.visitantes || 0));
-  c.innerHTML = periodo() + `
+  c.innerHTML = periodo() + resumenSolicitudes() + `
     <div class="tiles">
       ${tile(num(r.visitantes), "Visitantes", `en los últimos ${r.dias || DIAS} días`, "grande")}
       ${tile(num(r.conCuenta), "Con cuenta", r.visitantes ? `${pct((r.conCuenta || 0) / r.visitantes)} de los visitantes` : "")}
@@ -1502,8 +1527,8 @@ function espacioMarca(c, r = {}) {
 const TERMINOS = "Acepto que los organizadores del Wellness Business Summit revisen mi solicitud y me contacten con la propuesta. Si la aceptamos, ellos me asignan el espacio; el costo y las condiciones se acuerdan directamente con ellos.";
 async function flujoSolicitar(c, m, pre = {}) {
   c.innerHTML = cargando();
-  let ocupados = {};
-  try { ocupados = (await api("wellness/espacios")).ocupados || {}; } catch {}
+  let ocupados = conPropios({});
+  try { ocupados = conPropios((await api("wellness/espacios")).ocupados); } catch {}
   if (!c.isConnected) return;
   const st = { paso: 1, paquete: null, espacio: null, mensaje: "", acepto: false };
   const e0 = pre.espacio && espacio(pre.espacio);

@@ -463,3 +463,7 @@ textarea { resize: vertical; min-height: 80px; }
 .vivo .btn.sec.peligro { color: #f0a597; }
 .vivo .campo > span:first-child { color: #e8dcc3; }
 .vivo a { color: #e8cc8a; }
+/* solicitudes por espacio (13 dic 2026): leyenda del croquis, ficha y resumen */
+.ley.pendiente { background: transparent; border: 2px dashed #e0943a; margin-left: 8px; }
+.esp-sols { margin: 6px 0; } .esp-sols a { color: inherit; text-decoration: none; } .esp-sols b { font-size: 1.05rem; } .esp-sols em { color: #b56b16; font-style: normal; font-weight: 600; }
+.resumen-sols .bloque { margin-top: 10px; }
