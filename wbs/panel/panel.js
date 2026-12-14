@@ -2,7 +2,7 @@
 // Los organizadores (admins del Summit) ven informes, asignan espacios, publican u ocultan y manejan administradores.
 // Cada marca edita el contenido de su espacio, su equipo, y (si es administradora) ve informes, contactos y bitácora.
 // Sesión: la cuenta de Vórtice VR (vvr-sesion, la misma que la isla y vorticevr.mx). Servidor: /api/wellness/panel/*.
-import { MARCAS, ARREGLOS } from "../js/datos.js";
+import { MARCAS, ARREGLOS, deVortice } from "../js/datos.js";
 import { campoPass } from "../js/ojo.js";
 import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS, conPropios, PROPIOS } from "../js/espacios.js";
 
@@ -98,7 +98,18 @@ const ACCIONES = {
 const CAMPOS_MARCA = { nombre: "Nombre", giro: "Giro", categoria: "Categoría", descripcion: "Descripción", logo: "Logo", web: "Sitio web", instagram: "Instagram", correo: "Correo", whatsapp: "WhatsApp", pais: "País", ciudad: "Ciudad", color: "Color" };
 
 // las marcas de ejemplo (cada espacio es el lugar de una marca demo)
-const demo = (id) => MARCAS.find((m) => m.id === id);
+// el local de Vórtice VR (PROPIOS) parte de lo suyo (deVortice), no de la marca de ejemplo; sus rutas relativas a /wbs/ van completas
+const propios = {};
+function demo(id) {
+  const m = MARCAS.find((x) => x.id === id); if (!m || !PROPIOS[id]) return m;
+  if (!propios[id]) {
+    const v = structuredClone({ ...m, productos: [], galeria: [] }); deVortice(v);
+    const abs = (u) => (u && !/^(https?:|\/)/.test(u) ? new URL("../" + u, location.href).href : u);
+    v.logo = abs(v.logo); v.vertical = abs(v.vertical); v.videos = (v.videos || []).map(abs);
+    propios[id] = v;
+  }
+  return propios[id];
+}
 const nombreEspacio = (id) => { if (!id) return "Todo el Summit"; const e = espacio(id); return `${e ? e.clave + " · " : ""}${demo(id)?.nombre || id}`; };
 function nombreLugar(l) {
   if (!l) return "Sin dato";
@@ -1162,9 +1173,86 @@ function alAire(e) {
   const hoyToca = !e.fecha || e.fecha === fecha, ayerToca = !e.fecha || e.fecha === ayer;
   return (hoyToca && min >= ini && min < ini + (+e.dur || 0)) || (ayerToca && min + 1440 < ini + (+e.dur || 0));
 }
-function editorPrograma(cu, lista, tocar, { pantallas, videos = [], subirUrl, repintar, rotulo = "de tus pantallas" }) {
+// (14 dic 2026, César: "«Dura (minutos)» ¿a qué se refiere?... ¿no debería de poder verlo como agenda?") La agenda del día: una fila
+// por pantalla con cada renglón como un bloque de su hora de inicio a la de fin; lo que tapa otro que empieza después va rayado
+// en naranja, con el aviso de a qué hora se corta.
+const GRUPO = { ambas: ["auditorio", "escenario"], todas: ["principal", "fachada", "terraza"] };
+const hhmm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mi = m % 60; return `${h % 12 || 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
+function bloquesDia(lista, dia, reales) {
+  const out = [];
+  lista.forEach((e, i) => {
+    if (!/^\d{2}:\d{2}$/.test(e.hora || "")) return;
+    const [h, m] = e.hora.split(":").map(Number), ini = h * 60 + m, dur = Math.max(1, +e.dur || 0);
+    const ps = (GRUPO[e.pantalla] || [e.pantalla]).filter((p) => reales.includes(p));
+    // el de hoy y lo que empezó ayer y sigue después de medianoche
+    for (const [f, d] of [[dia, 0], [masDias(dia, -1), -1440]]) {
+      if (e.fecha && e.fecha !== f) continue;
+      const a = ini + d, b = a + dur; if (b <= 0 || a >= 1440) continue;
+      for (const p of ps) out.push({ e, i, p, a, b });
+    }
+  });
+  // lo que queda tapado: otro en la misma pantalla que empezó después (o a la misma hora y más abajo en la lista)
+  for (const x of out) {
+    x.tapa = [];
+    for (const y of out) if (y !== x && y.p === x.p && (y.a > x.a || (y.a === x.a && y.i > x.i)) && y.a < x.b) x.tapa.push([Math.max(x.a, y.a), Math.min(x.b, y.b), y]);
+  }
+  // carriles: los que se enciman en la misma pantalla van uno debajo del otro
+  for (const p of reales) {
+    const fin = [];
+    for (const x of out.filter((x) => x.p === p).sort((a, b) => a.a - b.a || a.i - b.i)) { let k = fin.findIndex((f) => f <= x.a); if (k < 0) k = fin.length; fin[k] = x.b; x.carril = k; }
+  }
+  return out;
+}
+function agendaPrograma(lista, pantallas, dia) {
+  const reales = pantallas.map(([v]) => v).filter((v) => !GRUPO[v]), nombre = Object.fromEntries(pantallas);
+  const bs = bloquesDia(lista, dia, reales);
+  // la ventana: de una hora antes del primero a una después del último, mínimo 6 horas
+  let a0 = 0, a1 = 1440;
+  if (bs.length) { a0 = Math.max(0, Math.floor((Math.min(...bs.map((b) => b.a)) - 60) / 60) * 60); a1 = Math.min(1440, Math.ceil((Math.max(...bs.map((b) => b.b)) + 60) / 60) * 60); if (a1 - a0 < 360) { a1 = Math.min(1440, a0 + 360); a0 = Math.max(0, a1 - 360); } }
+  const X = (m) => (((Math.min(a1, Math.max(a0, m)) - a0) / (a1 - a0)) * 100).toFixed(3) + "%";
+  const W = (a, b) => (((Math.min(a1, b) - Math.max(a0, a)) / (a1 - a0)) * 100).toFixed(3) + "%";
+  const horas = []; for (let m = a0; m <= a1; m += (a1 - a0) > 720 ? 120 : 60) horas.push(m);
+  const ahora = ahoraMx(), lineaAhora = ahora.fecha === dia && ahora.min >= a0 && ahora.min <= a1 ? `<i class="pg-ahora" style="left:${X(ahora.min)}"></i>` : "";
+  const dias = Array.from({ length: 7 }, (_, k) => masDias(hoyMx(), k));
+  const nomDia = (f, k) => k === 0 ? "Hoy" : k === 1 ? "Mañana" : new Date(f + "T12:00:00Z").toLocaleDateString("es-MX", { weekday: "short", day: "numeric", timeZone: "UTC" });
+  const avisos = [];
+  for (const b of bs) {
+    if (!b.tapa.length) continue;
+    const t = (b.e.titulo || (esPropio(b.e.fuente) ? "Video subido" : "Enlace")), corte = Math.min(...b.tapa.map((c) => c[0]));
+    const todo = b.tapa.some((c) => c[0] <= b.a && c[1] >= b.b);
+    const otro = b.tapa.find((c) => c[0] === corte)[2];
+    avisos.push(`«${esc(t)}» de las ${hhmm(b.a)} en ${esc(nombre[b.p] || b.p)} ${todo ? "no se ve: lo tapa" : `se corta a las ${hhmm(corte)} por`} «${esc(otro.e.titulo || (esPropio(otro.e.fuente) ? "Video subido" : "Enlace"))}» de las ${hhmm(otro.a)}`);
+  }
+  return `<div class="pg-agenda">
+    <div class="pg-dias">${dias.map((f, k) => `<button type="button" class="chip${f === dia ? " activo" : ""}" data-diaag="${f}">${nomDia(f, k)}</button>`).join("")}</div>
+    <div class="pg-tabla">
+      <div class="pg-fila pg-horas"><span></span><div class="pg-riel">${horas.map((m) => `<b style="left:${X(m)}">${hhmm(m).replace(":00", "")}</b>`).join("")}</div></div>
+      ${reales.map((p) => `<div class="pg-fila"><span>${esc((nombre[p] || p).replace(/ \(adentro\)/, ""))}</span><div class="pg-riel" style="height:${8 + 32 * Math.max(1, ...bs.filter((b) => b.p === p).map((b) => b.carril + 1))}px">${horas.map((m) => `<i class="pg-linea" style="left:${X(m)}"></i>`).join("")}${lineaAhora}
+        ${bs.filter((b) => b.p === p).map((b) => `<button type="button" class="pg-bloque${b.tapa.length ? " cortado" : ""}" data-ir="${b.i}" style="left:${X(b.a)};width:${W(b.a, b.b)};top:${4 + 32 * b.carril}px" title="${esc((b.e.titulo || "Sin título") + " · " + hhmm(b.a) + " a " + hhmm(b.b))}">
+          <span>${esc(b.e.titulo || (esPropio(b.e.fuente) ? "Video" : b.e.fuente ? "Enlace" : "Sin video"))}</span>${b.tapa.map(([c0, c1]) => `<em style="left:${(((c0 - b.a) / (b.b - b.a)) * 100).toFixed(2)}%;width:${(((c1 - c0) / (b.b - b.a)) * 100).toFixed(2)}%"></em>`).join("")}</button>`).join("")}</div></div>`).join("")}
+    </div>
+    ${avisos.length ? `<ul class="pg-avisos">${avisos.map((t) => `<li>${t}</li>`).join("")}</ul>` : bs.length ? `<p class="nota">Nada se encima este día.</p>` : `<p class="nota">Nada programado este día.</p>`}
+    <p class="nota"><b>Dura</b> es cuánto tiempo ocupa la pantalla, no lo que dura el video: si el video es más corto, se repite hasta completar ese tiempo. Toca un bloque para ir a su renglón.</p>
+  </div>`;
+}
+// cuánto dura un video subido (en segundos), con caché
+const durVideos = new Map();
+function durVideo(u) {
+  if (!durVideos.has(u)) durVideos.set(u, new Promise((ok) => { const v = document.createElement("video"); v.preload = "metadata"; v.muted = true; v.onloadedmetadata = () => ok(isFinite(v.duration) ? v.duration : 0); v.onerror = () => ok(0); v.src = u; }));
+  return durVideos.get(u);
+}
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+function editorPrograma(cu, lista, tocar0, { pantallas, videos = [], subirUrl, repintar, rotulo = "de tus pantallas" }) {
   const nombreVid = (u) => { const i = videos.indexOf(u); return i >= 0 ? `Video ${i + 1} ${rotulo}` : "Video subido"; };
-  cu.innerHTML = `<div class="barra-herr"><span class="nota">${lista.length} de 60</span>${lista.length < 60 ? `<button type="button" class="btn sec fino" data-mas>Agregar a la programación</button>` : ""}</div>
+  const pintarAg = () => { const d = cu.querySelector(".pg-ag"); if (d) { d.innerHTML = agendaPrograma(lista, pantallas, cu._dia || hoyMx()); enlazarAg(); } };
+  const tocar = () => { tocar0(); pintarAg(); };
+  // al escoger o subir un video, «Dura» se llena con lo que dura (en minutos, hacia arriba); se puede cambiar
+  const durDe = async (e, li) => { const s2 = await durVideo(e.fuente); if (!s2) return; e.dur = Math.max(1, Math.ceil(s2 / 60)); const x = li?.querySelector('[data-k="dur"]'); if (x) x.value = e.dur; tocar(); };
+  function enlazarAg() {
+    cu.querySelectorAll("[data-diaag]").forEach((b) => (b.onclick = () => { cu._dia = b.dataset.diaag; pintarAg(); }));
+    cu.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => { const li = cu.querySelector(`.programa li[data-i="${b.dataset.ir}"]`); if (!li) return; li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.remove("resalta"); void li.offsetWidth; li.classList.add("resalta"); }));
+  }
+  cu.innerHTML = `<div class="pg-ag"></div><div class="barra-herr"><span class="nota">${lista.length} de 60</span>${lista.length < 60 ? `<button type="button" class="btn sec fino" data-mas>Agregar a la programación</button>` : ""}</div>
     <ul class="programa">${lista.map((e, i) => {
       const enlace = e.fuente && !esPropio(e.fuente), tipo = e._tipo || (enlace ? "enlace" : "video"), vivo = alAire(e) && e.fuente;
       return `<li data-i="${i}" class="${vivo ? "al-aire" : ""}">
@@ -1172,7 +1260,7 @@ function editorPrograma(cu, lista, tocar, { pantallas, videos = [], subirUrl, re
         <label class="campo"><span>Día</span><select data-dia><option value=""${!e.fecha ? " selected" : ""}>Todos los días</option><option value="fecha"${e.fecha ? " selected" : ""}>Un día</option></select></label>
         ${e.fecha ? `<label class="campo"><span>Fecha</span><input type="date" data-k="fecha" value="${esc(e.fecha)}"></label>` : ""}
         <label class="campo"><span>Hora de México</span><input type="time" data-k="hora" value="${esc(e.hora)}" step="60"></label>
-        <label class="campo"><span>Dura (minutos)</span><input type="number" data-k="dur" min="1" max="720" value="${esc(e.dur || 60)}"></label>
+        <label class="campo"><span>Dura en pantalla (minutos)</span><input type="number" data-k="dur" min="1" max="720" value="${esc(e.dur || 60)}"><small class="pg-durvid" data-durvid></small></label>
         <label class="campo"><span>Pantalla</span><select data-k="pantalla">${pantallas.map(([v, t]) => `<option value="${v}"${v === e.pantalla ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <label class="campo ancho"><span>Título <small>opcional</small></span><input data-k="titulo" maxlength="80" value="${esc(e.titulo || "")}" placeholder="Ej. Video de bienvenida"></label>
         <fieldset class="pg-fuente ancho"><legend>Qué pasa</legend>
@@ -1193,16 +1281,19 @@ function editorPrograma(cu, lista, tocar, { pantallas, videos = [], subirUrl, re
     li.querySelectorAll("[data-k]").forEach((x) => (x.oninput = x.onchange = () => { e[x.dataset.k] = x.dataset.k === "dur" ? +x.value : x.value; tocar(); }));
     li.querySelector("[data-dia]").onchange = (ev) => { e.fecha = ev.target.value ? hoyMx() : ""; tocar(); repintar(); };
     li.querySelectorAll("input[type=radio]").forEach((x) => (x.onchange = () => { e._tipo = x.value; e.fuente = ""; tocar(); repintar(); }));
-    const sel = li.querySelector("[data-vid]"); if (sel) sel.onchange = () => { e.fuente = sel.value; tocar(); repintar(); };
+    const sel = li.querySelector("[data-vid]"); if (sel) sel.onchange = () => { e.fuente = sel.value; tocar(); repintar(); if (esPropio(e.fuente)) durDe(e); };
+    const dv = li.querySelector("[data-durvid]");
+    if (dv && esPropio(e.fuente)) durVideo(e.fuente).then((s2) => { if (s2) dv.textContent = `El video dura ${mmss(s2)}${s2 < (+e.dur || 0) * 60 - 1 ? ": se repite" : ""}`; });
     li.querySelector("[data-agenda]").onchange = (ev) => { e.agenda = ev.target.checked; tocar(); };
     li.querySelector("[data-quitar]").onclick = () => { lista.splice(+li.dataset.i, 1); tocar(); repintar(); };
     const sb = li.querySelector("[data-subir]");
     if (sb) sb.onclick = async () => {
       sb.disabled = true;
       const [u] = await subirArchivo("programa", { video: true, prog: li.querySelector(".progreso"), url: subirUrl });
-      if (u) { e.fuente = u; tocar(); repintar(); } else sb.disabled = false;
+      if (u) { e.fuente = u; tocar(); repintar(); durDe(e); } else sb.disabled = false;
     };
   });
+  pintarAg();
   const mas = cu.querySelector("[data-mas]");
   if (mas) mas.onclick = () => { lista.push({ fecha: "", hora: "12:00", dur: 60, pantalla: pantallas[0][0], fuente: "", titulo: "", agenda: false, _tipo: "video" }); tocar(); repintar(); };
 }

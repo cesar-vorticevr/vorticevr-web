@@ -712,7 +712,7 @@ vec4 pasto(sampler2D m, vec2 uv) {
   }
 
   // la señal de eventos en vivo: se ve en la pantalla gigante del auditorio y en la del escenario chico
-  const evento = { anuncio: null, pantallas: {}, programa: {} };   // programa: lo programado en cada sala ahora (app.js, js/programa.js)   // si hay anuncio (p. ej. el milagro de las 4:20), sale en vez del evento de prueba
+  const evento = { anuncio: null, pantallas: {}, programa: {}, vids: {} };   // vids: el <video> programado que se ve ahora en cada sala (para verlo en grande)   // programa: lo programado en cada sala ahora (app.js, js/programa.js)   // si hay anuncio (p. ej. el milagro de las 4:20), sale en vez del evento de prueba
   const ev = { canvas: document.createElement("canvas") }; ev.canvas.width = 640; ev.canvas.height = 360;
   ev.tex = new THREE.CanvasTexture(ev.canvas); ev.tex.colorSpace = THREE.SRGBColorSpace;
   const matEv = new THREE.MeshBasicMaterial({ map: ev.tex, toneMapped: false, fog: false });
@@ -3098,12 +3098,12 @@ vec4 pasto(sampler2D m, vec2 uv) {
     if (Math.hypot(yo.x - AUD.x, yo.z - AUD.z) < 190 || Math.hypot(yo.x - spotCentro.x, yo.z - spotCentro.z) < 60) pintarEvento(t);
     // el video programado de cada sala (panel → Programación del Summit), como textura propia y sincronizado para todos
     for (const [id, mesh] of Object.entries(evento.pantallas)) {
-      const p = evento.programa[id]; let map = ev.tex;
+      const p = evento.programa[id]; let map = ev.tex; evento.vids[id] = null;
       if (p && mesh.visible) {
         const vd = videoDe(p.url), ahora = performance.now();
         vd.visto = ahora; if (p.sonar) { vd.suena = ahora + 600; vd.muted = false; vd.volume = 1; }
         sincronizar(vd, p.inicio); if (vd.paused) vd.play().catch(() => {});
-        if (vd.readyState >= 2) { if (!vd.tex) { vd.tex = new THREE.VideoTexture(vd); vd.tex.colorSpace = THREE.SRGBColorSpace; vd.tex.generateMipmaps = false; vd.tex.minFilter = THREE.LinearFilter; } map = vd.tex; }
+        if (vd.readyState >= 2) { if (!vd.tex) { vd.tex = new THREE.VideoTexture(vd); vd.tex.colorSpace = THREE.SRGBColorSpace; vd.tex.generateMipmaps = false; vd.tex.minFilter = THREE.LinearFilter; } map = vd.tex; evento.vids[id] = vd; }
       }
       const mt = mesh.userData.matYt || mesh.material;   // con YouTube encima la pantalla es un hueco (youtube.js): se cambia la guardada
       if (mt.map !== map) { mt.map = map; mt.needsUpdate = true; }

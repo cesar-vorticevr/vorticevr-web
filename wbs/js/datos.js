@@ -237,11 +237,12 @@ export function deVortice(m) {
   [m.logo, m.vertical, ...m.galeria.map((x) => x.img)].forEach((s) => imagenDe(s));
 }
 // ocupados: lo de /api/wellness/espacios (null si no contestó: todos los que no son propios van en renta)
-function prepararEspacios(ocupados) {
+// publicados: lo que guardaron en el panel (el local de Vórtice VR también se maneja desde ahí, encima de lo suyo)
+function prepararEspacios(ocupados, publicados = {}) {
   if (/[?&]ejemplo\b/.test(location.search)) return;
   for (const e of ESPACIOS) {
     const m = MARCAS.find((x) => x.id === e.id); if (!m) continue;
-    if (PROPIOS[e.id]) deVortice(m);
+    if (PROPIOS[e.id]) { deVortice(m); if (publicados[e.id]) aplicarContenido(m, publicados[e.id]); }
     else if (!(ocupados || {})[e.id]) enRenta(m, e);
   }
   // los eventos y fiestas de ejemplo de marcas que ya no están: el evento queda del Summit, la fiesta se quita
@@ -261,5 +262,5 @@ export async function cargarMarcas() {
     PROGRAMA_SUMMIT.splice(0, PROGRAMA_SUMMIT.length, ...pub.summit.programa);
     for (const e of paraAgenda(PROGRAMA_SUMMIT)) EVENTOS.push({ dia: e.dia, h: e.h, titulo: e.titulo, dur: e.dur, lugar: e.pantalla === "escenario" ? "Escenario chico" : "Auditorio", marca: null });
   }
-  prepararEspacios(esp?.ocupados || null);
+  prepararEspacios(esp?.ocupados || null, pub?.espacios || {});
 }

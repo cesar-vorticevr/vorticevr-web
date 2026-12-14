@@ -437,7 +437,13 @@ function tocar(cx, cy) {
     if (u.tipo === "pantalla" && u.pt.yt && yt.abrirGrande()) { metricas.clic("pantalla", u.pt.L?.m?.id); return; }   // con su video de YouTube: en grande
     if (u.tipo === "pantalla") { const pt = u.pt; return pt.exterior ? tocarPantalla(pt) : enLocal(L, pt.lado ? L.ante(pt.lado) : L.antePantalla, () => tocarPantalla(pt)); }
     if (u.tipo === "agenda") return verAgenda();
-    if (u.tipo === "evento") { metricas.clic("pantalla", "evento"); if (yt.abrirGrande()) return; return verGrande({ cv: u.cv, L: { m: null }, evento: true }); }   // como en los locales: la pantalla centrada en grande
+    if (u.tipo === "evento") {
+      metricas.clic("pantalla", "evento"); if (yt.abrirGrande()) return;
+      // (14 dic 2026, César: "cuando le doy click al auditorio no se pone el video que está en el fondo") con un video programado,
+      // en grande va ese video (el de la sala donde estás) y suena; si no, la pantalla del evento
+      const sala = zona?.id === "escenario" ? "escenario" : "auditorio";
+      return verGrande({ cv: u.cv, L: { m: null }, evento: true, sala, get vd() { return mundo.evento.vids[sala] || null; } });
+    }   // como en los locales: la pantalla centrada en grande
   }
   // el suelo tiene desniveles (gradas, playa): se busca el punto en dos pasos
   sueloPlano.constant = -yo.g.position.y;
@@ -671,7 +677,7 @@ function infoPrograma(pg) {
   const k = pg.e.fuente + "|" + pg.inicio; if (ytProg?.k === k) return ytProg.info;
   const i = incrustable(pg.e.fuente); if (!i) return null;
   const seg = Math.floor((Date.now() - pg.inicio) / 1000), enVivo = /\/live\//.test(pg.e.fuente);
-  const info = { ...i, titulo: pg.e.titulo, src: i.tipo === "youtube" && !enVivo && seg > 5 ? `${i.src}&start=${seg}` : i.src };
+  const info = { ...i, titulo: pg.e.titulo, inicio: pg.inicio, src: i.tipo === "youtube" && !enVivo && seg > 5 ? `${i.src}&start=${seg}` : i.src };
   ytProg = { k, info }; return info;
 }
 function conferenciaYT(dt) {
@@ -687,7 +693,7 @@ function conferenciaYT(dt) {
   for (const pt of salasPt) {
     const sid = pt.L.evento, pg = confSala ? null : programaAhora(PROGRAMA_SUMMIT, tocaSala(sid));
     const subido = pg && esPropio(pg.e.fuente);
-    mundo.evento.programa[sid] = subido ? { url: pg.e.fuente, inicio: pg.inicio, sonar: audioActivo === pt && !sala.video && !vgPt && !miPt && !paginaAbierta() } : null;
+    mundo.evento.programa[sid] = subido ? { url: pg.e.fuente, inicio: pg.inicio, sonar: vgPt ? vgPt.sala === sid && !vgMudo : audioActivo === pt && !sala.video && !miPt && !paginaAbierta() } : null;
     pt.conVideo = !!(confSala || pg);   // sin el sonido de prueba del evento: suena el video
   }
   const idZ = zona?.id === "auditorio" || zona?.id === "escenario" ? zona.id : null;

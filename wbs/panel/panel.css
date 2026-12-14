@@ -487,3 +487,26 @@ textarea { resize: vertical; min-height: 80px; }
 .pg-fuente .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .pg-vista { width: 100%; max-width: 360px; aspect-ratio: 16 / 9; border-radius: 10px; background: #111; }
 .programa .check { display: flex; gap: 8px; align-items: center; }
+
+/* La agenda de la programación (14 dic 2026, César: "¿no debería de poder verlo como agenda?") */
+.pg-agenda { margin-bottom: 16px; padding: 14px; border-radius: 14px; background: #fff; border: 1px solid #e6dccb; display: grid; gap: 10px; }
+.pg-dias { display: flex; gap: 6px; flex-wrap: wrap; }
+.pg-tabla { display: grid; gap: 6px; }
+.pg-fila { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: center; }
+.pg-fila > span { font-size: .82rem; font-weight: 600; color: #5a4a35; }
+.pg-riel { position: relative; height: 38px; border-radius: 8px; background: #faf6ef; }
+.pg-horas .pg-riel { height: 18px; background: none; }
+.pg-horas b { position: absolute; transform: translateX(-50%); font-size: .7rem; font-weight: 500; color: #8a7a62; white-space: nowrap; }
+.pg-linea { position: absolute; top: 0; bottom: 0; width: 1px; background: #ece2d2; }
+.pg-ahora { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #e5484d; z-index: 2; }
+.pg-bloque { position: absolute; height: 28px; min-width: 6px; padding: 0 6px; border: 1px solid #b08a3e; border-radius: 6px; background: #f1dfb6; color: #4a3a20; font: inherit; font-size: .74rem; text-align: left; overflow: hidden; cursor: pointer; }
+.pg-bloque span { position: relative; z-index: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 26px; }
+.pg-bloque em { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(232, 120, 40, .55) 0 5px, rgba(232, 120, 40, .15) 5px 10px); }
+.pg-bloque.cortado { border-color: #e07a2a; }
+.pg-avisos { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: #fff4e8; color: #8a4a12; font-size: .85rem; display: grid; gap: 4px; }
+.pg-durvid { display: block; margin-top: 4px; font-size: .74rem; color: #8a7a62; }
+.programa li.resalta { animation: pg-resalta 1.6s; }
+@keyframes pg-resalta { 0%, 40% { box-shadow: 0 0 0 3px #c9a25a; } 100% { box-shadow: none; } }
+@media (max-width: 600px) { .pg-fila { grid-template-columns: 78px 1fr; } }
+.pg-dias .chip { border: 1px solid #e6dccb; background: #fff; padding: 5px 12px; font: inherit; font-size: .8rem; cursor: pointer; text-transform: capitalize; }
+.pg-dias .chip.activo { background: #c9a25a; border-color: #c9a25a; color: #fff; }
