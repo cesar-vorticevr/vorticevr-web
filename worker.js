@@ -263,7 +263,7 @@ function secure(res, url) {
   const h = new Headers(res.headers);
   h.set("X-Content-Type-Options", "nosniff");
   // la página de un recorrido 360 se puede incrustar en el sitio del cliente (iframe); todo lo demás, solo en este sitio
-  if (/^\/recorridos\/[a-z0-9-]+\/(index\.html)?$/.test(url.pathname) && url.pathname !== "/recorridos/visor/") { h.delete("X-Frame-Options"); h.set("Content-Security-Policy", "frame-ancestors *"); }
+  if (/^\/recorridos\/[a-z0-9-]+\/(index\.html)?$/.test(url.pathname) && !/^\/recorridos\/(visor|informes)\//.test(url.pathname)) { h.delete("X-Frame-Options"); h.set("Content-Security-Policy", "frame-ancestors *"); }
   else h.set("X-Frame-Options", "SAMEORIGIN");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=()");
@@ -560,6 +560,33 @@ async function api(request, env, ctx, url) {
     ctx.waitUntil(bump(env, "contacts").run());
     const sent = await sendMail(env, env.CONTACT_TO || "hola@vorticevr.mx", `Contacto: ${name} · ${topic}`, html, undefined, em);
     return sent ? json({ ok: true }) : json({ error: "No se pudo enviar. Escríbenos a hola@vorticevr.mx." }, 502);
+  }
+
+  // "Agenda tu recorrido" (/recorridos/informes/) → correo a CONTACT_TO con todo y, si dejó correo, confirmación al negocio
+  if (path === "/api/recorrido-cita" && M === "POST") {
+    const b = await request.json().catch(() => ({}));
+    if (b.web) return json({ ok: true }); // honeypot
+    const t = (v, n) => String(v || "").trim().slice(0, n);
+    const name = t(b.name, 80), biz = t(b.business, 120), em = b.email ? normEmail(b.email) : "";
+    const phone = String(b.phone || "").replace(/[^\d+ ()-]/g, "").slice(0, 20);
+    if (!name || !biz) return json({ error: "Escribe tu nombre y el nombre de tu negocio." }, 400);
+    if (!em && phone.replace(/\D/g, "").length < 10) return json({ error: "Déjanos tu WhatsApp (10 dígitos) o un correo válido para contactarte." }, 400);
+    if (!(await limit(env, "contact:" + ip, 5, 3600e3)) || !(await limit(env, "contact:all", 200, 864e5))) return json({ error: "Recibimos muchas solicitudes seguidas. Intenta en un rato o escríbenos por WhatsApp." }, 429);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") ? new Date(b.date + "T12:00:00Z").toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+    const rows = [["Negocio", biz], ["Giro", t(b.giro, 60)], ["Ciudad", t(b.city, 80)], ["Tamaño", t(b.size, 80)], ["Nombre", name], ["Cargo", t(b.role, 80)],
+      ["WhatsApp / teléfono", phone], ["Correo", em], ["Prefiere", t(b.contact, 40)], ["Fecha preferida", date], ["Horario", t(b.time, 40)], ["Página o redes", t(b.site, 200)], ["Comentarios", t(b.message, 1500)]].filter(r => r[1]);
+    const table = rows.map(([k, v]) => `<tr><td style="color:#a99bcb;padding:6px 12px 6px 0;vertical-align:top;white-space:nowrap">${k}</td><td style="padding:6px 0;white-space:pre-wrap"><b>${esc(v)}</b></td></tr>`).join("");
+    const wa = phone.replace(/\D/g, "").length >= 10 ? `<p><a href="https://wa.me/${(d => d.length === 10 ? "52" + d : d)(phone.replace(/\D/g, ""))}" style="color:#ffbe55">Escribirle por WhatsApp →</a></p>` : "";
+    const html = shell(`<h1 style="font-size:20px">Quieren un recorrido virtual: ${esc(biz)}</h1><table style="border-collapse:collapse;font-size:14px">${table}</table>${wa}
+<p style="color:#a99bcb;font-size:12px">${em ? "Contesta este correo para responderle directamente." : "No dejó correo: contáctalo por WhatsApp."}</p>`);
+    ctx.waitUntil(bump(env, "contacts").run());
+    const sent = await sendMail(env, env.CONTACT_TO || "hola@vorticevr.mx", `Recorrido 360: ${biz} · ${name}`, html, undefined, em || undefined);
+    if (!sent) return json({ error: "No se pudo enviar. Escríbenos por WhatsApp." }, 502);
+    if (em) ctx.waitUntil(sendMail(env, em, "Recibimos tu solicitud de recorrido virtual · Vórtice VR", shell(`<h1 style="font-size:20px">¡Gracias, ${esc(name.split(" ")[0])}!</h1>
+<p>Recibimos tu solicitud de un <b>recorrido virtual 360</b> para <b>${esc(biz)}</b>. Te contactamos pronto para platicar de tu espacio y agendar la visita.</p>
+<p>Mientras, date una vuelta por los recorridos que hemos hecho: <a href="https://vorticevr.mx/recorridos/" style="color:#ffbe55">vorticevr.mx/recorridos</a></p>
+<p style="color:#a99bcb;font-size:12px">Si tienes dudas, contesta este correo.</p>`, "Recibiste este correo porque se pidió información de un recorrido virtual con esta dirección en vorticevr.mx. Si no fuiste tú, ignóralo."), undefined, env.CONTACT_TO || "hola@vorticevr.mx"));
+    return json({ ok: true });
   }
 
   // workshop request from /talleres/ → email to CONTACT_TO with everything, and a short confirmation to the school
