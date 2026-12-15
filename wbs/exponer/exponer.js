@@ -72,7 +72,7 @@ function abrirDetalle(id, { foco = true } = {}) {
     <p class="det-nota">El costo depende del espacio y del tiempo; te lo compartimos al revisar tu solicitud.</p>
     <div class="det-btns">
       ${ocupadoPor ? "" : `<a class="btn" href="${SOLICITAR}${encodeURIComponent(e.id)}">Solicitar este espacio</a>`}
-      <a class="btn claro" href="../#espacio=${encodeURIComponent(e.id)}">Verlo en la isla</a>
+      <a class="btn claro" href="../isla/#espacio=${encodeURIComponent(e.id)}">Verlo en la isla</a>
       <a class="btn claro" href="#contacto" data-contacto>Pedir información</a>
     </div>`;
   $("#det-vacio").hidden = true; $("#det-contenido").hidden = false;

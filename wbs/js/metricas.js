@@ -6,12 +6,13 @@
 // Se guarda en este navegador (wcb-metricas) y los eventos se mandan al servidor (/api/wellness/eventos en el worker de
 // vorticevr-web, _wellness/panel.js) cada ~20 s y al salir, con la cuenta de Vórtice VR si hay sesión: de ahí salen los
 // informes del panel (/wbs/panel/) de cada marca y del Summit (13 dic 2026).
-const K = "wcb-metricas", KU = "wcb-uid", SERVIDOR = new URL("../api/wellness/eventos", location.href).href;
+const K = "wcb-metricas", KU = "wcb-uid", SERVIDOR = new URL("../../api/wellness/eventos", import.meta.url).href;
 const token = () => { try { return JSON.parse(localStorage.getItem("vvr-sesion") || "null")?.token || null; } catch { return null; } };
 const leer = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } };
 const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 
-export function crearMetricas() {
+// canal (14 dic 2026, César: "así sabremos cuál prefiere la gente"): "3d" la isla, "web" la página web, "portada" la de las dos puertas
+export function crearMetricas({ canal = "3d" } = {}) {
   let uid = localStorage.getItem(KU);
   if (!uid) { uid = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem(KU, uid); }
   const d = leer();
@@ -24,7 +25,7 @@ export function crearMetricas() {
   const cola = [];
   let actual = null, marcaActual = null, t0 = null, tSesion = performance.now(), sucio = true;
   const lugar = (clave, info = {}) => (d.lugares[clave] ||= { nombre: info.nombre || clave, marca: info.marca || null, entradas: 0, uids: [], ms: 0, clics: {} });
-  const evento = (tipo, extra) => { cola.push({ t: Date.now(), uid, tz, idioma, tipo, lugar: actual, marca: marcaActual, ...extra }); sucio = true; };
+  const evento = (tipo, extra) => { cola.push({ t: Date.now(), uid, tz, idioma, canal, tipo, lugar: actual, marca: marcaActual, ...extra }); sucio = true; };
   // cierra el tiempo del lugar donde estás (al cambiar de lugar, al esconder la pestaña o al salir)
   function cerrar() {
     if (!actual || t0 === null) return;
@@ -78,5 +79,5 @@ export function crearMetricas() {
     const flujo = Object.entries(d.flujo).sort((a, b) => b[1] - a[1]).slice(0, 10);
     return { sesiones: d.sesiones, ms: d.ms, lugares: top, flujo, origen: d.origen };
   }
-  return { uid, tz, idioma, entrar, clic, resumen, isla, guardar, get actual() { return actual; }, datos: d };
+  return { uid, tz, idioma, canal, entrar, clic, resumen, isla, guardar, get actual() { return actual; }, datos: d };
 }

@@ -159,7 +159,7 @@ export const MARCAS = BASE.map((b, k) => {
 // ---------- contenido publicado por las marcas desde su panel (/wbs/panel/; servidor en vorticevr-web/_wellness/panel.js) ----------
 // Cada espacio de la isla tiene el id de su marca de ejemplo. Lo que la marca publica reemplaza, campo por campo, lo de ejemplo
 // (en el mismo objeto, así todo lo que ya apunta a la marca lo ve). Si el servidor no contesta en 2.5 s, se queda lo de ejemplo.
-const API_MARCAS = new URL("../api/wellness/marcas", location.href).href, API_ESPACIOS = new URL("../api/wellness/espacios", location.href).href;
+const API_MARCAS = new URL("../../api/wellness/marcas", import.meta.url).href, API_ESPACIOS = new URL("../../api/wellness/espacios", import.meta.url).href;
 // la agenda del panel trae fecha y hora de México; la isla la cuenta en días desde hoy (agenda.js)
 function diasDesdeHoy(fecha) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -195,7 +195,7 @@ export function aplicarContenido(m, d) {
 // Un espacio sin marca asignada (no sale en /api/wellness/espacios) deja el contenido de ejemplo y muestra el anuncio de su paquete:
 // logo «Disponible», vertical y video hechos con tools/anuncios-renta/generar.html (archivos en anuncios/). Todo lo que se toca ahí
 // abre la solicitud del espacio (app.js, solicitarEspacio). ?ejemplo deja las marcas de ejemplo como antes (para demos).
-const A = "anuncios/";
+const A = new URL("../anuncios/", import.meta.url).href;   // desde la isla (/wbs/isla/) y la web (/wbs/web/)
 const FOTOS_PAQ = {
   basico: ["gal-fuera", "local1-dentro", "isla-mirador"],
   terraza: ["local2-fuera", "local2-terraza", "local1-dentro"],

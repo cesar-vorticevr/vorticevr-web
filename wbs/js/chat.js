@@ -6,7 +6,7 @@
 // - Panel flotante que no tapa el mundo: sigues caminando con él abierto. Abierto revisa cada 4 s; cerrado cada 25 s
 //   (para el número de nuevos y para contar quién está).
 
-const API = new URL("../api/", location.href).href;
+const API = new URL("../../api/", import.meta.url).href;
 const SES = "vvr-sesion";
 const sesion = () => { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.token ? s : null; } catch { return null; } };
 async function api(path, json) {

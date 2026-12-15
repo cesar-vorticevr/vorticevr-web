@@ -13,6 +13,7 @@ export const PERFILES = ["Visitante", "Founder o emprendedor", "Inversionista", 
 export const INTERESES = [["visitar", "No, vengo a recorrer", "Pláticas, música, marcas y encuentros."], ["marca", "Sí, tengo o represento una marca", "Entra a tu stand o registra tu marca."], ["exponer", "Me interesa exponer", "Conoce los espacios y lo que incluye cada uno."]];
 const PAISES = ["México", "Estados Unidos", "Canadá", "España", "Colombia", "Argentina", "Chile", "Perú", "Guatemala", "Costa Rica", "Brasil", "Otro"];
 const SELLO = new URL("../modelos/locales/texturas/wbs-sello.png", import.meta.url).href;
+const RAIZ = new URL("../../", import.meta.url).href, WBS = new URL("../", import.meta.url).href;   // enlaces que sirven igual desde /wbs/isla/ y /wbs/web/
 
 const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const leerLocal = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
@@ -32,7 +33,7 @@ export function camposTarjeta(t, cuenta) {
     </fieldset>
     <label class="ancho"><span>Me describe mejor</span><select name="perfil">${PERFILES.map((p) => `<option${(t?.perfil || "Visitante") === p ? " selected" : ""}>${p}</option>`).join("")}</select></label>
     <datalist id="tj-paises">${PAISES.map((p) => `<option value="${p}">`).join("")}</datalist>
-    <label class="check ancho"><input type="checkbox" name="permiso"${!t || t.permiso ? " checked" : ""}><span>Acepto que las marcas cuyos locales visite o cuyo contacto abra en el Wellness Business Summit reciban mi tarjeta, según el <a href="../privacidad/" target="_blank" rel="noopener">aviso de privacidad</a>. Lo puedo quitar cuando quiera en Mis datos.</span></label>
+    <label class="check ancho"><input type="checkbox" name="permiso"${!t || t.permiso ? " checked" : ""}><span>Acepto que las marcas cuyos locales visite o cuyo contacto abra en el Wellness Business Summit reciban mi tarjeta, según el <a href="${RAIZ}privacidad/" target="_blank" rel="noopener">aviso de privacidad</a>. Lo puedo quitar cuando quiera en Mis datos.</span></label>
   </div>`;
 }
 export function leerTarjeta(form) {
@@ -83,7 +84,7 @@ export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
         <label>Contraseña${campoPass(`name="password" autocomplete="${modo === "crear" ? "new-password" : "current-password"}" minlength="8" required`)}${modo === "crear" ? "<small>8 caracteres o más.</small>" : ""}</label>
         <p class="bv-error" role="alert" hidden></p>
         <button class="bv-btn" type="submit">${modo === "crear" ? "Crear mi cuenta" : "Entrar"}</button>
-        ${modo === "entrar" ? `<a class="bv-link" href="../cuenta/" target="_blank" rel="noopener">Olvidé mi contraseña</a>` : `<p class="bv-nota">Te mandaremos un código a tu correo para confirmarla. Al crearla aceptas los <a href="../terminos/" target="_blank" rel="noopener">términos</a> y el <a href="../privacidad/" target="_blank" rel="noopener">aviso de privacidad</a>.</p>`}
+        ${modo === "entrar" ? `<a class="bv-link" href="${RAIZ}cuenta/" target="_blank" rel="noopener">Olvidé mi contraseña</a>` : `<p class="bv-nota">Te mandaremos un código a tu correo para confirmarla. Al crearla aceptas los <a href="${RAIZ}terminos/" target="_blank" rel="noopener">términos</a> y el <a href="${RAIZ}privacidad/" target="_blank" rel="noopener">aviso de privacidad</a>.</p>`}
       </form><button class="bv-atras" data-atras>Regresar</button>`);
     capa.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => cuentaPaso(b.dataset.m, capa.querySelector("[name=email]").value)));
     atras(inicio);
@@ -149,8 +150,8 @@ export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
       ${mias.length ? ops(mias.map((m) => `<button class="bv-op" data-ir="${escH(m.id)}" style="--c:${escH(m.color)}"><b>${escH(m.nombre)}</b><span>Entrar directo a la puerta de tu stand.</span></button>`).join(""))
         : `<p class="bv-texto">${admin ? "Entras como organizador del Summit." : "Registra tu marca desde tu cuenta, comparte el acceso con tu equipo y solicita el espacio que te interese. Los organizadores revisan tu solicitud y te asignan tu stand."}</p>`}
       ${ops(`<button class="bv-op" data-aurora><b>Conocer los espacios con Aurora</b><span>Te acompaña a verlos en la isla y te cuenta todo lo que incluye cada uno.</span></button>
-        <a class="bv-op" href="../exponer/" target="_blank" rel="noopener"><b>Ver los espacios y lo que incluyen</b><span>El croquis de la isla, por categoría, con los que están libres.</span></a>
-        <a class="bv-op" href="../panel/${mias.length ? "" : "#t=marcas"}" target="_blank" rel="noopener"><b>${mias.length ? "Administrar mi stand" : "Registrar mi marca y solicitar un espacio"}</b><span>${mias.length ? "Tu contenido, tu equipo, tus contactos e informes." : "Desde el panel del Summit, con tu misma cuenta."}</span></a>`)}
+        <a class="bv-op" href="${WBS}exponer/" target="_blank" rel="noopener"><b>Ver los espacios y lo que incluyen</b><span>El croquis de la isla, por categoría, con los que están libres.</span></a>
+        <a class="bv-op" href="${WBS}panel/${mias.length ? "" : "#t=marcas"}" target="_blank" rel="noopener"><b>${mias.length ? "Administrar mi stand" : "Registrar mi marca y solicitar un espacio"}</b><span>${mias.length ? "Tu contenido, tu equipo, tus contactos e informes." : "Desde el panel del Summit, con tu misma cuenta."}</span></a>`)}
       <button class="bv-btn sec" data-recorrer>Entrar a recorrer</button><button class="bv-atras" data-atras>Regresar</button>`);
     atras(tarjeta);
     capa.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => terminar({ ir: b.dataset.ir })));

@@ -64,6 +64,10 @@ const CLICS = {
   catalogo: "Catálogo abierto", galeria: "Galería vista", info: "Información del local", solicitar: "Solicitar información",
   tarjeta_enviada: "Tarjetas recibidas", contacto: "Contacto abierto", micrositio: "Página de la marca", ir_marca: "Llegaron con «Ir a»",
   buzon: "Mensajes al buzón", agenda: "Agenda vista", agendar: "Eventos agendados", buzon_entrar: "Entraron a su cuenta", buzon_cuenta: "Crearon cuenta",
+  // la página web y la portada (14 dic 2026)
+  puerta_web: "Portada: eligieron la web", puerta_3d: "Portada: eligieron la isla 3D", desde_web: "Llegaron a su local desde la web",
+  ir_isla_marca: "De la web a su local en la isla", "ir_isla_marca-pie": "De la web a su local en la isla", ir_isla_cabecera: "De la web a la isla", ir_isla_banda: "De la web a la isla", ir_isla_barra: "De la web a la isla",
+  ir_exponer: "De la web a «Expón tu marca»", auditorio_sonido: "Web: le subieron al Auditorio",
 };
 const nombreClic = (c) => CLICS[c] || String(c || "").replace(/_/g, " ");
 const ZONAS = {
@@ -116,6 +120,9 @@ function nombreLugar(l) {
   // claves de la isla (js/metricas.js vía app.js): local:<marca>, gran:<marca>:<piso 0-2>, zona:<lugar>
   const [tipo, a, b] = String(l).split(":");
   if (tipo === "local") return demo(a)?.nombre || a;
+  // la página web (web/web.js): web:inicio, web:marcas, web:agenda y web:<marca> (la página de la marca)
+  if (tipo === "web") return { inicio: "Web · Inicio y Auditorio", marcas: "Web · Directorio de marcas", agenda: "Web · Agenda" }[a] || `Web · ${demo(a)?.nombre || a}`;
+  if (tipo === "portada") return "Portada (las dos puertas)";
   if (tipo === "gran") return `${demo(a)?.nombre || a} · ${["Planta baja", "Piso 2", "Terraza"][+b] || "Piso " + b}`;
   const fijos = { auditorio: "Auditorio WBS", escenario: "Escenario Wellness", muelle: "Muelle", isla: "Árbol de la vida", puente: "Puentes", anillo: "Paseo", galeria: "Galerías", pista: "Pistas con DJ", patrocinios: "Pantallas de patrocinadores", afuera: "Jardines", playa: "Playa" };
   const k = tipo === "zona" ? a : tipo;
@@ -258,6 +265,25 @@ function barrasH(items, t = "Aún no hay datos en este periodo.") {
   return `<ul class="hbar">${items.map((i) => `<li><span class="hbar-t">${esc(i.t)}${i.sub ? `<small>${esc(i.sub)}</small>` : ""}</span><span class="hbar-b"><i style="width:${Math.max(2, Math.round(((i.n || 0) / max) * 100))}%"></i></span><b>${esc(i.v ?? num(i.n))}</b></li>`).join("")}</ul>`;
 }
 const tile = (v, t, sub = "", clase = "") => `<div class="tile ${clase}"><b>${esc(v)}</b><span>${esc(t)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+// Web contra isla 3D (14 dic 2026, César: "así sabremos cuál prefiere la gente"): las mismas medidas lado a lado
+function compararCanales(r, summit = false) {
+  const k = r.canales; if (!k) return "";
+  const w = k.web, d = k["3d"], filas = [
+    ["Personas", num(w.visitantes), num(d.visitantes)],
+    ["Con cuenta", num(w.conCuenta), num(d.conCuenta)],
+    ...(summit ? [["Visitas", num(w.sesiones), num(d.sesiones)]] : []),
+    ["Tiempo promedio por persona", dur(w.promedioPersona), dur(d.promedioPersona)],
+    ["Tiempo total", dur(w.ms), dur(d.ms)],
+    [summit ? "Entradas a marcas" : "Entradas a tu espacio", num(w.visitasMarcas), num(d.visitasMarcas)],
+    ["Clics", num(w.clics), num(d.clics)],
+    ["Tarjetas recibidas", num(w.contactos), num(d.contactos)],
+  ];
+  const total = (w.visitantes || 0) + (d.visitantes || 0);
+  const p = r.puertas || {}, elig = (p.web || 0) + (p["3d"] || 0);
+  return bloque(summit ? "Web o isla 3D" : "Desde la web o la isla 3D", `<div class="tabla-env"><table class="tabla"><thead><tr><th></th><th>Página web</th><th>Isla 3D</th></tr></thead><tbody>
+    ${filas.map(([t, a, b]) => `<tr><td>${esc(t)}</td><td>${a}</td><td>${b}</td></tr>`).join("")}</tbody></table></div>
+    <p class="nota">${total ? `${pct((w.visitantes || 0) / total)} de las personas usó la web y ${pct((d.visitantes || 0) / total)} la isla 3D` : "Aún no hay datos en este periodo"}${summit && r.ambos ? `; ${num(r.ambos)} usaron las dos` : ""}.${summit && elig ? ` En la portada, ${num(p.web || 0)} eligieron la web y ${num(p["3d"] || 0)} la isla.` : ""}</p>`);
+}
 const bloque = (t, html, clase = "") => `<section class="bloque ${clase}"><h3>${esc(t)}</h3>${html}</section>`;
 
 // ======================================================================
@@ -268,7 +294,7 @@ function vistaSummit(t) {
   const tabs = [["resumen", "Resumen"], ["solicitudes", "Solicitudes" + pend], ["espacios", "Espacios"], ["marcas", "Marcas"], ["usuarios", "Usuarios"], ["programa", "Programación"], ["admins", "Administradores"], ["bitacora", "Bitácora"]];
   if (!tabs.some(([k]) => k === t)) t = "resumen";
   if (E) E.fresco = false;   // al volver a un espacio se lee otra vez (pudo cambiar de estado aquí)
-  app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Wellness Business Summit</h1><p class="sub">${YO.summit === "dueno" ? "Dueño del Summit" : "Administración del evento"}</p></div><a class="btn fino" href="../" target="_blank" rel="noopener">Ver la isla</a></header>
+  app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Wellness Business Summit</h1><p class="sub">${YO.summit === "dueno" ? "Dueño del Summit" : "Administración del evento"}</p></div><a class="btn fino" href="../isla/" target="_blank" rel="noopener">Ver la isla</a></header>
     ${nav(tabs, t, (k) => "#t=" + k)}<div class="cuerpo" id="cuerpo">${cargando()}</div></div>`;
   const c = app.querySelector("#cuerpo");
   ({ resumen: resumenSummit, solicitudes: solicitudesSummit, espacios: espaciosSummit, marcas: catalogoMarcas, usuarios: usuariosSummit, programa: programaSummit, admins: adminsSummit, bitacora: (c) => bitacora(c, { summit: true }) })[t](c);
@@ -629,10 +655,11 @@ async function resumenSummit(c) {
       ${tile(num(r.visitantes), "Visitantes", `en los últimos ${r.dias || DIAS} días`, "grande")}
       ${tile(num(r.conCuenta), "Con cuenta", r.visitantes ? `${pct((r.conCuenta || 0) / r.visitantes)} de los visitantes` : "")}
       ${tile(num(r.regresan), "Regresan", r.visitantes ? `${pct((r.regresan || 0) / r.visitantes)} volvió otro día` : "")}
-      ${tile(num(r.sesiones), "Visitas", "veces que entraron a la isla")}
+      ${tile(num(r.sesiones), "Visitas", "veces que entraron al Summit (web o isla)")}
       ${tile(dur(r.ms), "Tiempo total", "sumando a todos")}
       ${tile(dur(r.promedioPersona), "Promedio por persona")}
     </div>
+    ${compararCanales(r, true)}
     ${bloque("Visitantes por día", barras(r.porDia, "visitantes", (d) => `${num(d.visitantes)} visitantes · ${num(d.sesiones)} visitas · ${dur(d.ms)}`))}
     ${bloque("Marcas", marcas.length ? `<div class="tabla-env"><table class="tabla"><thead><tr><th>Marca</th><th>Entró</th><th>Visitantes</th><th>Entradas</th><th>Tiempo</th><th>Clics</th><th>Contactos</th></tr></thead><tbody>
       ${marcas.map((m, i) => { const d = demo(m.marca); return `<tr><td><a href="#espacio=${esc(encodeURIComponent(m.marca))}&t=informes" class="celda-marca"><em>${i + 1}</em>${medallon(d?.nombre || m.marca, d?.color, null, "chico")}${esc(d?.nombre || m.marca)}</a></td>
@@ -774,7 +801,7 @@ async function vistaEspacio(id, t) {
       <div class="esp-id">${medallon(valor("nombre"), valor("color"), valor("logo"), "grande")}<div><h1 id="esp-nombre">${esc(valor("nombre"))}</h1>
         <p class="sub">${esc(TIPO(id))}${espacio(id) ? ` · ${esc(ubicacion(id))}` : ""}</p>
         <p class="insignias"><span class="rol">${ROL[E.rol] || E.rol}</span><span class="estado ${E.activo ? "pub" : "ocu"}">${E.activo ? "Publicado" : "Sin publicar"}</span></p></div></div>
-      <a class="btn fino" href="../#marca=${esc(encodeURIComponent(id))}" target="_blank" rel="noopener">Ver en la isla</a>
+      <a class="btn fino" href="../isla/#marca=${esc(encodeURIComponent(id))}" target="_blank" rel="noopener">Ver en la isla</a>
     </header>
     ${nav(tabs, t, (k) => `#espacio=${encodeURIComponent(id)}&t=${k}`)}<div class="cuerpo" id="cuerpo"></div></div>`;
   const sel = app.querySelector("#cambiar"); if (sel) sel.onchange = () => (location.hash = "espacio=" + encodeURIComponent(sel.value));
@@ -1471,6 +1498,7 @@ async function informesEspacio(c) {
       ${tile(dur(r.promedioPersona), "Tiempo promedio por persona", `${dur(r.ms)} en total`)}
       ${tile(num(r.contactos), "Contactos", "tarjetas recibidas")}
     </div>
+    ${compararCanales(r)}
     ${bloque("Visitantes por día", barras(r.porDia, "visitantes", (d) => `${num(d.visitantes)} visitantes · ${num(d.entradas)} entradas · ${dur(d.ms)}`))}
     <div class="dos">
       ${bloque("Lo que más interesa", barrasH((r.clics || []).map((k) => ({ t: nombreClic(k.clic), n: k.n, sub: `${num(k.personas)} personas` }))))}
@@ -1662,7 +1690,7 @@ function misMarcas() {
         <p class="nota">Si alguien de tu equipo ya la registró, pídele que te agregue con este correo: <b>${esc(YO.yo?.email || "")}</b></p>
         <p><a class="btn" href="#t=registrar">Registrar mi marca</a></p></section>`}
       ${sueltos.length ? bloque("Espacios que administras", `<ul class="personas">${sueltos.map((e) => `<li><div class="persona"><b>${esc(e.nombre || nombreEspacio(e.id))}</b><small>${esc(TIPO(e.id))} · ${esc(ubicacion(e.id))}</small></div><a class="btn fino" href="#espacio=${esc(encodeURIComponent(e.id))}">Abrir</a></li>`).join("")}</ul>`) : ""}
-      <p class="nota claro centro"><a href="../" target="_blank" rel="noopener">Ir a la isla</a></p>
+      <p class="nota claro centro"><a href="../isla/" target="_blank" rel="noopener">Ir a la isla</a></p>
     </div></div>`;
 }
 function tarjetaMiMarca(m) {
@@ -1843,7 +1871,7 @@ function espacioMarca(c, r = {}) {
     c.innerHTML = `<section class="bloque ficha-marca" style="--c:${P.color}"><h3>Su espacio en la isla</h3>
       <p class="ficha-clave"><b>${esc(e.clave)}</b><span>${esc(e.zona)}</span></p>
       <p class="insignias"><span class="paq">${esc(P.nombre)}</span></p>
-      <div class="fila"><a class="btn" href="#espacio=${esc(encodeURIComponent(espId))}">Abrir el espacio</a><a class="btn sec" href="../#marca=${esc(encodeURIComponent(espId))}" target="_blank" rel="noopener">Ver en la isla</a></div>
+      <div class="fila"><a class="btn" href="#espacio=${esc(encodeURIComponent(espId))}">Abrir el espacio</a><a class="btn sec" href="../isla/#marca=${esc(encodeURIComponent(espId))}" target="_blank" rel="noopener">Ver en la isla</a></div>
       <details class="incluye"><summary>Qué incluye</summary>${incluyeHtml(e.tipo)}</details></section>`;
     return;
   }

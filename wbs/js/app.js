@@ -1235,6 +1235,9 @@ function abrirHash() {
   const e = (h.match(/espacio=([\w-]+)/) || [])[1]; if (e) cuandoEntre(() => verEspacio(e));
   if (/aurora=exponer/.test(h)) cuandoEntre(() => llevarConAurora());
   if (/buzon=summit/.test(h)) cuandoEntre(() => buzon.escribirA("summit"));
+  // desde la página web (…/wbs/web/): «Visitarla en la isla 3D» te deja en la puerta de su local, mirándola
+  const l = (h.match(/local=([\w-]+)/) || [])[1], ml = l && MARCAS.find((x) => x.id === l);
+  if (ml) cuandoEntre(() => { const d = puertaDe(ml); if (d) { metricas.clic("desde_web", ml.id); transportar(d); } });
 }
 addEventListener("hashchange", abrirHash); setTimeout(abrirHash, 0);
 const locales3D = (m) => mundo.locales?.find((L) => L.m === m) || null;
@@ -1414,7 +1417,7 @@ function hablarAurora(i = -1) {
 let ocupados = null;
 async function espaciosOcupados() {
   if (ocupados) return ocupados;
-  try { const r = await fetch(new URL("../api/wellness/espacios", location.href)); ocupados = conPropios(r.ok ? (await r.json()).ocupados : {}); } catch { ocupados = conPropios({}); }
+  try { const r = await fetch(new URL("../../api/wellness/espacios", import.meta.url)); ocupados = conPropios(r.ok ? (await r.json()).ocupados : {}); } catch { ocupados = conPropios({}); }
   return ocupados;
 }
 espaciosOcupados();
@@ -1425,15 +1428,15 @@ function htmlExponer(tipo = null) {
     <p>Hay locales de 1, 2 y 3 pisos. ¿Cuál te cuento?</p>
     <div class="anf-paq">${ORDEN_PAQUETES.map((k) => { const p = PAQUETES[k], n = libresDe(k).length;
       return `<button data-paq="${k}" style="--c:${p.color}"><b>${p.nombre}</b><small>${esc(p.lema)}</small><i>${p.cotizacion ? "Patrocinador principal" : n ? `${n} disponibles` : "Sin lugares por ahora"}</i></button>`; }).join("")}</div>
-    <p class="anf-pie"><a href="../exponer/" target="_blank" rel="noopener">Ver el croquis con todos los espacios</a></p>`;
+    <p class="anf-pie"><a href="exponer/" target="_blank" rel="noopener">Ver el croquis con todos los espacios</a></p>`;
   const n = libresDe(tipo).length;
   return `<p><b>${P.nombre}</b> · <i>${esc(P.lema)}</i></p><p>${esc(P.resumen)}</p>
     <ul class="anf-incluye">${P.incluye.map(([t, d]) => `<li><b>${esc(t)}</b> ${esc(d)}</li>`).join("")}</ul>
     <p>${P.cotizacion ? "Es el espacio del patrocinador principal: lo platicamos contigo." : n ? `Hay ${n} disponibles. El costo depende del espacio y del tiempo; te lo comparten los organizadores al revisar tu solicitud.` : "Por ahora están todos ocupados, pero puedes dejar tu solicitud y te avisamos."}</p>
     <div class="anf-acciones">
       <button data-ver-paq="${tipo}">Llévame a ver uno</button>
-      <a href="../exponer/#${tipo}" target="_blank" rel="noopener">Ver los espacios libres</a>
-      <a href="../panel/#solicitar=" target="_blank" rel="noopener" data-solicitar>Solicitar un espacio</a>
+      <a href="exponer/#${tipo}" target="_blank" rel="noopener">Ver los espacios libres</a>
+      <a href="panel/#solicitar=" target="_blank" rel="noopener" data-solicitar>Solicitar un espacio</a>
       <button data-paq="">Otros espacios</button>
     </div>`;
 }
@@ -1510,7 +1513,7 @@ async function solicitarEspacio(libre, paso = "info") {
       await api("wellness/panel/solicitudes", { marca: id, paquete: libre.tipo, espacio: e.id, mensaje: fm.mensaje.value.trim(), terminos: true });
       metricas.clic("renta_solicitud", null, e.id);
       $(".sol-esp", caja).innerHTML = `${cab}<div class="sol-listo"><h3>Solicitud enviada</h3><p>Los organizadores revisan tu solicitud y te contactan con la propuesta. Te avisamos en tu buzón de la isla y por correo.</p>
-        <div class="sol-acc"><a class="btn" href="../panel/#marca=${encodeURIComponent(id)}&t=espacio" target="_blank" rel="noopener">Ver mi solicitud en el panel</a><button class="btn sec" data-cerrar>Seguir en la isla</button></div></div>`;
+        <div class="sol-acc"><a class="btn" href="panel/#marca=${encodeURIComponent(id)}&t=espacio" target="_blank" rel="noopener">Ver mi solicitud en el panel</a><button class="btn sec" data-cerrar>Seguir en la isla</button></div></div>`;
       $("[data-cerrar]", caja).onclick = cerrarModal;
     } catch (x) { b.disabled = false; b.textContent = "Enviar solicitud"; if (x.status === 401) return buzon.entrar(() => solicitarEspacio(libre, "form")); mal(x.message); }
   };

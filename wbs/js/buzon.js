@@ -4,7 +4,8 @@ import { campoPass } from "./ojo.js";
 // reportar y se puede bloquear. Para escribir hace falta la cuenta de Vórtice VR (la misma sesión que vorticevr.mx: vvr-sesion).
 // Si eres dueña de una marca o de la organización, arriba sale una pestaña por cada buzón que contestas.
 
-const API = new URL("../api/", location.href).href;
+const API = new URL("../../api/", import.meta.url).href;
+const RAIZ = new URL("../../", import.meta.url).href;
 export const SES = "vvr-sesion";
 export const sesion = () => { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.token ? s : null; } catch { return null; } };
 export async function api(path, json, method) {
@@ -53,7 +54,7 @@ export function crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarj
         <label>Contraseña${campoPass(`name="password" autocomplete="${modo === "crear" ? "new-password" : "current-password"}" minlength="8" required`)}</label>
         <p class="bz-error" hidden></p>
         <button class="btn" type="submit">${modo === "crear" ? "Crear mi cuenta" : "Entrar"}</button>
-        ${modo === "entrar" ? `<a class="bz-link" href="../cuenta/" target="_blank" rel="noopener">Olvidé mi contraseña</a>` : `<p class="bz-nota">Te mandaremos un código a tu correo para confirmarlo.</p>`}
+        ${modo === "entrar" ? `<a class="bz-link" href="${RAIZ}cuenta/" target="_blank" rel="noopener">Olvidé mi contraseña</a>` : `<p class="bz-nota">Te mandaremos un código a tu correo para confirmarlo.</p>`}
       </form></div>`, "bz-modal");
     caja.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => entrar(despues, b.dataset.m, caja.querySelector("[name=email]").value)));
     const f = caja.querySelector("form"), err = caja.querySelector(".bz-error");
