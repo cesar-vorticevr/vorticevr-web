@@ -11,12 +11,14 @@ import { incrustable } from "../js/incrustar.js";
 import { crearMetricas } from "../js/metricas.js";
 import { crearBuzon, api, sesion } from "../js/buzon.js";
 import { crearRecepcion } from "../js/bienvenida.js";
+import { vortice, portal, revelar, inclinar, chispas, progreso, contar } from "./magia.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const SELLO = "../modelos/locales/texturas/wbs-sello.png";
-const ISLA = "../isla/";
+// (15 dic 2026) la web vive en /wbs/ (index.html) y sus archivos en /wbs/web/: las rutas salen de este módulo
+const SELLO = new URL("../modelos/locales/texturas/wbs-sello.png", import.meta.url).href;
+const ISLA = new URL("../isla/", import.meta.url).href, EXPON = new URL("../exponer/", import.meta.url).href, A = new URL("../anuncios/", import.meta.url).href;
 const iniciales = (n) => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 const medallon = (m, clase = "") => (m.logo ? `<span class="medallon ${clase}" style="--c:${m.color}"><img src="${esc(m.logo)}" alt=""></span>` : `<span class="medallon ${clase}" style="--c:${m.color}">${esc(iniciales(m.nombre))}</span>`);
 const tipoDe = (m) => (m.gran ? "gran" : m.pro ? "terraza" : "basico");
@@ -149,39 +151,124 @@ setInterval(() => {
 }, 3000);
 
 // ---------- vistas ----------
-let vistaActual = "";
+let vistaActual = "", vistas = 0;
 function nav(id) { $$("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === id)); }
+// (15 dic 2026, César: "que sea la web la normal y tenga la opción de entrar al mundo 3D... hazlo muy mágico e interactivo tipo
+// Vórtice VR... distribuye toda la parte 2D para que llame la atención"): el vórtice que forma el sello, la cinta de marcas, el
+// Auditorio en vivo, los pabellones en grande, las marcas, la isla como portal con sus lugares, cifras y «Expón tu marca».
+const LUGARES = [
+  ["auditorio", "Auditorio WBS", "Conferencias en vivo en una pantalla gigante"],
+  ["escenario", "Escenario Wellness", "Pláticas y presentaciones de las marcas"],
+  ["beach", "Beach Club", "Música con DJ frente al mar"],
+  ["galerias", "Galerías", "Los locales de las marcas"],
+  ["jardin", "Jardín del sonido", "Otra pista con DJ, entre la selva"],
+  ["mirador", "Mirador del árbol", "Toda la isla desde la ceiba"],
+];
+const EXPERIENCIAS = [
+  ["gran-terraza.jpg", "Fiestas en las terrazas", "DJ que se turnan todo el día. Llegas, te quedas quieto y tu personaje baila."],
+  ["local1-dentro.jpg", "Entra a cada local", "Vitrinas con su catálogo, videos en las pantallas y su equipo para atenderte."],
+  ["isla-mirador.jpg", "Networking por voz y chat", "Platicas con quien esté en el mismo lugar que tú, como en un evento de verdad."],
+  ["gal-fuera.jpg", "Tu propio personaje", "Recorres la isla desde el celular, la compu o un visor de realidad virtual."],
+];
+let apagarVortice = null;
+const imgMarca = (m) => m.galeria?.find((g) => g.img)?.img || (m.vertical && !/renta-/.test(m.vertical) ? m.vertical : null);
+const videoMarca = (m) => (m.videos || []).find((u) => typeof u === "string" && /\.(mp4|webm)(\?|$)/i.test(u)) || null;
+function pabellon(m) {
+  const img = imgMarca(m), vd = videoMarca(m);
+  return `<a class="pabellon inclina revela" href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">
+    <div class="pb-fondo">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}${vd ? `<video src="${esc(vd)}" muted loop playsinline preload="none" aria-hidden="true"></video>` : ""}${img || vd ? "" : `<img class="pb-sello" src="${SELLO}" alt="">`}</div>
+    <div class="pb-velo"></div><div class="pb-brillo"></div>
+    <div class="pb-txt">${medallon(m)}<span class="pb-tipo">${m.propio ? "Anfitrión del Summit" : "Pabellón de 3 pisos"}</span><h3>${esc(m.nombre)}</h3><p>${esc(m.lema || m.giro)}</p><span class="pb-ir">Conocer su pabellón <b aria-hidden="true">→</b></span></div></a>`;
+}
+function chipSala(ag) {
+  const e = ag.find((x) => x.transmite); if (!e) return "";
+  return `<a class="h-chip${e.vivo ? " vivo" : ""}" href="#agenda"><i aria-hidden="true"></i><span>${e.vivo ? "En vivo en el Auditorio" : `Sigue · ${esc(e.diaMx)}, ${esc(e.horaMx)}`}</span><b>${esc(e.titulo)}</b></a>`;
+}
 function inicio() {
   nav("inicio"); metricas.entrar("web:inicio", { nombre: "Web · Inicio" });
   const ag = agenda(), sala = ag.filter((e) => e.transmite).slice(0, 4), locales = ag.filter((e) => !e.transmite).slice(0, 3);
-  const dest = visibles().sort((a, b) => (b.propio ? 0 : b.gran ? 3 : b.pro ? 2 : 1) - (a.propio ? 0 : a.gran ? 3 : a.pro ? 2 : 1)).slice(0, 8);
+  const vis = visibles(), grandes = vis.filter((m) => m.gran || m.propio).sort((a, b) => (a.propio ? 1 : 0) - (b.propio ? 1 : 0));
+  const resto = vis.filter((m) => !m.gran && !m.propio).sort((a, b) => (b.pro ? 1 : 0) - (a.pro ? 1 : 0)).slice(0, 8);
+  // la cinta de marcas: se repite para llenar y otra vez para que el giro no se note
+  let cinta = vis.slice(); while (cinta.length && cinta.length < 12) cinta = cinta.concat(vis);
+  const item = (m) => `<a href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">${medallon(m)}<span>${esc(m.nombre)}</span></a>`;
+  const n = LUGARES.length;
   $("#vista").innerHTML = `
-    <section class="hero"><div class="envoltura hero-grid">
-      <div id="sala">
-        <div class="sala-cab"><h1>Auditorio WBS</h1><span class="en-vivo" hidden>En vivo</span></div>
-        <div class="pantalla"></div>
-        <div class="sala-titulo"></div>
+    <section class="h-magia" id="hero">
+      <canvas id="vortice" aria-hidden="true"></canvas>
+      <div class="h-brillo" aria-hidden="true"></div>
+      <img class="h-respaldo" src="${SELLO}" alt="" aria-hidden="true">
+      <div class="h-txt"><div class="envoltura">
+        <span class="h-pre"><i aria-hidden="true"></i>Un evento de Vórtice VR</span>
+        <h1>Wellness <em>Business</em> Summit</h1>
+        <p>Bienestar, negocios y experiencias. Conoce a las marcas, mira el Auditorio en vivo y, cuando quieras, cruza el portal a la isla 3D para convivir con la gente.</p>
+        <div class="h-acc"><button type="button" class="btn-oro" data-bajar>Explorar el Summit</button><a class="btn-isla grande btn-portal" href="${ISLA}" data-isla="hero"><span class="anillo" aria-hidden="true"></span>Entrar a la isla 3D</a></div>
+        ${chipSala(ag)}
+      </div></div>
+      <button type="button" class="h-bajar" data-bajar aria-label="Bajar a ver el Summit"><span></span></button>
+      <p class="h-pista" aria-hidden="true">Toca el sello</p>
+    </section>
+    ${cinta.length > 2 ? `<div class="cinta" aria-label="Marcas del Summit"><div class="cinta-pista">${cinta.map(item).join("")}${cinta.map(item).join("")}</div></div>` : ""}
+    <section class="s-sala" id="explorar"><div class="envoltura">
+      <div class="s-cab revela"><span class="s-pre">En vivo para todos</span><h2>Auditorio WBS</h2><p>Las conferencias del Summit, desde donde estés. Lo mismo que se ve en la pantalla gigante de la isla.</p></div>
+      <div class="hero-grid">
+        <div id="sala" class="revela">
+          <div class="sala-cab"><span class="en-vivo" hidden>En vivo</span></div>
+          <div class="pantalla"></div>
+          <div class="sala-titulo"></div>
+        </div>
+        <aside class="lado revela">
+          <h3>En el Auditorio</h3>
+          <div class="proximos">${sala.length ? sala.map((e) => lineaEv(e)).join("") : `<p class="nada">Pronto anunciaremos los siguientes eventos.</p>`}</div>
+          ${locales.length ? `<h3 style="margin-top:18px">En los locales</h3><div class="proximos">${locales.map((e) => lineaEv(e)).join("")}</div>` : ""}
+          <a class="ver-todo" href="#agenda">Ver toda la agenda →</a>
+        </aside>
       </div>
-      <aside class="lado">
-        <h2>En el Auditorio</h2>
-        <div class="proximos">${sala.length ? sala.map((e) => lineaEv(e)).join("") : `<p class="nada">Pronto anunciaremos los siguientes eventos.</p>`}</div>
-        ${locales.length ? `<h2 style="margin-top:18px">En los locales</h2><div class="proximos">${locales.map((e) => lineaEv(e)).join("")}</div>` : ""}
-        <a class="ver-todo" href="#agenda">Ver toda la agenda</a>
-      </aside>
     </div></section>
-    <section class="seccion"><div class="envoltura">
-      <div class="seccion-cab"><div><h2>Las marcas del Summit</h2><p>Conoce sus productos y escríbeles directo.</p></div><a href="#marcas">Ver todas</a></div>
-      <div class="marcas">${dest.map(tarjetaMarca).join("")}${tarjetaExpon()}</div>
+    ${grandes.length ? `<section class="s-pabellones"><div class="envoltura">
+      <div class="s-cab claro revela"><span class="s-pre">Los protagonistas</span><h2>Pabellones del Summit</h2><p>Tres pisos de marca: galería, salón de experiencias y una terraza con DJ.</p></div>
+      <div class="pabellones${grandes.length === 1 ? " uno" : ""}">${grandes.map(pabellon).join("")}</div>
+    </div></section>` : ""}
+    <section class="s-marcas"><div class="envoltura">
+      <div class="s-cab claro revela"><span class="s-pre">Directorio</span><h2>Las marcas del Summit</h2><p>Conoce sus productos, mira sus videos y escríbeles directo.</p></div>
+      <div class="marcas">${resto.map(tarjetaMarca).join("")}${tarjetaExpon()}</div>
+      ${vis.length > grandes.length + resto.length ? `<p class="s-mas revela"><a class="btn-oro" href="#marcas">Ver todas las marcas</a></p>` : ""}
+    </div></section>
+    <section class="s-isla"><div class="envoltura">
+      <div class="s-cab revela"><span class="s-pre">La isla 3D</span><h2>Cruza el portal</h2><p>El Summit también es un mundo: entras con tu personaje, recorres la isla y convives con la gente. Toca un lugar y apareces ahí.</p></div>
+      <div class="portal-isla revela">
+        <a class="pi-centro" href="${ISLA}" data-isla="portal" aria-label="Entrar a la isla 3D">
+          <span class="pi-aro" aria-hidden="true"></span><span class="pi-aro b" aria-hidden="true"></span>
+          <span class="pi-foto" style="background-image:url('${A}isla-mirador.jpg')" aria-hidden="true"></span>
+          <span class="pi-remolino" aria-hidden="true"></span>
+          <span class="pi-txt"><img src="${SELLO}" alt=""><b>Entrar a la isla</b><small>Celular, compu o visor VR</small></span>
+        </a>
+        <ul class="pi-lugares">${LUGARES.map(([id, nom, sub], k) => { const a = -Math.PI / 2 + (k + 0.5) * (2 * Math.PI) / n; return `<li style="--x:${(50 + 50 * Math.cos(a)).toFixed(1)}%;--y:${(50 + 50 * Math.sin(a)).toFixed(1)}%;--d:${k * 0.12}s"><a href="${ISLA}#lugar=${id}" data-isla="lugar"><b>${nom}</b><small>${sub}</small></a></li>`; }).join("")}</ul>
+      </div>
+      <div class="experiencias">${EXPERIENCIAS.map(([img, t, p], k) => `<a class="exp inclina revela" href="${ISLA}" data-isla="portal" style="--d:${k * 0.08}s"><span class="exp-img" style="background-image:url('${A}${img}')"></span><span class="exp-txt"><b>${t}</b><small>${p}</small></span></a>`).join("")}</div>
+    </div></section>
+    <section class="s-cifras"><div class="envoltura cifras">
+      ${[[30, "espacios para marcas"], [2, "escenarios en vivo"], [8, "terrazas con DJ"], [12, "personajes para elegir"]].map(([v, t]) => `<div class="revela"><b data-cuenta="${v}">${v}</b><span>${t}</span></div>`).join("")}
+    </div></section>
+    <section class="s-expon"><div class="envoltura">
+      <div class="ex-caja revela"><video src="${A}renta-gran.mp4" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video><div class="ex-velo"></div>
+        <div class="ex-txt"><span class="s-pre">¿Tienes una marca de bienestar?</span><h2>Tu local en el Summit</h2><p>Un espacio en la web y en la isla 3D, con tu catálogo, tus videos, tus eventos y las tarjetas de quienes te visitan.</p><a class="btn-oro" href="${EXPON}" data-expon>Conocer los espacios</a></div>
+      </div>
     </div></section>`;
   pintarSala(true);
+  $$("[data-bajar]").forEach((b) => (b.onclick = () => $("#explorar").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })));
+  vortice($("#vortice"), $("#hero")).then((f) => { if ($("#vortice")) apagarVortice = f; else f(); });
+  // los videos de los pabellones solo corren mientras se ven
+  const vids = $$(".pabellon video");
+  if (vids.length && "IntersectionObserver" in window) { const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.preload = "auto"; x.target.play().catch(() => {}); } else x.target.pause(); }), { threshold: 0.35 }); vids.forEach((v) => io.observe(v)); }
 }
 function tarjetaMarca(m) {
   const img = m.vertical && !/renta-/.test(m.vertical) ? m.vertical : m.galeria?.find((g) => g.img)?.img || null;
-  return `<a class="tarjeta" href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">
+  return `<a class="tarjeta inclina revela" href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">
     <div class="tarjeta-portada">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="icono" aria-hidden="true">${esc(m.icono || "")}</span>`}${m.gran || m.propio ? `<span class="sello-tipo">${m.propio ? "Anfitrión" : "Pabellón"}</span>` : ""}</div>
     <div class="tarjeta-cuerpo">${medallon(m)}<h3>${esc(m.nombre)}</h3><p>${esc(m.giro)}</p>${m.lema ? `<p class="lema">${esc(m.lema)}</p>` : ""}</div></a>`;
 }
-const tarjetaExpon = () => `<a class="tarjeta expon" href="../exponer/" data-expon><img src="${SELLO}" alt=""><h3>Tu marca aquí</h3><p>Hay espacios disponibles en el Summit. Conoce lo que incluye cada uno.</p><span class="btn-isla">Expón tu marca</span></a>`;
+const tarjetaExpon = () => `<a class="tarjeta expon inclina revela" href="${EXPON}" data-expon><img src="${SELLO}" alt=""><h3>Tu marca aquí</h3><p>Hay espacios disponibles en el Summit. Conoce lo que incluye cada uno.</p><span class="btn-isla">Expón tu marca</span></a>`;
 
 let filtro = { q: "", tipo: "" };
 function marcas() {
@@ -234,7 +321,11 @@ function verMarca(id, sec = "inicio") {
   nav("marcas"); metricas.entrar(`web:${m.id}`, { nombre: `Web · ${m.nombre}`, marca: m.id });
   if (!SECCIONES.some(([s]) => s === sec)) sec = "inicio";
   metricas.clic(`micrositio_${sec}`, m.id);
-  mandarTarjeta(m);
+  if (recepcion.listoYa()) mandarTarjeta(m);
+  else recepcion.iniciar(`Crea tu cuenta gratis para conocer a ${m.nombre}. Es una sola vez y te sirve también en la isla 3D.`).then((r) => {
+    if (r?.cancelado) { if (vistas > 1) history.back(); else location.hash = "inicio"; return; }
+    mandarTarjeta(m); buzon.revisar?.(); trasRecepcion(r);
+  });
   const ag = agenda().filter((e) => e.marca === m), vids = (m.videos || []).filter((u) => typeof u === "string" && u);
   let cuerpo = "";
   if (sec === "inicio") cuerpo = `<div class="m-intro${vids.length ? " con-video" : ""}">${vids.length ? videoHtml(vids[0]) : ""}<div>${m.lema ? `<p class="m-lema">${esc(m.lema)}</p>` : ""}${m.descripcion ? `<p class="m-desc">${esc(m.descripcion)}</p>` : ""}
@@ -271,7 +362,7 @@ function verMarca(id, sec = "inicio") {
   $$("[data-g]", v).forEach((b) => (b.onclick = () => verFoto(m, +b.dataset.g)));
   $$("[data-canal]", v).forEach((a) => a.addEventListener("click", () => metricas.clic(`contacto_${a.dataset.canal}`, m.id)));
   const bz = $("[data-buzon]", v); if (bz) bz.onclick = () => buzon.escribirA(m.id);
-  const rg = $("[data-registro]", v); if (rg) rg.onclick = () => recepcion.iniciar().then(() => verMarca(m.id, "contacto"));
+  const rg = $("[data-registro]", v); if (rg) rg.onclick = () => recepcion.iniciar().then((r) => { if (!r?.cancelado) verMarca(m.id, "contacto"); });
   $$("video", v).forEach((vd) => vd.addEventListener("play", () => metricas.clic("video", m.id), { once: true }));
   if (sec === "catalogo") {
     let cat = "";
@@ -303,11 +394,15 @@ function ruta() {
   const h = decodeURIComponent(location.hash.slice(1)), p = new URLSearchParams(h.includes("=") ? h : "");
   const clave = h || "inicio";
   if (!$("#modal").hidden) cerrarModal();
+  apagarVortice?.(); apagarVortice = null;
+  vistas++;
+  document.body.classList.toggle("en-inicio", !p.get("marca") && h !== "marcas" && h !== "agenda");
   if (p.get("marca")) verMarca(p.get("marca"), p.get("s") || "inicio");
   else if (h === "marcas") marcas();
   else if (h === "agenda") verAgenda();
   else inicio();
   if (clave !== vistaActual) { scrollTo({ top: 0, behavior: "instant" }); vistaActual = clave; }
+  revelar($("#vista")); inclinar($("#vista")); contar($("#vista"));
 }
 addEventListener("hashchange", ruta);
 // lo que lleva a la isla y a «Expón tu marca», en las métricas (qué tanto pasan de la web a la isla)
@@ -320,14 +415,15 @@ document.addEventListener("click", (e) => {
 await cargarMarcas();
 const buzon = crearBuzon({ modal, MARCAS, medallon, esc, metricas, aviso, tarjeta, alNuevo: (n) => aviso(n > 1 ? `Tienes ${n} mensajes nuevos en tu buzón` : "Tienes un mensaje nuevo en tu buzón", 5000) });
 const q = new URLSearchParams(location.search);
-const recepcion = crearRecepcion({ metricas, MARCAS, dev: q.has("prueba") && q.has("sinregistro") });   // ?prueba&sinregistro se la salta, como en la isla
-ruta();
-// cuenta y tarjeta, las mismas reglas que en la isla (así la comparación entre las dos es pareja)
-recepcion.iniciar().then((r) => {
+const recepcion = crearRecepcion({ metricas, MARCAS, dev: q.has("prueba") && q.has("sinregistro"), cerrable: true });   // ?prueba&sinregistro se la salta, como en la isla
+// (15 dic 2026) la página se disfruta sin cuenta; la cuenta se pide al abrir una marca o escribirle (se puede cerrar)
+function trasRecepcion(r) {
   if (r?.ir) location.hash = "marca=" + r.ir;
   else if (r?.aurora) location.href = ISLA + "#aurora=exponer";
-  buzon.revisar?.();
-});
+}
+portal(); chispas(); progreso();
+ruta();
+if (sesion()) buzon.revisar?.();
 // en tiempo real: la programación y la agenda cambian sin recargar (como en la isla)
 // (en el inicio no se rearma la página: la pantalla del Auditorio se volvería a cargar a la mitad de una conferencia)
 setInterval(async () => { if (await refrescarProgramas()) { pintarSala(); if (location.hash.slice(1) === "agenda") verAgenda(); } revisarMiAgenda(); }, 30000);

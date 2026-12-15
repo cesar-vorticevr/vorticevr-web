@@ -1048,3 +1048,5 @@ body { background: none; }
 .en-mirador .voz-btn { display: none; }
 .inmersivo:not(.despierto) .voz-btn, .inmersivo:not(.despierto) .voz-panel { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (max-width: 560px) { .voz-panel { right: 70px; width: calc(100vw - 86px); } }
+.bv-cerrar { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 1.1rem; color: #f1dfb4; background: rgba(255, 250, 240, .08); border: 1px solid rgba(236, 208, 143, .45); }
+.bv-cerrar:hover { background: rgba(236, 208, 143, .18); }

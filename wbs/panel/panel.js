@@ -67,7 +67,8 @@ const CLICS = {
   // la página web y la portada (14 dic 2026)
   puerta_web: "Portada: eligieron la web", puerta_3d: "Portada: eligieron la isla 3D", desde_web: "Llegaron a su local desde la web",
   ir_isla_marca: "De la web a su local en la isla", "ir_isla_marca-pie": "De la web a su local en la isla", ir_isla_cabecera: "De la web a la isla", ir_isla_banda: "De la web a la isla", ir_isla_barra: "De la web a la isla",
-  ir_exponer: "De la web a «Expón tu marca»", auditorio_sonido: "Web: le subieron al Auditorio",
+  ir_exponer: "De la web a «Expón tu marca»", desde_web_lugar: "Llegaron a un lugar desde la web", bienvenida_cerrar: "Cerraron el registro",
+  ir_isla_hero: "De la web a la isla", ir_isla_portal: "De la web a la isla", ir_isla_lugar: "De la web a un lugar de la isla", auditorio_sonido: "Web: le subieron al Auditorio",
 };
 const nombreClic = (c) => CLICS[c] || String(c || "").replace(/_/g, " ");
 const ZONAS = {

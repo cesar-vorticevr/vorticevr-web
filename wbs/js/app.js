@@ -1127,13 +1127,13 @@ function misDatos() {
   };
   $("#md-personaje", caja).onclick = () => elegirPersonaje(false);
 }
-// salir de la isla, con confirmación: regresa a Vórtice VR
+// salir de la isla, con confirmación: regresa a la página web del Summit
 function salirIsla() {
   const caja = modal(`<div class="confirmar"><h2>¿Salir del Wellness Business Summit?</h2>
-      <p class="suave">Regresas a Vórtice VR. Tu personaje y tu tarjeta quedan guardados en este dispositivo.</p>
+      <p class="suave">Regresas a la página del Summit. Tu personaje y tu tarjeta quedan guardados en este dispositivo.</p>
       <div class="acciones"><button class="btn" id="s-si">Sí, salir</button><button class="btn sec" id="s-no">Quedarme</button></div></div>`);
   $("#s-no", caja).onclick = cerrarModal;
-  $("#s-si", caja).onclick = () => { metricas.clic("salir_isla"); location.href = "../"; };
+  $("#s-si", caja).onclick = () => { metricas.clic("salir_isla"); location.href = "./"; };   // (15 dic 2026) a la página web del Summit (<base> es /wbs/)
 }
 function contacto(m, p = null) {
   metricas.clic("contacto", m.id);
@@ -1235,9 +1235,16 @@ function abrirHash() {
   const e = (h.match(/espacio=([\w-]+)/) || [])[1]; if (e) cuandoEntre(() => verEspacio(e));
   if (/aurora=exponer/.test(h)) cuandoEntre(() => llevarConAurora());
   if (/buzon=summit/.test(h)) cuandoEntre(() => buzon.escribirA("summit"));
-  // desde la página web (…/wbs/web/): «Visitarla en la isla 3D» te deja en la puerta de su local, mirándola
+  // desde la página web (/wbs/): «Visitarla en la isla 3D» te deja en la puerta de su local, mirándola
   const l = (h.match(/local=([\w-]+)/) || [])[1], ml = l && MARCAS.find((x) => x.id === l);
   if (ml) cuandoEntre(() => { const d = puertaDe(ml); if (d) { metricas.clic("desde_web", ml.id); transportar(d); } });
+  // (15 dic 2026) desde la sección «La isla» de la web: #lugar=auditorio|escenario|beach|jardin|galerias|arbol|mirador
+  const lg = (h.match(/lugar=([\w-]+)/) || [])[1];
+  if (lg) cuandoEntre(() => {
+    const plano = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const d = mundo.destinos.find((x) => plano(x.nombre).includes(lg.replace(/-/g, " ")));
+    if (d) { metricas.clic("desde_web_lugar"); transportar(d); }
+  });
 }
 addEventListener("hashchange", abrirHash); setTimeout(abrirHash, 0);
 const locales3D = (m) => mundo.locales?.find((L) => L.m === m) || null;

@@ -3,96 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Wellness Business Summit · Vórtice VR</title>
+<title>Wellness Business Summit · Un evento de Vórtice VR</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Wellness Business Summit, un evento de Vórtice VR: conoce las marcas, la agenda y las conferencias en la web, o entra a la isla 3D para convivir y hacer networking.">
-<meta name="theme-color" content="#0f2a20">
-<meta property="og:title" content="Wellness Business Summit">
-<meta property="og:description" content="Un encuentro de bienestar y negocios dentro de Vórtice VR. Visítalo en la web o en la isla 3D.">
-<meta property="og:image" content="modelos/locales/texturas/wbs-sello.png">
+<meta name="description" content="El Wellness Business Summit, un evento de Vórtice VR: las marcas de bienestar con su catálogo, la agenda, el Auditorio WBS en vivo y una isla 3D para convivir y hacer networking.">
+<meta name="theme-color" content="#0b2018">
 <link rel="icon" href="modelos/locales/texturas/wbs-sello.png">
 <script>
-  // Portada con dos puertas (14 dic 2026, César: "debemos tener la página web 2D y la del mundo virtual... así sabremos cuál prefiere
-  // la gente"). Los enlaces de siempre a la isla (…/wbs/#marca=, #espacio=, #aurora=, #buzon=, ?prueba…) siguen abriendo el 3D.
-  if (location.hash.length > 1 || location.search) location.replace("isla/" + location.search + location.hash);
+  // (15 dic 2026, César: "que sea la web la normal y tenga la opción de entrar al mundo 3D") /wbs/ es la página web; la isla vive
+  // en /wbs/isla/. Los enlaces que son de la isla (#espacio=, #aurora=, #buzon=, #local=, #lugar=, ?isla o parámetros de la isla
+  // como ?hora= o ?gente=) se le mandan; #marca= lo abre la web (su página trae «Visitar su local en la isla 3D»).
+  (function () {
+    var h = location.hash, q = new URLSearchParams(location.search), web = ["prueba", "sinregistro", "ejemplo", "sinservidor"], otra = false;
+    q.forEach(function (v, k) { if (web.indexOf(k) < 0) otra = true; });
+    if (/^#(espacio|aurora|buzon|local|lugar)=/.test(h) || otra) { q.delete("isla"); var s = q.toString(); location.replace("isla/" + (s ? "?" + s : "") + h); }
+  })();
+</script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  @font-face { font-family: "Cinzel"; src: url("fuentes/Cinzel.ttf") format("truetype"); font-weight: 400 900; font-display: swap; }
-  :root { --selva: #0f2a20; --oro: #c9a25a; --oro-claro: #ecd08f; --titulo: #f1dfb4; --claro: #f4ecdf; --claro2: #ddd2bd; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { min-height: 100%; }
-  body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(22px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
-    background: radial-gradient(ellipse 90% 55% at 50% 18%, #2a4f3e 0%, var(--selva) 62%, #0a1d16 100%); background-color: var(--selva); color: var(--claro); font-family: Jost, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
-  main { width: min(1040px, 100%); display: grid; gap: 26px; justify-items: center; text-align: center; }
-  .sello { width: clamp(96px, 22vw, 150px); height: auto; filter: drop-shadow(0 0 26px rgba(232, 204, 138, .38)); animation: flota 3.4s ease-in-out infinite alternate; }
-  @keyframes flota { from { transform: translateY(4px); } to { transform: translateY(-4px); } }
-  h1 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--titulo); font-size: clamp(1.25rem, 5vw, 2.3rem); line-height: 1.2; }
-  .sub { margin-top: 6px; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: clamp(1.05rem, 3.6vw, 1.35rem); color: var(--claro2); }
-  .pregunta { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: clamp(1.3rem, 4.4vw, 1.7rem); color: var(--claro); }
-  .puertas { width: 100%; display: grid; gap: 16px; grid-template-columns: 1fr; }
-  @media (min-width: 760px) { .puertas { grid-template-columns: 1fr 1fr; gap: 22px; } }
-  .puerta { position: relative; overflow: hidden; display: grid; align-content: end; min-height: clamp(230px, 52vw, 380px); padding: 22px 22px 20px; border-radius: 26px; text-align: left; text-decoration: none; color: #fff9ec;
-    border: 1px solid rgba(236, 208, 143, .55); box-shadow: 0 18px 48px rgba(0, 0, 0, .35), inset 0 0 0 5px rgba(255, 255, 255, .05); isolation: isolate; transition: transform .35s, box-shadow .35s, border-color .35s; }
-  @media (min-width: 760px) { .puerta { min-height: 400px; padding: 28px; } }
-  .puerta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; transition: transform 1.2s ease; }
-  .puerta::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(10, 29, 22, .1) 0%, rgba(10, 29, 22, .72) 38%, rgba(10, 29, 22, .97) 72%); }
-  .puerta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 236, 190, .28) 50%, transparent 65%); transform: translateX(-120%); transition: transform .9s; pointer-events: none; }
-  .puerta:hover, .puerta:focus-visible { transform: translateY(-3px); border-color: var(--oro-claro); box-shadow: 0 24px 60px rgba(0, 0, 0, .45), 0 0 0 4px rgba(236, 208, 143, .16); outline: none; }
-  .puerta:hover img { transform: scale(1.04); }
-  .puerta:hover::after { transform: translateX(120%); }
-  .puerta small { font-family: Cinzel, serif; font-size: .74rem; letter-spacing: .18em; text-transform: uppercase; color: var(--oro-claro); }
-  .puerta b { display: block; margin-top: 4px; font-family: Cinzel, serif; font-weight: 600; letter-spacing: .06em; font-size: clamp(1.3rem, 4.6vw, 1.75rem); line-height: 1.15; }
-  .puerta p { margin-top: 8px; font-size: 1.02rem; line-height: 1.45; color: #efe6d4; max-width: 34em; }
-  .puerta ul { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
-  .puerta li { padding: 4px 11px; border-radius: 999px; font-size: .86rem; background: rgba(255, 250, 240, .1); border: 1px solid rgba(236, 208, 143, .35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-  .puerta .ir { margin-top: 16px; justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; min-height: 46px; border-radius: 999px; font-weight: 600; color: #1f2e26; background: linear-gradient(180deg, var(--oro-claro), var(--oro)); border: 1px solid rgba(160, 120, 50, .4); }
-  .puerta .ir svg { width: 18px; height: 18px; }
-  .pie { display: grid; gap: 6px; font-size: .92rem; color: var(--claro2); }
-  .pie a { color: var(--titulo); }
-  @media (prefers-reduced-motion: reduce) { .sello { animation: none; } .puerta, .puerta img, .puerta::after { transition: none; } }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- las ventanas (buzón, cuenta, tarjeta, fichas) son las mismas de la isla -->
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="web/web.css">
+<link rel="stylesheet" href="web/magia.css">
 </head>
 <body>
-  <main>
-    <header>
-      <img class="sello" src="modelos/locales/texturas/wbs-sello.png" alt="Sello del Wellness Business Summit" width="150" height="150">
-      <h1>Wellness Business Summit</h1>
-      <p class="sub">Un evento de Vórtice VR</p>
-    </header>
-    <p class="pregunta">¿Cómo quieres vivir el Summit?</p>
-    <div class="puertas">
-      <a class="puerta" href="web/" data-puerta="web">
-        <img src="anuncios/local1-dentro.jpg" alt="" loading="eager">
-        <small>Página web</small>
-        <b>Ver el Summit</b>
-        <p>Todas las marcas con su catálogo, la agenda y las conferencias del Auditorio en vivo. Rápida y sencilla, desde cualquier celular.</p>
-        <ul><li>Marcas</li><li>Catálogos</li><li>Agenda</li><li>Auditorio en vivo</li></ul>
-        <span class="ir">Entrar a la web <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      </a>
-      <a class="puerta" href="isla/" data-puerta="3d">
-        <img src="anuncios/isla-mirador.jpg" alt="" loading="eager">
-        <small>Mundo 3D</small>
-        <b>Entrar a la isla</b>
-        <p>Recorre la isla con tu personaje, entra a los locales, platica con la gente por voz y chat y haz networking. En celular, compu o visor de realidad virtual.</p>
-        <ul><li>Networking</li><li>Voz y chat</li><li>Locales en 3D</li><li>Música y fiestas</li></ul>
-        <span class="ir">Entrar a la isla <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      </a>
+  <a class="saltar" href="#vista">Ir al contenido</a>
+  <div id="progreso" aria-hidden="true"></div>
+  <header class="cab">
+    <a class="cab-marca" href="#inicio" aria-label="Wellness Business Summit, inicio">
+      <img src="modelos/locales/texturas/wbs-sello.png" alt="" width="40" height="40">
+      <span><b>Wellness Business Summit</b><small>Powered by Vórtice VR</small></span>
+    </a>
+    <nav class="cab-nav" aria-label="Secciones">
+      <a href="#inicio" data-nav="inicio">Inicio</a>
+      <a href="#marcas" data-nav="marcas">Marcas</a>
+      <a href="#agenda" data-nav="agenda">Agenda</a>
+    </nav>
+    <div class="cab-der">
+      <button id="buzon" class="cab-buzon" aria-label="Buzón: mensajes con las marcas y los organizadores" title="Buzón"></button>
+      <a class="btn-isla btn-portal" href="isla/" data-isla="cabecera"><span class="anillo" aria-hidden="true"></span><span class="solo-ancho">Entrar a la isla 3D</span><span class="solo-angosto">Isla 3D</span></a>
     </div>
-    <footer class="pie">
-      <p>Puedes pasar de una a otra cuando quieras, con la misma cuenta de Vórtice VR.</p>
-      <p><a href="exponer/">¿Tienes una marca? Expón en el Summit</a></p>
-    </footer>
-  </main>
-  <script type="module">
-    // métricas de la portada: qué puerta escoge cada quien (canal «portada»; panel → Resumen del Summit → Web o isla 3D)
-    import { crearMetricas } from "./js/metricas.js";
-    const metricas = crearMetricas({ canal: "portada" });
-    metricas.entrar("portada", { nombre: "Portada" });
-    document.querySelectorAll("[data-puerta]").forEach((a) => a.addEventListener("click", () => { metricas.clic("puerta_" + a.dataset.puerta); metricas.guardar(); }));
-  </script>
+  </header>
+
+  <main id="vista" class="vista" tabindex="-1"></main>
+
+  <section class="banda-isla" aria-label="La isla 3D">
+    <div>
+      <b>¿Quieres platicar con la gente?</b>
+      <p>En la isla 3D recorres el Summit con tu personaje, entras a los locales y haces networking por voz y chat.</p>
+    </div>
+    <a class="btn-isla grande btn-portal" href="isla/" data-isla="banda"><span class="anillo" aria-hidden="true"></span>Entrar a la isla 3D</a>
+  </section>
+
+  <footer class="pie">
+    <img src="modelos/locales/texturas/wbs-sello.png" alt="" width="54" height="54">
+    <p><b>Wellness Business Summit</b> · Un evento de Vórtice VR</p>
+    <p class="pie-links"><a href="exponer/" data-expon>Expón tu marca</a><a href="isla/" data-isla="pie">Isla 3D</a><a href="../">Vórtice VR</a><a href="../privacidad/">Aviso de privacidad</a><a href="../terminos/">Términos</a></p>
+  </footer>
+
+  <nav class="tabbar" aria-label="Secciones">
+    <a href="#inicio" data-nav="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>Inicio</a>
+    <a href="#marcas" data-nav="marcas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5 6.5 5h11L19 9.5M5 9.5h14M5 9.5V19h14V9.5M9.5 19v-5h5v5"/></svg>Marcas</a>
+    <a href="#agenda" data-nav="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14v12H5zM5 10.5h14M9 4.5v4M15 4.5v4"/></svg>Agenda</a>
+    <a href="isla/" data-isla="barra" class="tab-isla"><span class="tab-portal" aria-hidden="true"></span>Isla 3D</a>
+  </nav>
+
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+  <div id="modal" class="modal" hidden role="dialog" aria-modal="true"><div id="modal-caja" class="modal-caja"></div></div>
+
+  <script type="module" src="web/web.js"></script>
   <script src="js/edad.js"></script>
 </body>
 </html>

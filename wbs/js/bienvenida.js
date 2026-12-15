@@ -53,18 +53,19 @@ export async function guardarTarjeta(t, rol) {
   return local;
 }
 
-export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
+// cerrable (la web, 15 dic 2026): sale una × para volver a la página; iniciar(motivo) cambia la frase de arriba
+export function crearRecepcion({ metricas, MARCAS = [], dev = false, cerrable = false }) {
   const capa = document.createElement("div"); capa.id = "bienvenida"; capa.className = "bv"; capa.setAttribute("role", "dialog"); capa.setAttribute("aria-modal", "true");
-  let rol = null, listo, cuenta = null;
-  const hecho = new Promise((r) => (listo = r));
-  const pintar = (html) => { capa.innerHTML = `<div class="bv-caja">${html}</div>`; capa.scrollTop = 0; const f = capa.querySelector("input:not([type=checkbox]), button.bv-op"); if (f && matchMedia("(pointer: fine)").matches) f.focus(); };
+  let rol = null, listo, cuenta = null, motivo = "", abierta = false;
+  let hecho = new Promise((r) => (listo = r));
+  const pintar = (html) => { capa.innerHTML = `${cerrable ? `<button class="bv-cerrar" type="button" aria-label="Volver a la página">✕</button>` : ""}<div class="bv-caja">${html}</div>`; const x = capa.querySelector(".bv-cerrar"); if (x) x.onclick = cancelar; capa.scrollTop = 0; const f = capa.querySelector("input:not([type=checkbox]), button.bv-op"); if (f && matchMedia("(pointer: fine)").matches) f.focus(); };
   const cab = (sub) => `<header class="bv-cab"><img src="${SELLO}" alt="" width="96" height="96"><b>Wellness Business Summit</b><small>Powered by Vórtice VR</small>${sub ? `<p>${sub}</p>` : ""}</header>`;
   const pasos = (n) => `<ol class="bv-pasos" aria-label="Paso ${n} de 3">${[1, 2, 3].map((k) => `<li class="${k <= n ? "on" : ""}"></li>`).join("")}</ol>`;
   const atras = (fn) => { const b = capa.querySelector("[data-atras]"); if (b) b.onclick = fn; };
 
   // 1) ¿cómo entras?
   function inicio() {
-    pintar(`${cab("Un encuentro de bienestar, negocios y experiencias.")}
+    pintar(`${cab(motivo || "Un encuentro de bienestar, negocios y experiencias.")}
       <div class="bv-ops">
         <button class="bv-op" data-m="crear"><b>Crear mi cuenta</b><span>Es gratis y la usas en todos los mundos de Vórtice VR.</span></button>
         <button class="bv-op" data-m="entrar"><b>Ya tengo cuenta</b><span>Entra con tu correo de Vórtice VR.</span></button>
@@ -162,17 +163,25 @@ export function crearRecepcion({ metricas, MARCAS = [], dev = false }) {
 
   function terminar(extra = {}) {
     const s = sesion(); localStorage.setItem(LLAVE, JSON.stringify({ email: s?.user?.email || null, rol }));
-    capa.classList.add("fuera"); setTimeout(() => capa.remove(), 600);
+    capa.classList.add("fuera"); setTimeout(() => capa.remove(), 600); abierta = false;
     listo({ rol, ...extra });
+  }
+  function cancelar() {
+    metricas?.clic("bienvenida_cerrar");
+    capa.classList.add("fuera"); setTimeout(() => capa.remove(), 600); abierta = false;
+    const l = listo; hecho = new Promise((r) => (listo = r)); l({ cancelado: true });
   }
 
   // ¿ya pasó esta cuenta la bienvenida en este navegador? Entonces directo (la tarjeta se revisa con el servidor en segundo plano)
-  function iniciar() {
+  function iniciar(porQue = "") {
+    if (abierta) return hecho;
+    motivo = porQue;
     const s = sesion(), b = leerLocal(LLAVE), t = leerLocal("wcb-tarjeta");
     if (dev || (s && b && b.email && b.email === s.user?.email && t)) { rol = b?.rol || "visitante"; listo({ rol, yaEstaba: true }); return hecho; }
-    document.body.appendChild(capa);
+    capa.classList.remove("fuera"); document.body.appendChild(capa); abierta = true;
     if (s) { rol = b?.rol || null; tarjeta(); } else inicio();
     return hecho;
   }
-  return { iniciar, hecho, rol: () => rol };
+  const listoYa = () => { const s = sesion(), b = leerLocal(LLAVE), t = leerLocal("wcb-tarjeta"); return dev || !!(s && b && b.email && b.email === s.user?.email && t); };
+  return { iniciar, get hecho() { return hecho; }, rol: () => rol, listoYa };
 }

@@ -1,0 +1,208 @@
+/* La magia de la página web del Summit (15 dic 2026): el inicio en verde selva y oro con el vórtice que forma el sello, la cinta de
+   marcas, los pabellones en grande, la isla como portal, cifras y «Expón tu marca». Va encima de web.css. */
+@property --giro { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes gira { to { transform: rotate(360deg); } }
+@keyframes giraAl { to { transform: rotate(-360deg); } }
+@keyframes flota { 50% { transform: translateY(-8px); } }
+@keyframes respira { 50% { opacity: .55; transform: scale(1.06); } }
+
+#progreso { position: fixed; left: 0; top: 0; z-index: 60; height: 2px; width: 100%; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #7fd1a0, var(--oro-claro), #fff3d2); pointer-events: none; }
+body.en-inicio { background: #0b2018; }
+body.en-inicio .banda-isla { display: none; }
+body.en-inicio .pie { color: var(--claro2); }
+body.en-inicio .pie b { color: var(--titulo); }
+body.en-inicio .pie-links a { color: var(--oro-claro); }
+
+/* botones */
+.btn-oro { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 26px; min-height: 50px; border-radius: 999px; font: 600 1.02rem Jost, sans-serif; text-decoration: none; color: #1f2e26; background: linear-gradient(180deg, #f3dca3, var(--oro)); border: 1px solid rgba(160, 120, 50, .45); box-shadow: 0 8px 26px rgba(201, 162, 90, .28); transition: transform .2s, box-shadow .2s, filter .2s; cursor: pointer; }
+.btn-oro:hover { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 12px 34px rgba(201, 162, 90, .42); }
+/* el botón a la isla: un portal con un aro de luz que gira */
+.btn-portal { position: relative; z-index: 0; overflow: hidden; isolation: isolate; color: var(--titulo) !important; background: #123a2b !important; border: 0 !important; box-shadow: 0 0 22px rgba(236, 208, 143, .25), 0 0 46px rgba(127, 209, 160, .12); }
+.btn-portal::after { content: ""; position: absolute; inset: 1.5px; z-index: -1; border-radius: inherit; background: radial-gradient(120% 140% at 50% 0%, #22604a, #0e281e 70%); }
+.btn-portal .anillo { position: absolute; z-index: -2; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, transparent 0 50%, rgba(236, 208, 143, .2) 58%, #ecd08f 70%, #fff6dc 74%, #7fd1a0 84%, transparent 94%); animation: gira 3.4s linear infinite; }
+.btn-portal:hover { box-shadow: 0 0 30px rgba(236, 208, 143, .45), 0 0 70px rgba(127, 209, 160, .22); filter: none; }
+.btn-portal:hover .anillo { animation-duration: 1.2s; }
+.tab-portal { position: relative; width: 24px; height: 24px; border-radius: 50%; background: conic-gradient(#ecd08f, #7fd1a0, #fff6dc, #ecd08f); animation: gira 4s linear infinite; }
+.tab-portal::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(circle, #fff6dc 0 18%, #1e5240 30%, #0b2018 75%); }
+
+/* ---------- héroe: el vórtice ---------- */
+.h-magia { position: relative; min-height: calc(100svh - 58px - var(--tab)); overflow: hidden; color: var(--claro); background: radial-gradient(70% 60% at 70% 42%, #1d4a38 0%, #0f2a20 55%, #081812 100%); }
+#vortice { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.h-brillo { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(45% 50% at 70% 45%, rgba(236, 208, 143, .16), transparent 70%), radial-gradient(90% 60% at 50% 120%, rgba(127, 209, 160, .16), transparent 60%); }
+.h-respaldo { display: none; position: absolute; right: 12%; top: 50%; width: min(32vw, 320px); translate: 0 -50%; filter: drop-shadow(0 0 60px rgba(236, 208, 143, .5)); animation: flota 6s ease-in-out infinite; }
+.sin-vortice .h-respaldo { display: block; }
+.h-txt { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; }
+.h-txt .envoltura { width: min(1160px, 100%); }
+.h-txt a, .h-txt button { pointer-events: auto; }
+.h-pre { display: inline-flex; align-items: center; gap: 10px; font: italic 500 1.2rem "Cormorant Garamond", serif; color: var(--oro-claro); }
+.h-pre i { width: 34px; height: 1px; background: linear-gradient(90deg, transparent, var(--oro-claro)); }
+.h-magia h1 { margin: 10px 0 14px; max-width: 11ch; font-size: clamp(2.3rem, 6.4vw, 5.2rem); line-height: 1.02; letter-spacing: .04em; text-transform: uppercase; color: #fff6e0; text-shadow: 0 4px 40px rgba(4, 14, 10, .85); }
+.h-magia h1 em { font-style: normal; background: linear-gradient(100deg, #f7e2ab, #c9a25a 45%, #fff3d2 60%, #c9a25a); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: oroCorre 6s ease-in-out infinite; }
+@keyframes oroCorre { 50% { background-position: 100% 0; } }
+.h-magia .h-txt p { max-width: 46ch; font-size: clamp(1rem, 2.3vw, 1.15rem); line-height: 1.55; color: #e3dac6; text-shadow: 0 2px 18px rgba(4, 14, 10, .95); }
+.h-acc { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.h-chip { display: inline-grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; margin-top: 22px; max-width: min(460px, 100%); padding: 10px 16px; border-radius: 16px; text-decoration: none; background: rgba(255, 250, 240, .07); border: 1px solid rgba(236, 208, 143, .35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.h-chip i { grid-row: span 2; width: 9px; height: 9px; border-radius: 50%; background: var(--oro-claro); box-shadow: 0 0 10px var(--oro-claro); animation: latido 1.6s ease-in-out infinite; }
+.h-chip.vivo i { background: #ff6b5e; box-shadow: 0 0 12px #ff6b5e; }
+.h-chip span { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--oro-claro); }
+.h-chip.vivo span { color: #ffb0a8; }
+.h-chip b { font-weight: 500; color: #fff6e0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-bajar { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; width: 30px; height: 48px; border-radius: 16px; border: 1.5px solid rgba(236, 208, 143, .6); background: none; cursor: pointer; }
+.h-bajar span { position: absolute; left: 50%; top: 9px; width: 4px; height: 9px; translate: -50% 0; border-radius: 2px; background: var(--oro-claro); animation: bajar 1.8s ease-in-out infinite; }
+@keyframes bajar { 0% { opacity: 0; transform: translateY(-4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
+.h-pista { position: absolute; right: 9%; top: 16%; font: italic 1.1rem "Cormorant Garamond", serif; color: rgba(241, 223, 180, .75); pointer-events: none; animation: pista 7s ease forwards; }
+@keyframes pista { 0%, 30% { opacity: 0; } 45%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (min-width: 900px) { .h-txt .envoltura { padding-left: 34px; } .h-magia .h-txt p { max-width: 40ch; } }
+@media (max-width: 899px) {
+  .h-txt { align-items: flex-end; }
+  .h-txt .envoltura { padding-bottom: 82px; }
+  .h-magia h1 { max-width: none; font-size: clamp(2rem, 9.5vw, 3rem); }
+  .h-pista { right: 50%; translate: 50% 0; top: 4%; }
+  .h-respaldo { right: 50%; top: 26%; translate: 50% -50%; width: 46vw; }
+  .h-chip { display: none; }
+}
+@media (max-width: 899px) and (max-height: 700px) { .h-magia .h-txt p { display: none; } }
+
+/* ---------- la cinta de marcas ---------- */
+.cinta { position: relative; overflow: hidden; padding: 16px 0; background: #0a1d16; border-block: 1px solid rgba(236, 208, 143, .22); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.cinta-pista { display: flex; gap: 34px; width: max-content; animation: cinta 46s linear infinite; }
+.cinta:hover .cinta-pista { animation-play-state: paused; }
+@keyframes cinta { to { transform: translateX(-50%); } }
+.cinta a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--claro2); font-family: Cinzel, serif; font-weight: 600; letter-spacing: .08em; font-size: .9rem; white-space: nowrap; transition: color .2s; }
+.cinta a:hover { color: var(--titulo); }
+.cinta .medallon { width: 38px; height: 38px; font-size: .8rem; box-shadow: 0 0 0 1.5px rgba(236, 208, 143, .55); }
+
+/* ---------- encabezado de las secciones ---------- */
+.s-cab { display: grid; justify-items: center; text-align: center; gap: 6px; margin: 0 auto 28px; max-width: 640px; }
+.s-pre { font: italic 500 1.2rem "Cormorant Garamond", serif; color: var(--oro-claro); }
+.s-cab h2 { font-size: clamp(1.6rem, 5vw, 2.6rem); letter-spacing: .08em; text-transform: uppercase; color: #fff6e0; }
+.s-cab h2::after { content: ""; display: block; width: 90px; height: 1px; margin: 12px auto 0; background: linear-gradient(90deg, transparent, var(--oro-claro), transparent); }
+.s-cab p { color: var(--claro2); font-size: 1.05rem; line-height: 1.5; }
+.s-cab.claro .s-pre { color: #9b7633; }
+.s-cab.claro h2 { color: var(--tinta); }
+.s-cab.claro h2::after { background: linear-gradient(90deg, transparent, var(--oro), transparent); }
+.s-cab.claro p { color: var(--suave); }
+
+/* ---------- el Auditorio ---------- */
+.s-sala { padding: 64px 0 56px; color: var(--claro); background: radial-gradient(60% 50% at 30% 0%, #1d4a38, transparent 70%), linear-gradient(180deg, #0b2018, #0f2a20); }
+.s-sala .sala-cab { min-height: 0; margin-bottom: 8px; }
+.s-sala .sala-cab:has(.en-vivo[hidden]) { display: none; }
+.s-sala .pantalla { box-shadow: 0 0 0 1px rgba(236, 208, 143, .6), 0 0 60px rgba(236, 208, 143, .14), 0 26px 60px rgba(0, 0, 0, .5); }
+.lado h3 { font-size: .95rem; letter-spacing: .14em; text-transform: uppercase; color: var(--titulo); margin-bottom: 10px; }
+
+/* ---------- pabellones en grande ---------- */
+.s-pabellones { padding: 64px 0 20px; background: var(--crema); }
+.pabellones { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.pabellon { position: relative; display: block; min-height: 380px; border-radius: 26px; overflow: hidden; text-decoration: none; color: #fff6e0; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 80%, white), color-mix(in srgb, var(--c) 45%, black)); box-shadow: 0 18px 44px rgba(40, 30, 10, .22), 0 0 0 1px rgba(201, 162, 90, .45); }
+.pabellones.uno .pabellon { min-height: clamp(340px, 46vw, 520px); }
+.pb-fondo, .pb-fondo img, .pb-fondo video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pb-fondo img, .pb-fondo video { transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
+.pabellon:hover .pb-fondo img, .pabellon:hover .pb-fondo video { transform: scale(1.06); }
+.pb-sello { position: absolute; right: -8%; top: -10%; width: 70%; opacity: .22; filter: drop-shadow(0 0 30px rgba(255, 240, 200, .5)); animation: gira 120s linear infinite; }
+.pb-velo { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(6, 18, 13, .55) 60%, rgba(6, 18, 13, .92)); }
+.pb-brillo { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(40% 50% at var(--mx, 50%) var(--my, 50%), rgba(255, 240, 200, .22), transparent 70%); }
+.pabellon:hover .pb-brillo { opacity: 1; }
+.pb-txt { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: start; gap: 4px; padding: 26px; }
+.pb-txt .medallon { width: 64px; height: 64px; margin-bottom: 8px; box-shadow: 0 0 0 2px rgba(236, 208, 143, .8), 0 0 24px rgba(236, 208, 143, .35); }
+.pb-tipo { font: italic 500 1.05rem "Cormorant Garamond", serif; color: var(--oro-claro); }
+.pb-txt h3 { font-size: clamp(1.4rem, 3.4vw, 2rem); letter-spacing: .06em; color: #fff6e0; }
+.pb-txt p { max-width: 42ch; color: #e3dac6; }
+.pb-ir { margin-top: 10px; font-weight: 600; color: var(--titulo); }
+.pb-ir b { display: inline-block; transition: transform .25s; }
+.pabellon:hover .pb-ir b { transform: translateX(6px); }
+
+/* ---------- las marcas ---------- */
+.s-marcas { padding: 56px 0 64px; background: var(--crema); }
+.s-mas { text-align: center; margin-top: 26px; }
+.tarjeta::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(45% 45% at var(--mx, 50%) var(--my, 50%), rgba(255, 236, 190, .35), transparent 70%); }
+.tarjeta:hover::after { opacity: 1; }
+
+/* inclinar con el cursor y aparecer al bajar */
+.inclina { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease-out, box-shadow .25s, border-color .25s; will-change: transform; }
+.tarjeta.inclina:hover { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px); }
+.revela { opacity: 0; translate: 0 26px; transition: opacity .8s ease var(--d, 0s), translate .8s cubic-bezier(.2, .7, .2, 1) var(--d, 0s); }
+.revela.visto { opacity: 1; translate: 0 0; }
+.marcas .revela:nth-child(2) { --d: .06s; } .marcas .revela:nth-child(3) { --d: .12s; } .marcas .revela:nth-child(4) { --d: .18s; }
+
+/* ---------- la isla: el portal ---------- */
+.s-isla { position: relative; padding: 70px 0 64px; overflow: hidden; color: var(--claro); background: radial-gradient(50% 40% at 50% 38%, rgba(127, 209, 160, .16), transparent 70%), radial-gradient(80% 60% at 50% 100%, #163b2d, transparent 70%), #08170f; }
+.portal-isla { position: relative; width: min(600px, 100%); aspect-ratio: 1; margin: 10px auto 40px; }
+.pi-centro { position: absolute; inset: 15%; border-radius: 50%; display: block; text-decoration: none; }
+.pi-foto { position: absolute; inset: 6%; border-radius: 50%; background-size: cover; background-position: center; box-shadow: inset 0 0 60px rgba(0, 0, 0, .7), 0 0 80px rgba(236, 208, 143, .25); animation: acerca 18s ease-in-out infinite alternate; }
+@keyframes acerca { to { background-size: 135%; } }
+.pi-remolino { position: absolute; inset: 6%; border-radius: 50%; background: conic-gradient(from 0deg, rgba(236, 208, 143, .0), rgba(236, 208, 143, .28), rgba(127, 209, 160, .0) 30%, rgba(255, 246, 220, .22) 55%, rgba(236, 208, 143, 0) 75%); mix-blend-mode: screen; animation: gira 9s linear infinite; }
+.pi-aro { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(236, 208, 143, .7); box-shadow: 0 0 24px rgba(236, 208, 143, .35), inset 0 0 24px rgba(236, 208, 143, .25); }
+.pi-aro::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; background: conic-gradient(transparent 0 60%, #fff6dc 72%, #ecd08f 78%, transparent 90%); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); animation: gira 4s linear infinite; }
+.pi-aro.b { inset: -7%; border: 1px dashed rgba(236, 208, 143, .35); box-shadow: none; animation: giraAl 60s linear infinite; }
+.pi-aro.b::before { display: none; }
+.pi-txt { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center; border-radius: 50%; background: radial-gradient(circle, rgba(6, 18, 13, .55), transparent 62%); transition: background .3s; }
+.pi-txt img { width: clamp(56px, 12vw, 86px); filter: drop-shadow(0 0 18px rgba(236, 208, 143, .55)); animation: flota 5s ease-in-out infinite; }
+.pi-txt b { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #fff6e0; font-size: clamp(.95rem, 2.6vw, 1.25rem); text-shadow: 0 2px 14px #000; }
+.pi-txt small { font: italic 1.05rem "Cormorant Garamond", serif; color: var(--titulo); text-shadow: 0 2px 10px #000; }
+.pi-centro:hover .pi-txt { background: radial-gradient(circle, rgba(6, 18, 13, .25), transparent 62%); }
+.pi-centro:hover .pi-remolino { animation-duration: 2.5s; }
+.pi-lugares { list-style: none; margin: 0; padding: 0; }
+.pi-lugares li { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; animation: flota 5s ease-in-out infinite; animation-delay: var(--d); }
+.pi-lugares a { display: grid; gap: 1px; padding: 9px 16px; border-radius: 16px; text-align: center; text-decoration: none; white-space: nowrap; background: rgba(10, 29, 22, .82); border: 1px solid rgba(236, 208, 143, .45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); transition: border-color .2s, box-shadow .2s, transform .2s; }
+.pi-lugares a:hover { border-color: var(--oro-claro); box-shadow: 0 0 24px rgba(236, 208, 143, .35); transform: scale(1.05); }
+.pi-lugares b { font-family: Cinzel, serif; font-weight: 600; font-size: .86rem; letter-spacing: .06em; color: #fff6e0; }
+.pi-lugares small { font: italic .98rem "Cormorant Garamond", serif; color: var(--claro2); }
+@media (max-width: 760px) {
+  .portal-isla { width: min(420px, 100%); aspect-ratio: auto; margin-bottom: 28px; }
+  .pi-centro { position: relative; inset: auto; display: block; width: 78%; aspect-ratio: 1; margin: 6% auto 26px; }
+  .pi-lugares { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pi-lugares li { position: static; translate: none; animation: none; }
+  .pi-lugares a { white-space: normal; height: 100%; padding: 10px; }
+}
+.experiencias { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 560px) { .experiencias { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .experiencias { grid-template-columns: repeat(4, 1fr); } }
+.exp { position: relative; display: grid; border-radius: 20px; overflow: hidden; text-decoration: none; background: rgba(255, 250, 240, .05); border: 1px solid rgba(236, 208, 143, .3); }
+.exp:hover { border-color: var(--oro-claro); box-shadow: 0 0 30px rgba(236, 208, 143, .18); }
+.exp-img { aspect-ratio: 16 / 10; background-size: cover; background-position: center; transition: transform 1s; }
+.exp:hover .exp-img { transform: scale(1.06); }
+.exp-txt { display: grid; gap: 4px; padding: 14px 16px 18px; }
+.exp-txt b { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .05em; color: var(--titulo); }
+.exp-txt small { color: var(--claro2); font-size: .95rem; line-height: 1.45; }
+
+/* ---------- cifras ---------- */
+.s-cifras { padding: 44px 0; background: linear-gradient(180deg, #08170f, #0b2018); border-block: 1px solid rgba(236, 208, 143, .2); }
+.cifras { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); text-align: center; }
+.cifras b { display: block; font-family: Cinzel, serif; font-size: clamp(2.4rem, 7vw, 3.6rem); line-height: 1; background: linear-gradient(180deg, #fff3d2, #c9a25a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cifras span { font: italic 1.15rem "Cormorant Garamond", serif; color: var(--claro2); }
+
+/* ---------- Expón tu marca ---------- */
+.s-expon { padding: 56px 0 30px; background: #0b2018; }
+.ex-caja { position: relative; min-height: 380px; display: flex; align-items: center; border-radius: 28px; overflow: hidden; background: #123a2b; box-shadow: 0 0 0 1px rgba(236, 208, 143, .4); }
+.ex-caja video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ex-velo { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 23, 15, .94) 0%, rgba(8, 23, 15, .75) 48%, rgba(8, 23, 15, .15)); }
+.ex-txt { position: relative; display: grid; justify-items: start; gap: 10px; max-width: 520px; padding: 34px; color: var(--claro); }
+.ex-txt h2 { font-size: clamp(1.6rem, 4.6vw, 2.4rem); letter-spacing: .06em; text-transform: uppercase; color: #fff6e0; }
+.ex-txt p { color: var(--claro2); line-height: 1.55; margin-bottom: 8px; }
+@media (max-width: 640px) { .ex-velo { background: linear-gradient(180deg, rgba(8, 23, 15, .3), rgba(8, 23, 15, .92) 55%); } .ex-caja { align-items: flex-end; min-height: 460px; } .ex-txt { padding: 24px; } }
+
+/* ---------- el salto a la isla ---------- */
+.portal-salto { position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; justify-items: center; gap: 14px; pointer-events: none; visibility: hidden; clip-path: circle(0 at var(--x, 50%) var(--y, 50%)); background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), #1e5240, #0b2018 45%, #040c08); transition: clip-path .85s cubic-bezier(.7, 0, .3, 1), visibility 0s .85s; }
+.portal-salto.on { visibility: visible; pointer-events: auto; clip-path: circle(150% at var(--x, 50%) var(--y, 50%)); transition: clip-path .85s cubic-bezier(.7, 0, .3, 1); }
+.ps-remolino { position: absolute; left: 50%; top: 50%; width: 180vmax; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, transparent, rgba(236, 208, 143, .3), transparent 20%, rgba(127, 209, 160, .2) 40%, transparent 55%, rgba(255, 246, 220, .25) 75%, transparent); animation: gira 1.6s linear infinite; }
+.ps-aros i { position: absolute; left: 50%; top: 50%; width: 120px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 1.5px solid rgba(236, 208, 143, .7); opacity: 0; }
+.portal-salto.on .ps-aros i { animation: aro 1s ease-out infinite; }
+.portal-salto.on .ps-aros i:nth-child(2) { animation-delay: .33s; }
+.portal-salto.on .ps-aros i:nth-child(3) { animation-delay: .66s; }
+@keyframes aro { from { opacity: .9; transform: scale(.6); } to { opacity: 0; transform: scale(6); } }
+.portal-salto img { position: relative; width: 120px; filter: drop-shadow(0 0 30px rgba(236, 208, 143, .7)); }
+.portal-salto.on img { animation: selloEntra .95s ease-in both; }
+@keyframes selloEntra { from { transform: scale(.4) rotate(-40deg); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1.25) rotate(0); } }
+.portal-salto p { position: relative; font: italic 1.4rem "Cormorant Garamond", serif; color: var(--titulo); letter-spacing: .04em; }
+
+/* ---------- la estela del cursor ---------- */
+.chispas { position: fixed; inset: 0; z-index: 150; pointer-events: none; overflow: hidden; }
+.chispas i { position: absolute; border-radius: 50%; translate: -50% -50%; background: radial-gradient(circle, #fff6dc, #ecd08f 45%, rgba(236, 208, 143, 0) 70%); box-shadow: 0 0 8px rgba(236, 208, 143, .8); animation: chispa .9s ease-out forwards; }
+@keyframes chispa { to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-portal .anillo, .tab-portal, .cinta-pista, .pi-foto, .pi-remolino, .pi-aro::before, .pi-aro.b, .pi-lugares li, .pi-txt img, .h-respaldo, .h-magia h1 em, .h-bajar span, .h-chip i { animation: none; }
+  .revela { opacity: 1; translate: none; transition: none; }
+  .inclina { transform: none; }
+  .cinta { overflow-x: auto; }
+}
