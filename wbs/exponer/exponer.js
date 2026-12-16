@@ -1,13 +1,13 @@
 // Página pública «Expón tu marca» del Wellness Business Summit (13 dic 2026, César: "una página con toda la información para las
 // marcas: el croquis de los espacios, por categorías, lo que incluye de publicidad cada uno... sin decir cuánto cuesta; que mande al contacto").
 // Nunca muestra precios. Los espacios ocupados vienen de /api/wellness/espacios; si no responde (servidor local), todos van libres.
-import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS, conPropios } from "../js/espacios.js";
+import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS } from "../js/espacios.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SOLICITAR = "../panel/#solicitar=";
 
-const estado = { ocupados: conPropios({}), filtro: null, sel: null };   // el de Vórtice VR nunca está libre
+const estado = { ocupados: {}, filtro: null, sel: null };
 const libre = (e) => !estado.ocupados[e.id];
 const cuenta = (tipo) => {
   const l = ESPACIOS.filter((e) => e.tipo === tipo);
@@ -164,7 +164,7 @@ pintarTodo();
     if (!r.ok) return;
     const d = await r.json();
     if (d && d.ocupados && typeof d.ocupados === "object") {
-      estado.ocupados = conPropios(d.ocupados);
+      estado.ocupados = d.ocupados || {};
       const sel = estado.sel; pintarTodo();
       if (sel) abrirDetalle(sel, { foco: false });
     }

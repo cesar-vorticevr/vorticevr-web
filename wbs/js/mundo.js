@@ -2197,12 +2197,11 @@ vec4 pasto(sampler2D m, vec2 uv) {
   //  · dos alas que se abren hacia el público: columnas de caliza con anillos de oro y, entre ellas, verticales 9:16 de patrocinadores
   //    en marco de oro con luz al pie; cornisa y, encima de cada ala, un ático con una pantalla 16:9 de patrocinadores que rota
   // Coordenadas de padre: la pantalla en (0, py, zs) mirando a +z. Devuelve frente, atrás y ancho total.
-  // patrocinadores (13 dic 2026, César: Vórtice VR "inclúyelo en las partes que llevan publicidad"): Vórtice VR, las marcas que ya
-  // tienen espacio de 2 o 3 pisos y, entre ellas, el anuncio de los espacios en renta (al tocarlo se solicita). Con ?ejemplo, como antes.
+  // patrocinadores: las marcas que ya tienen espacio de 2 o 3 pisos y, entre ellas, el anuncio de los espacios en renta (al tocarlo se solicita). Con ?ejemplo, como antes.
   function patroLista() {
-    const propias = marcas.filter((m) => m.propio), reales = marcas.filter((m) => !m.libre && !m.propio && (m.gran || m.pro));
+    const reales = marcas.filter((m) => !m.libre && (m.gran || m.pro));
     const renta = ["gran", "terraza"].map((t) => marcas.find((m) => m.libre?.tipo === t)).filter(Boolean);
-    const l = [...propias, ...reales, ...renta.slice(0, 1), ...propias, ...renta.slice(1)];
+    const l = [...reales, ...renta];
     return l.length ? l : marcas.filter((m) => m.gran || m.pro);
   }
   function proscenio(padre, { W, py, zs, yb, ySuelo = 0, nV, vw, ataque = 0.3, k0 = 0 }) {

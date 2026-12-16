@@ -74,9 +74,6 @@ export const ESPACIOS = (() => {
   return lista;
 })();
 export const espacio = (id) => ESPACIOS.find((e) => e.id === id) || null;
-// espacios que no se rentan: el gran pabellón de junto al Beach Club es de Vórtice VR (13 dic 2026, César). Cuentan como ocupados.
-export const PROPIOS = { mar: "Vórtice VR" };
-export const conPropios = (ocupados) => ({ ...(ocupados || {}), ...PROPIOS });
 
 // ---------- croquis en SVG (norte arriba) ----------
 const COSTA = (a) => 120 + 34 * Math.sin(a) ** 2 + 3 * Math.sin(3 * a + 0.7) + 2 * Math.cos(5 * a);   // la misma de mundo.js

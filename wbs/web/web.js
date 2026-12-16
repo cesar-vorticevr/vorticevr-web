@@ -98,8 +98,8 @@ function comerciales() {
   if (COMERCIALES_SUMMIT.length) return COMERCIALES_SUMMIT;
   return (comPatro ||= (() => {
     const out = [], vistos = new Set();
-    for (const m of [...MARCAS.filter((m) => m.propio), ...MARCAS.filter((m) => !m.libre && !m.propio && (m.gran || m.pro))])
-      for (const u of (m.videos || []).slice(0, m.propio ? 2 : 1)) if (typeof u === "string" && u && !/youtu|facebook|fb\.watch/.test(u) && !vistos.has(u)) { vistos.add(u); out.push({ fuente: u, titulo: m.nombre }); }
+    for (const m of MARCAS.filter((m) => !m.libre && (m.gran || m.pro)))
+      for (const u of (m.videos || []).slice(0, 1)) if (typeof u === "string" && u && !/youtu|facebook|fb\.watch/.test(u) && !vistos.has(u)) { vistos.add(u); out.push({ fuente: u, titulo: m.nombre }); }
     return out;
   })());
 }
@@ -178,7 +178,7 @@ function pabellon(m) {
   return `<a class="pabellon inclina revela" href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">
     <div class="pb-fondo">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}${vd ? `<video src="${esc(vd)}" muted loop playsinline preload="none" aria-hidden="true"></video>` : ""}${img || vd ? "" : `<img class="pb-sello" src="${SELLO}" alt="">`}</div>
     <div class="pb-velo"></div><div class="pb-brillo"></div>
-    <div class="pb-txt">${medallon(m)}<span class="pb-tipo">${m.propio ? "Patrocinador" : "Pabellón"}</span><h3>${esc(m.nombre)}</h3><p>${esc(m.lema || m.giro)}</p><span class="pb-ir">Conocer su pabellón <b aria-hidden="true">→</b></span></div></a>`;
+    <div class="pb-txt">${medallon(m)}<span class="pb-tipo">Pabellón</span><h3>${esc(m.nombre)}</h3><p>${esc(m.lema || m.giro)}</p><span class="pb-ir">Conocer su pabellón <b aria-hidden="true">→</b></span></div></a>`;
 }
 // un evento del Auditorio en corto, debajo de la pantalla
 const eventoCorto = (e) => `<div class="ss-ev${e.vivo ? " vivo" : ""}"><small>${e.vivo ? `<span class="vivo-txt">Ahora</span>` : `${esc(e.diaMx)} · ${esc(e.horaMx)}`}</small><b>${esc(e.titulo)}</b>${e.marca ? `<a href="#marca=${esc(e.marca.id)}">${esc(e.marca.nombre)}</a>` : ""}${btnAgendar(e)}</div>`;
@@ -189,11 +189,11 @@ function chipSala(ag) {
 function inicio() {
   nav("inicio"); metricas.entrar("web:inicio", { nombre: "Web · Inicio" });
   const ag = agenda(), sala = ag.filter((e) => e.transmite).slice(0, 4);
-  const vis = visibles(), grandes = vis.filter((m) => m.gran || m.propio).sort((a, b) => (a.propio ? 1 : 0) - (b.propio ? 1 : 0));
-  const resto = vis.filter((m) => !m.gran && !m.propio).sort((a, b) => (b.pro ? 1 : 0) - (a.pro ? 1 : 0)).slice(0, 8);
+  const vis = visibles(), grandes = vis.filter((m) => m.gran);
+  const resto = vis.filter((m) => !m.gran).sort((a, b) => (b.pro ? 1 : 0) - (a.pro ? 1 : 0)).slice(0, 8);
   // la cinta de marcas: se repite para llenar y otra vez para que el giro no se note
-  // (15 dic 2026, César: solo salía Vórtice VR) solo con las marcas de verdad (sin Vórtice VR) y cuando ya hay 3 o más
-  const deVerdad = vis.filter((m) => !m.propio), conCinta = deVerdad.length >= 3;
+  // solo cuando ya hay 3 marcas o más
+  const deVerdad = vis, conCinta = deVerdad.length >= 3;
   let cinta = deVerdad.slice(); while (conCinta && cinta.length < 12) cinta = cinta.concat(deVerdad);
   const item = (m) => `<a href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">${medallon(m)}<span>${esc(m.nombre)}</span></a>`;
   const n = LUGARES.length;
@@ -271,7 +271,7 @@ function inicio() {
 function tarjetaMarca(m) {
   const img = m.vertical && !/renta-/.test(m.vertical) ? m.vertical : m.galeria?.find((g) => g.img)?.img || null;
   return `<a class="tarjeta inclina revela" href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">
-    <div class="tarjeta-portada">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="icono" aria-hidden="true">${esc(m.icono || "")}</span>`}${m.gran || m.propio ? `<span class="sello-tipo">${m.propio ? "Patrocinador" : "Pabellón"}</span>` : ""}</div>
+    <div class="tarjeta-portada">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="icono" aria-hidden="true">${esc(m.icono || "")}</span>`}${m.gran ? `<span class="sello-tipo">Pabellón</span>` : ""}</div>
     <div class="tarjeta-cuerpo">${medallon(m)}<h3>${esc(m.nombre)}</h3><p>${esc(m.giro)}</p>${m.lema ? `<p class="lema">${esc(m.lema)}</p>` : ""}</div></a>`;
 }
 const tarjetaExpon = () => `<a class="tarjeta expon inclina revela" href="${EXPON}" data-expon><img src="${SELLO}" alt=""><h3>Tu marca aquí</h3><p>Hay espacios disponibles en el Summit. Conoce lo que incluye cada uno.</p><span class="btn-isla">Expón tu marca</span></a>`;

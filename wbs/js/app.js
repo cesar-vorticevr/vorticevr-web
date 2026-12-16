@@ -29,7 +29,7 @@ import { crearVR } from "./vr.js";
 import { crearVivo } from "./vivo.js";
 import { crearYoutube, incrustable } from "./youtube.js";
 import { crearVoz } from "./voz.js";
-import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe, conPropios } from "./espacios.js";
+import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio as espacioDe } from "./espacios.js";
 const metricas = crearMetricas();
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -675,16 +675,16 @@ const ytLocal = new Map();   // marca → su evento «en su local» con enlace, 
 // lo programado (js/programa.js) con enlace: el iframe empieza donde va el video (start) para que todos vean lo mismo; se calcula
 // al ponerlo y no cambia mientras sigas ahí (si cambiara, el iframe se recargaría)
 let ytProg = null;
-// los comerciales de las salas: los que subió el Summit o, si no hay, un video de cada patrocinador (Vórtice VR, las marcas con local
+// los comerciales de las salas: los que subió el Summit o, si no hay, un video de cada patrocinador (las marcas con local
 // de 2 o 3 pisos y el anuncio de los espacios disponibles), como en las pantallas de patrocinadores
 let comPatro = null;
 function comercialesSala() {
   if (COMERCIALES_SUMMIT.length) return COMERCIALES_SUMMIT;
   return (comPatro ||= (() => {
-    const propias = MARCAS.filter((m) => m.propio), reales = MARCAS.filter((m) => !m.libre && !m.propio && (m.gran || m.pro));
+    const reales = MARCAS.filter((m) => !m.libre && (m.gran || m.pro));
     const renta = ["gran", "terraza", "basico"].map((t) => MARCAS.find((m) => m.libre?.tipo === t)).filter(Boolean);
     const out = [], vistos = new Set();
-    for (const m of [...propias, ...reales, ...renta]) for (const u of (m.videos || []).slice(0, m.propio ? 2 : 1))
+    for (const m of [...reales, ...renta]) for (const u of (m.videos || []).slice(0, 1))
       if (typeof u === "string" && u && !/youtu|facebook|fb\.watch/.test(u) && !vistos.has(u)) { vistos.add(u); out.push({ fuente: u, titulo: m.nombre }); }
     return out;
   })());
@@ -1424,7 +1424,7 @@ function hablarAurora(i = -1) {
 let ocupados = null;
 async function espaciosOcupados() {
   if (ocupados) return ocupados;
-  try { const r = await fetch(new URL("../../api/wellness/espacios", import.meta.url)); ocupados = conPropios(r.ok ? (await r.json()).ocupados : {}); } catch { ocupados = conPropios({}); }
+  try { const r = await fetch(new URL("../../api/wellness/espacios", import.meta.url)); ocupados = (r.ok ? (await r.json()).ocupados : null) || {}; } catch { ocupados = {}; }
   return ocupados;
 }
 espaciosOcupados();

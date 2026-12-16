@@ -2,9 +2,9 @@
 // Los organizadores (admins del Summit) ven informes, asignan espacios, publican u ocultan y manejan administradores.
 // Cada marca edita el contenido de su espacio, su equipo, y (si es administradora) ve informes, contactos y bitácora.
 // Sesión: la cuenta de Vórtice VR (vvr-sesion, la misma que la isla y vorticevr.mx). Servidor: /api/wellness/panel/*.
-import { MARCAS, ARREGLOS, deVortice } from "../js/datos.js";
+import { MARCAS, ARREGLOS } from "../js/datos.js";
 import { campoPass } from "../js/ojo.js";
-import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS, conPropios, PROPIOS } from "../js/espacios.js";
+import { PAQUETES, ORDEN_PAQUETES, ESPACIOS, espacio, croquis, CSS_CROQUIS } from "../js/espacios.js";
 
 const API = new URL("../../api/", location.href).href;
 const SES = "vvr-sesion";
@@ -103,18 +103,7 @@ const ACCIONES = {
 const CAMPOS_MARCA = { nombre: "Nombre", giro: "Giro", categoria: "Categoría", descripcion: "Descripción", logo: "Logo", web: "Sitio web", instagram: "Instagram", correo: "Correo", whatsapp: "WhatsApp", pais: "País", ciudad: "Ciudad", color: "Color" };
 
 // las marcas de ejemplo (cada espacio es el lugar de una marca demo)
-// el local de Vórtice VR (PROPIOS) parte de lo suyo (deVortice), no de la marca de ejemplo; sus rutas relativas a /wbs/ van completas
-const propios = {};
-function demo(id) {
-  const m = MARCAS.find((x) => x.id === id); if (!m || !PROPIOS[id]) return m;
-  if (!propios[id]) {
-    const v = structuredClone({ ...m, productos: [], galeria: [] }); deVortice(v);
-    const abs = (u) => (u && !/^(https?:|\/)/.test(u) ? new URL("../" + u, location.href).href : u);
-    v.logo = abs(v.logo); v.vertical = abs(v.vertical); v.videos = (v.videos || []).map(abs);
-    propios[id] = v;
-  }
-  return propios[id];
-}
+const demo = (id) => MARCAS.find((x) => x.id === id);
 const nombreEspacio = (id) => { if (!id) return "Todo el Summit"; const e = espacio(id); return `${e ? e.clave + " · " : ""}${demo(id)?.nombre || id}`; };
 function nombreLugar(l) {
   if (!l) return "Sin dato";
@@ -367,7 +356,7 @@ async function espaciosSummit(c) {
     try { await Promise.all([cargarEspaciosSummit(), cargarCatalogo(), cargarSolicitudes()]); } catch (x) { fallo(x); return; }
     if (c.isConnected) todo();
   };
-  const cuenta = (tipo) => { const ls = ESPACIOS.filter((e) => !tipo || e.tipo === tipo); return [ls.length, ls.filter((e) => !filaEsp(e.id).asignado && !PROPIOS[e.id]).length]; };
+  const cuenta = (tipo) => { const ls = ESPACIOS.filter((e) => !tipo || e.tipo === tipo); return [ls.length, ls.filter((e) => !filaEsp(e.id).asignado).length]; };
   function todo() {
     const chips = [[null, "Todos"], ...ORDEN_PAQUETES.map((k) => [k, PAQUETES[k].corto])].map(([k, t]) => {
       const [n, l] = cuenta(k);
@@ -391,7 +380,7 @@ async function espaciosSummit(c) {
       conectarFicha(ficha, id, recargar, () => { ficha.hidden = true; SEL_ESP = null; dibujar(null); });
     };
     const dibujar = montarCroquis(caja.querySelector(".cq-caja"), {
-      filtro: FILTRO_ESP, estado: (e) => (filaEsp(e.id).asignado || PROPIOS[e.id] ? "ocupado" : solsDe(e.id).some((s) => s.estado === "pendiente") ? "pendiente" : "libre"), nombre: (e) => ocupante(filaEsp(e.id)),
+      filtro: FILTRO_ESP, estado: (e) => (filaEsp(e.id).asignado ? "ocupado" : solsDe(e.id).some((s) => s.estado === "pendiente") ? "pendiente" : "libre"), nombre: (e) => ocupante(filaEsp(e.id)),
     }, abrir);
     if (SEL_ESP && espacio(SEL_ESP)) abrir(SEL_ESP);
   }
@@ -442,7 +431,7 @@ function fichaEspacio(id, { cerrar = false } = {}) {
     <p class="ficha-clave"><b>${esc(e.clave)}</b><span>${esc(e.zona)}</span></p>
     <h4>${esc(nom || "Libre")}</h4>
     <p class="insignias"><span class="paq">${esc(P.nombre)}</span><span class="estado ${ec}">${et}</span></p>
-    ${nom ? "" : PROPIOS[id] ? `<p class="nota">Local de ${esc(PROPIOS[id])}: no se renta.</p>` : `<p class="nota">La isla muestra el anuncio «Espacio disponible»; al tocarlo se solicita.</p>`}
+    ${nom ? "" : `<p class="nota">La isla muestra el anuncio «Espacio disponible»; al tocarlo se solicita.</p>`}
     ${solsHtml(id)}
     <p class="esp-equipo">${(f.equipo || []).length ? f.equipo.map((p) => `<span>${esc(p.email)}${p.rol === "admin" ? " · admin" : ""}${p.cuenta === false ? " · sin cuenta" : ""}</span>`).join("") : `<span class="tenue">Sin equipo</span>`}</p>
     ${f.at ? `<p class="nota">Último cambio: ${esc(fechaHora(f.at))}${f.por ? ` · ${esc(f.por)}` : ""}</p>` : ""}
@@ -1421,7 +1410,7 @@ async function programaSummit(c) {
   const cc = c.querySelector(".pg-coms");
   const pintarComs = () => {
     cc.innerHTML = `<h4>Comerciales</h4>
-      <p class="nota">Entran entre video y video de lo programado en el Auditorio y el Escenario, uno distinto cada vez. Si no subes ninguno, se usan los videos de los patrocinadores (Vórtice VR, las marcas con local de 2 o 3 pisos y el anuncio de los espacios disponibles). No entran mientras se ve un enlace de YouTube o Facebook.</p>
+      <p class="nota">Entran entre video y video de lo programado en el Auditorio y el Escenario, uno distinto cada vez. Si no subes ninguno, se usan los videos de los patrocinadores (las marcas con local de 2 o 3 pisos y el anuncio de los espacios disponibles). No entran mientras se ve un enlace de YouTube o Facebook.</p>
       <ul class="pg-com-lista">${coms.map((x, i) => `<li data-i="${i}"><video src="${esc(x.fuente)}" muted playsinline preload="metadata" class="pg-vista"></video>
         <label class="campo"><span>Nombre <small>opcional</small></span><input data-t maxlength="80" value="${esc(x.titulo || "")}" placeholder="Ej. Patrocinador"></label>
         <small class="nota" data-d>${x.segs ? `Dura ${mmss(x.segs)}` : ""}</small>
@@ -1932,8 +1921,8 @@ function espacioMarca(c, r = {}) {
 const TERMINOS = "Acepto que los organizadores del Wellness Business Summit revisen mi solicitud y me contacten con la propuesta. Si la aceptamos, ellos me asignan el espacio; el costo y las condiciones se acuerdan directamente con ellos.";
 async function flujoSolicitar(c, m, pre = {}) {
   c.innerHTML = cargando();
-  let ocupados = conPropios({});
-  try { ocupados = conPropios((await api("wellness/espacios")).ocupados); } catch {}
+  let ocupados = {};
+  try { ocupados = (await api("wellness/espacios")).ocupados || {}; } catch {}
   if (!c.isConnected) return;
   const st = { paso: 1, paquete: null, espacio: null, mensaje: "", acepto: false };
   const e0 = pre.espacio && espacio(pre.espacio);

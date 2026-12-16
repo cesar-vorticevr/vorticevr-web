@@ -1,4 +1,4 @@
-import { PAQUETES, ESPACIOS, PROPIOS } from "./espacios.js";
+import { PAQUETES, ESPACIOS } from "./espacios.js";
 import { paraAgenda, programaCambio } from "./programa.js";
 // Wellness Business Summit (bloqueo): 20 marcas y productos de EJEMPLO. Ninguna es real; los contactos son ficticios.
 // pro: ocupa uno de los 8 locales Pro (los 2 de en medio de cada lado).
@@ -213,40 +213,12 @@ export function enRenta(m, e) {
   });
   [m.logo, m.vertical, ...fotos].forEach((s) => imagenDe(s));
 }
-// Vórtice VR, dueño de la plataforma: el gran pabellón «mar» (el de junto al Beach Club). No se renta (espacios.js: PROPIOS).
-export function deVortice(m) {
-  const g = (n, t) => ({ titulo: t, icono: "", img: A + `vortice-galeria-${n}.jpg` });
-  const servicios = [
-    ["Islas y eventos virtuales", "Mundos 3D como el Wellness Business Summit para tu evento, expo o marca: se visitan desde el celular, la compu o un visor de realidad virtual.", 1],
-    ["Realidad virtual", "Experiencias para visor, compu y celular, como Del Cacao al Chocolate.", 2],
-    ["Galerías virtuales", "Galerías 3D para artistas, museos y marcas, con obra, esculturas y recorrido.", 3],
-    ["Experiencias compartidas", "Pantallas mágicas donde todos participan: la gente pinta y su dibujo vuela en la pantalla.", 4],
-    ["Realidad aumentada", "Tu imagen impresa con un video encima, filtros para la cara y productos en 3D, con un link o un QR y sin instalar apps.", 5],
-    ["Educación inmersiva", "El sistema solar en 3D, lengua de señas con inteligencia artificial y realidad virtual para escuelas.", 6],
-    ["Experiencias de marca", "Juegos, recorridos 360 y experiencias que cuentan la historia de tu marca.", 7],
-    ["Powered by Vórtice VR", "La plataforma del Wellness Business Summit es de Vórtice VR: la isla, los locales y la página web los hicimos nosotros.", 8],
-  ];
-  Object.assign(m, {
-    nombre: "Vórtice VR", giro: "Experiencias inmersivas", lema: "Creamos mundos que se viven", icono: "", color: "#6b2a9a",
-    descripcion: "Estudio mexicano de tecnología inmersiva: realidad virtual, aumentada y mixta, e inteligencia artificial. Patrocinador del Wellness Business Summit y creador de su plataforma.",
-    logo: A + "vortice-logo.png", vertical: A + "vortice-vertical.jpg", videos: [A + "vortice-loop.mp4"],   // (14 dic 2026, César) el vórtice de partículas en todas sus pantallas: 1 min que se repite sin corte
-    frases: ["Realidad virtual y aumentada", "Eventos e islas virtuales", "Hecho en México"], arreglo: "medios", vitrina: "solo",
-    productos: servicios.map(([t, d, n], i) => ({ id: `mar-v${i + 1}`, icono: "", nombre: t, cat: "Servicios", precio: "Cotiza en vorticevr.mx", desc: d, img: A + `vortice-galeria-${n}.jpg` })),
-    // (14 dic 2026, César: "puras imágenes y videos del logo") tarjetas con el logo, una por servicio (tools/anuncios-renta/generar.html)
-    galeria: servicios.map(([t, , n]) => g(n, t)),
-    agenda: [],   // (14 dic 2026, César: sin eventos inventados) solo lo que se agende en el panel
-    contacto: { correo: "hola@vorticevr.mx", web: "vorticevr.mx", whatsapp: "", instagram: "@vorticevr" }, propio: true, real: true,
-  });
-  [m.logo, m.vertical, ...m.galeria.map((x) => x.img)].forEach((s) => imagenDe(s));
-}
-// ocupados: lo de /api/wellness/espacios (null si no contestó: todos los que no son propios van en renta)
-// publicados: lo que guardaron en el panel (el local de Vórtice VR también se maneja desde ahí, encima de lo suyo)
-function prepararEspacios(ocupados, publicados = {}) {
+// ocupados: lo de /api/wellness/espacios (null si no contestó: todos van en renta)
+function prepararEspacios(ocupados) {
   if (/[?&]ejemplo\b/.test(location.search)) return;
   for (const e of ESPACIOS) {
     const m = MARCAS.find((x) => x.id === e.id); if (!m) continue;
-    if (PROPIOS[e.id]) { deVortice(m); if (publicados[e.id]) aplicarContenido(m, publicados[e.id]); }
-    else if (!(ocupados || {})[e.id]) enRenta(m, e);
+    if (!(ocupados || {})[e.id]) enRenta(m, e);
   }
   // (14 dic 2026, César: "sin eventos inventados y que aparezcan solo los agendados de verdad") fuera los eventos de ejemplo del
   // Summit y de las marcas: la agenda solo trae lo del panel (agenda de cada marca y programación del Summit «Mostrar en la agenda»)
@@ -265,10 +237,10 @@ export async function cargarMarcas() {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
   const pedir = (u) => fetch(u, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [pub, esp] = await Promise.all([pedir(API_MARCAS), pedir(API_ESPACIOS)]); clearTimeout(t);
-  for (const [id, d] of Object.entries(pub?.espacios || {})) { const m = MARCAS.find((x) => x.id === id); if (m && d && !PROPIOS[id]) aplicarContenido(m, d); }
+  for (const [id, d] of Object.entries(pub?.espacios || {})) { const m = MARCAS.find((x) => x.id === id); if (m && d) aplicarContenido(m, d); }
   // la programación del Auditorio y el Escenario (panel → Programación); lo que va en la agenda, como evento de ese día
   if (pub) { aplicarSummit(pub.summit); ultimo = firma(pub); }
-  prepararEspacios(esp?.ocupados || null, pub?.espacios || {});
+  prepararEspacios(esp?.ocupados || null);
 }
 function aplicarSummit(summit) {
   PROGRAMA_SUMMIT.splice(0, PROGRAMA_SUMMIT.length, ...(Array.isArray(summit?.programa) ? summit.programa : []));
