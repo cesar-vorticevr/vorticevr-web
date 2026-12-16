@@ -210,12 +210,27 @@ const GRATIS_CREA = false;
 const ALIADO_MSG = "Las herramientas de Vórtice VR son para nuestros aliados. Escríbenos desde vorticevr.mx y te activamos la cuenta.";
 const sinPlataforma = (env, user, P) => !GRATIS_CREA && P.id === "gratis" && !isAdmin(env, user);
 
+// El Wellness Business Summit vive en wbswellness.com desde el 15 dic 2026, con su propio worker, D1 y R2 (en el repo WEED:
+// servidor/ y docs/plan-migracion-dominio.md). Aquí solo se manda a la gente allá: /wbs/… y /wellness-city/… → wbswellness.com/…
+// (el navegador conserva el #marca=… del enlace), GET de /api/wellness/… también, y lo que escribe responde 410: los datos ya no viven aquí.
+// Para regresar: quitar esta función y su llamada en route().
+const WBS_SITIO = "https://wbswellness.com";
+function mudanzaWbs(request, url) {
+  const p = url.pathname, m = p.match(/^\/(wbs|wellness-city)(\/.*)?$/);
+  if (m) return Response.redirect(WBS_SITIO + (m[2] || "/") + url.search, 301);
+  if (!p.startsWith("/api/wellness/")) return null;
+  if (request.method === "GET" || request.method === "HEAD") return Response.redirect(WBS_SITIO + p + url.search, 301);
+  return new Response(JSON.stringify({ error: "El Wellness Business Summit ahora está en wbswellness.com." }), { status: 410, headers: { "Content-Type": "application/json; charset=utf-8" } });
+}
+
 async function route(request, env, ctx) {
   const url = new URL(request.url);
   const root = env.ROOT_DOMAIN || ROOT_DEFAULT;
   try {
     // cursos.vorticevr.mx is only a short address: the courses live at vorticevr.mx/cursos/ (same session and account)
     if (url.hostname === "cursos." + root) return Response.redirect(`https://${root}/cursos${url.pathname}${url.search}`, 301);
+    // el Wellness Business Summit se mudó a su propio dominio (15 dic 2026): ver mudanzaWbs
+    { const r = mudanzaWbs(request, url); if (r) return r; }
     if (url.pathname.startsWith("/api/")) return await api(request, env, ctx, url);
     if (url.pathname.startsWith("/m/")) return await media(request, env, url);
     // p/ = las fotos del recorrido; e/ = las editadas (sin personas ni la cámara) donde las hay, y si no, las mismas de p/
