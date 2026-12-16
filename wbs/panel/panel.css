@@ -518,3 +518,21 @@ textarea { resize: vertical; min-height: 80px; }
 .pg-com-lista li { display: grid; gap: 6px; padding: 10px; border: 1px solid rgba(0,0,0,.1); border-radius: 12px; background: #fff; }
 .pg-com-lista li.tenue { grid-column: 1 / -1; background: none; border-style: dashed; }
 .pg-com-lista .pg-vista { width: 100%; max-height: 130px; border-radius: 8px; background: #000; }
+
+/* permisos especiales de los administradores (15 dic 2026) */
+.forma.agregar-admin { grid-template-columns: 1fr; }
+@media (min-width: 640px) { .forma.agregar-admin { grid-template-columns: 1fr; } .forma.agregar-admin .btn { justify-self: start; } }
+.permisos-campo { border: 0; padding: 0; margin: 0; }
+.permisos-campo legend { font-weight: 600; margin-bottom: 8px; }
+.permisos-casillas { display: grid; gap: 8px; }
+@media (min-width: 720px) { .permisos-casillas { grid-template-columns: 1fr 1fr; } }
+.permisos-casillas .check { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--linea, #e3d9c8); border-radius: 12px; cursor: pointer; }
+.permisos-casillas .check:has(input:checked) { border-color: #9a7426; background: rgba(232, 204, 138, .16); }
+.permisos-casillas .check input { margin-top: 3px; accent-color: #9a7426; flex: none; width: auto; }
+.permisos-casillas .check span { display: grid; gap: 2px; }
+.permisos-casillas .check small { opacity: .75; font-size: .84rem; }
+.permisos-txt { color: #8a6a32; font-weight: 600; }
+.permisos-edit { margin-top: 6px; }
+.permisos-edit summary { cursor: pointer; color: #8a6a32; font-size: .9rem; }
+.permisos-form { display: grid; gap: 10px; margin-top: 8px; }
+.permisos-form .btn { justify-self: start; }

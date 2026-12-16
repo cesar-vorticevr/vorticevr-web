@@ -154,7 +154,11 @@ function fallo(x, el) {
 }
 
 // ---------- estado y rutas (#t=… para el Summit, #espacio=<id>&t=… para un espacio) ----------
-let YO = null;      // { yo, summit, espacios }
+let YO = null;      // { yo, summit, permisos, espacios }
+// (15 dic 2026, César: permisos especiales) «dueno» y «admin» pueden todo; «permisos» solo lo de YO.permisos
+const PERMISOS = [["programacion", "Programación de pantallas", "Videos y comerciales del Auditorio y el Escenario"], ["espacios", "Espacios y marcas", "Solicitudes, asignar y liberar espacios, editar cualquier local"], ["informes", "Informes y usuarios", "Informes del Summit, usuarios registrados y bitácora"]];
+const todo = () => YO?.summit === "dueno" || YO?.summit === "admin";
+const puedo = (p) => todo() || !!YO?.permisos?.includes(p);
 let E = null;       // el espacio abierto: { id, rol, data, activo, at, por, demo }
 let DIAS = 30;
 let vuelta = 0;     // cada pintada; si cambió mientras cargaba, no se pinta lo viejo
@@ -197,8 +201,8 @@ function pintar() {
   if (r.solicitar) return irASolicitar(r.solicitar);
   if (r.t === "registrar") return vistaRegistrar(r);
   if (r.marca) return vistaMarca(r.marca, r.t, r);
-  if (r.espacio && (YO.summit || mios.includes(r.espacio))) return vistaEspacio(r.espacio, r.t);
-  if (YO.summit) return vistaSummit(r.t || "resumen");
+  if (r.espacio && (puedo("espacios") || mios.includes(r.espacio))) return vistaEspacio(r.espacio, r.t);
+  if (YO.summit && !(r.t === "marcas" && !puedo("espacios"))) return vistaSummit(r.t || "");
   // sin espacio propio (o pidiendo sus marcas): Mis marcas
   if (r.t === "marcas" || (YO.marcas || []).length || !mios.length) return misMarcas();
   history.replaceState(null, "", "#espacio=" + encodeURIComponent(mios[0]));
@@ -292,10 +296,13 @@ const bloque = (t, html, clase = "") => `<section class="bloque ${clase}"><h3>${
 // ======================================================================
 function vistaSummit(t) {
   const pend = YO.pendientes ? ` <i class="badge">${num(YO.pendientes)}</i>` : "";
-  const tabs = [["resumen", "Resumen"], ["solicitudes", "Solicitudes" + pend], ["espacios", "Espacios"], ["marcas", "Marcas"], ["usuarios", "Usuarios"], ["programa", "Programación"], ["admins", "Administradores"], ["bitacora", "Bitácora"]];
-  if (!tabs.some(([k]) => k === t)) t = "resumen";
+  // cada pestaña con el permiso que pide (los de «todo» las ven todas)
+  const tabs = [["resumen", "Resumen", "informes"], ["solicitudes", "Solicitudes" + pend, "espacios"], ["espacios", "Espacios", "espacios"], ["marcas", "Marcas", "espacios"], ["usuarios", "Usuarios", "informes"], ["programa", "Programación", "programacion"], ["admins", "Administradores", "todo"], ["bitacora", "Bitácora", "informes"]]
+    .filter(([, , p]) => (p === "todo" ? todo() : puedo(p)));
+  if (!puedo("espacios") && ((YO.marcas || []).length || (YO.espacios || []).length)) tabs.push(["marcas", "Mis marcas"]);
+  if (!tabs.some(([k]) => k === t)) t = tabs[0][0];
   if (E) E.fresco = false;   // al volver a un espacio se lee otra vez (pudo cambiar de estado aquí)
-  app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Wellness Business Summit</h1><p class="sub">${YO.summit === "dueno" ? "Dueño del Summit" : "Administración del evento"}</p></div><a class="btn fino" href="../isla/" target="_blank" rel="noopener">Ver la isla</a></header>
+  app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Wellness Business Summit</h1><p class="sub">${YO.summit === "dueno" ? "Dueño del Summit" : todo() ? "Administración del evento" : "Tus permisos: " + PERMISOS.filter(([k]) => puedo(k)).map(([, n]) => n).join(", ")}</p></div><a class="btn fino" href="../isla/" target="_blank" rel="noopener">Ver la isla</a></header>
     ${nav(tabs, t, (k) => "#t=" + k)}<div class="cuerpo" id="cuerpo">${cargando()}</div></div>`;
   const c = app.querySelector("#cuerpo");
   ({ resumen: resumenSummit, solicitudes: solicitudesSummit, espacios: espaciosSummit, marcas: catalogoMarcas, usuarios: usuariosSummit, programa: programaSummit, admins: adminsSummit, bitacora: (c) => bitacora(c, { summit: true }) })[t](c);
@@ -425,7 +432,7 @@ function resumenSolicitudes() {
       ${tile(num(por("aprobada")), "Aprobadas")}${tile(num(por("rechazada")), "Rechazadas")}${tile(num(por("cancelada")), "Canceladas")}
     </div>
     <div class="dos">${bloque("Por tipo de local", barrasH(tipos, "Todavía no hay solicitudes."))}${bloque("Espacios más pedidos", barrasH(top, "Todavía no hay solicitudes con un espacio elegido."))}</div>
-    <p><a class="btn fino" href="#t=solicitudes">Ver las solicitudes</a></p>`, "resumen-sols");
+    ${puedo("espacios") ? `<p><a class="btn fino" href="#t=solicitudes">Ver las solicitudes</a></p>` : ""}`, "resumen-sols");
 }
 // la ficha de un espacio (en el croquis y en la lista)
 function fichaEspacio(id, { cerrar = false } = {}) {
@@ -674,6 +681,9 @@ async function resumenSummit(c) {
   alPeriodo(c, resumenSummit);
 }
 
+const nombrePermisos = (l = ["todo"]) => (l.includes("todo") ? "Todo" : PERMISOS.filter(([k]) => l.includes(k)).map(([, n]) => n).join(" · "));
+const casillasPermisos = (l = ["todo"]) => `<div class="permisos-casillas">${[["todo", "Todo", "Todo el Summit, incluidos los administradores"], ...PERMISOS].map(([k, n, d]) =>
+  `<label class="check"><input type="checkbox" value="${k}"${l.includes(k) ? " checked" : ""}><span><b>${n}</b><small>${d}</small></span></label>`).join("")}</div>`;
 async function adminsSummit(c) {
   const v = vuelta;
   c.innerHTML = cargando();
@@ -682,15 +692,19 @@ async function adminsSummit(c) {
   if (v !== vuelta) return;
   const admins = r.admins || [];
   c.innerHTML = `<section class="bloque"><h3>Administradores del Summit</h3>
-    <p class="nota">Los administradores del Summit pueden hacer todo, menos quitar al dueño.</p>
+    <p class="nota">Con «Todo» pueden hacer todo, menos quitar al dueño. Con permisos especiales solo ven lo suyo: la programación de las pantallas, los espacios y las marcas, o los informes.</p>
     <ul class="personas">${admins.map((a) => `<li data-email="${esc(a.email)}">
       <div class="persona"><b>${esc(a.name || a.email)}</b><small>${esc(a.email)}</small>
+        <small class="permisos-txt">${esc(nombrePermisos(a.permisos))}</small>
+        ${a.dueno ? "" : `<details class="permisos-edit"><summary>Cambiar permisos</summary><form class="permisos-form">${casillasPermisos(a.permisos)}<button class="btn fino" type="submit">Guardar</button></form></details>`}
         ${a.cuenta === false ? `<small class="aviso-txt">Aún no tiene cuenta: tendrá acceso al registrarse con ese correo</small>` : ""}
         ${a.por ? `<small class="tenue">Agregado por ${esc(a.por)} · ${esc(fechaCorta(a.at))}</small>` : ""}</div>
       ${a.dueno ? `<span class="rol dueno"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Dueño</span>` : `<button class="btn sec fino" data-quitar>Quitar</button>`}
     </li>`).join("")}</ul></section>
     <section class="bloque"><h3>Agregar administrador</h3>
-      <form class="forma en-linea"><label class="campo"><span>Correo</span><input name="email" type="email" required placeholder="correo@ejemplo.com"></label><button class="btn" type="submit">Agregar</button></form>
+      <form class="forma en-linea agregar-admin"><label class="campo"><span>Correo</span><input name="email" type="email" required placeholder="correo@ejemplo.com"></label>
+        <fieldset class="permisos-campo"><legend>¿Qué puede hacer?</legend>${casillasPermisos(["todo"])}</fieldset>
+        <button class="btn" type="submit">Agregar</button></form>
       <p class="error" hidden></p></section>`;
   c.querySelectorAll("[data-quitar]").forEach((b) => (b.onclick = async () => {
     const email = b.closest("li").dataset.email;
@@ -699,11 +713,26 @@ async function adminsSummit(c) {
     try { await api("wellness/panel/admins", { email }, "DELETE"); aviso("Administrador quitado"); adminsSummit(c); }
     catch (x) { fallo(x); aviso(x.message, "malo"); b.disabled = false; }
   }));
-  const f = c.querySelector("form.en-linea"), err = c.querySelector(".bloque:last-child .error");
+  // «Todo» apaga las demás casillas; una casilla especial apaga «Todo»
+  c.querySelectorAll(".permisos-casillas").forEach((g) => g.addEventListener("change", (e) => {
+    const t = g.querySelector('[value="todo"]');
+    if (e.target === t && t.checked) g.querySelectorAll("input").forEach((x) => x !== t && (x.checked = false));
+    else if (e.target !== t && e.target.checked) t.checked = false;
+  }));
+  const leerP = (fm) => [...fm.querySelectorAll(".permisos-casillas input:checked")].map((x) => x.value);
+  c.querySelectorAll(".permisos-form").forEach((fm) => (fm.onsubmit = async (e) => {
+    e.preventDefault();
+    const email = fm.closest("li").dataset.email, permisos = leerP(fm);
+    if (!permisos.length) return aviso("Elige al menos un permiso", "malo");
+    try { await api("wellness/panel/admins", { email, permisos }); aviso("Permisos guardados"); adminsSummit(c); }
+    catch (x) { fallo(x); aviso(x.message, "malo"); }
+  }));
+  const f = c.querySelector("form.agregar-admin"), err = c.querySelector(".bloque:last-child .error");
   f.onsubmit = async (e) => {
     e.preventDefault(); err.hidden = true;
-    const email = f.email.value.trim(); if (!email) return;
-    try { await api("wellness/panel/admins", { email }); aviso("Administrador agregado"); adminsSummit(c); }
+    const email = f.email.value.trim(), permisos = leerP(f); if (!email) return;
+    if (!permisos.length) { err.textContent = "Elige qué puede hacer."; err.hidden = false; return; }
+    try { await api("wellness/panel/admins", { email, permisos }); aviso("Administrador agregado"); adminsSummit(c); }
     catch (x) { if (x.status === 401) return fallo(x); err.textContent = x.message; err.hidden = false; }
   };
 }
@@ -794,10 +823,10 @@ async function vistaEspacio(id, t) {
   if (puedeAdmin()) tabs.push(["informes", "Informes"], ["contactos", "Contactos"], ["bitacora", "Bitácora"]);
   if (!tabs.some(([k]) => k === t)) t = "contenido";
   const mios = YO.espacios || [];
-  const selector = !YO.summit && mios.length > 1
+  const selector = !puedo("espacios") && mios.length > 1
     ? `<label class="campo en-fila selector"><span>Espacio</span><select id="cambiar">${mios.map((e) => `<option value="${esc(e.id)}"${e.id === id ? " selected" : ""}>${esc(e.id === id ? valor("nombre") : e.nombre || nombreEspacio(e.id))}</option>`).join("")}</select></label>` : "";
   app.innerHTML = `<div class="vista">
-    ${YO.summit ? `<a class="volver" href="#t=espacios">Todos los espacios</a>` : `<a class="volver" href="#t=marcas">Mis marcas</a>`}${selector}
+    ${puedo("espacios") ? `<a class="volver" href="#t=espacios">Todos los espacios</a>` : `<a class="volver" href="#t=marcas">Mis marcas</a>`}${selector}
     <header class="vista-cab esp-cab" style="--c:${colorOk(valor("color"))}">
       <div class="esp-id">${medallon(valor("nombre"), valor("color"), valor("logo"), "grande")}<div><h1 id="esp-nombre">${esc(valor("nombre"))}</h1>
         <p class="sub">${esc(TIPO(id))}${espacio(id) ? ` · ${esc(ubicacion(id))}` : ""}</p>
@@ -1684,7 +1713,7 @@ const esAdminMarca = (rol) => rol === "summit" || rol === "admin";
 function misMarcas() {
   const ms = YO.marcas || [];
   const sueltos = (YO.espacios || []).filter((e) => !ms.some((m) => m.espacio === e.id));
-  app.innerHTML = `<div class="vista"><header class="vista-cab"><div><h1>Mis marcas</h1><p class="sub">Tu marca en el Wellness Business Summit</p></div>${ms.length ? `<a class="btn fino" href="#t=registrar">Registrar otra marca</a>` : ""}</header>
+  app.innerHTML = `<div class="vista">${YO.summit ? `<a class="volver" href="#t=">Administración del Summit</a>` : ""}<header class="vista-cab"><div><h1>Mis marcas</h1><p class="sub">Tu marca en el Wellness Business Summit</p></div>${ms.length ? `<a class="btn fino" href="#t=registrar">Registrar otra marca</a>` : ""}</header>
     <div class="cuerpo">
       ${ms.length ? `<div class="mis-marcas">${ms.map(tarjetaMiMarca).join("")}</div>` : `<section class="bloque centro"><h3>Aún no tienes una marca registrada</h3>
         <p>Registra tu marca para solicitar un espacio en la isla.</p>
@@ -1718,21 +1747,21 @@ function irASolicitar(espId) {
 }
 
 function vistaRegistrar(r) {
-  const para = YO.summit ? "una" : "mi";
-  app.innerHTML = `<div class="vista"><a class="volver" href="#t=marcas">${YO.summit ? "Catálogo de marcas" : "Mis marcas"}</a>
+  const para = puedo("espacios") ? "una" : "mi";
+  app.innerHTML = `<div class="vista"><a class="volver" href="#t=marcas">${puedo("espacios") ? "Catálogo de marcas" : "Mis marcas"}</a>
     <header class="vista-cab"><div><h1>Registrar ${para} marca</h1><p class="sub">${r.pedir ? "Primero tu marca; luego eliges tu espacio" : r.asignar ? `Para asignarle ${esc(espacio(r.asignar)?.clave || "el espacio")}` : "Los datos de la marca en el Summit"}</p></div></header>
     <div class="cuerpo" id="cuerpo"></div></div>`;
   formMarca(app.querySelector("#cuerpo"), null, {
     alGuardar: async (id) => {
       await refrescarYo();
-      if (r.asignar && YO.summit) {
+      if (r.asignar && puedo("espacios")) {
         try { await api(`wellness/panel/espacios/${encodeURIComponent(r.asignar)}/asignar`, { marca: id }); aviso(`Marca registrada y ${espacio(r.asignar)?.clave || "el espacio"} asignado`); SEL_ESP = r.asignar; location.hash = "t=espacios"; }
         catch (x) { fallo(x); aviso(`La marca quedó registrada, pero no se pudo asignar: ${x.message}`, "malo"); location.hash = `marca=${encodeURIComponent(id)}`; }
         return;
       }
       aviso("Marca registrada");
       if (r.pedir) location.hash = `marca=${encodeURIComponent(id)}&t=espacio&pedir=${encodeURIComponent(r.pedir)}`;
-      else location.hash = `marca=${encodeURIComponent(id)}&t=${YO.summit ? "equipo" : "espacio"}`;
+      else location.hash = `marca=${encodeURIComponent(id)}&t=${puedo("espacios") ? "equipo" : "espacio"}`;
     },
   });
 }
@@ -1816,7 +1845,7 @@ async function vistaMarca(id, t, r = {}) {
   const m = M.marca, d = m.data || {}, espId = espacioDeMarca();
   const tabs = [["datos", "Datos"], ["equipo", "Equipo"], ["espacio", "Espacio"]];
   if (!tabs.some(([k]) => k === t)) t = r.pedir ? "espacio" : "datos";
-  app.innerHTML = `<div class="vista"><a class="volver" href="#t=marcas">${YO.summit ? "Catálogo de marcas" : "Mis marcas"}</a>
+  app.innerHTML = `<div class="vista"><a class="volver" href="#t=marcas">${puedo("espacios") ? "Catálogo de marcas" : "Mis marcas"}</a>
     <header class="vista-cab esp-cab" style="--c:${colorOk(d.color)}">
       <div class="esp-id">${medallon(m.nombre, d.color, d.logo, "grande")}<div><h1>${esc(m.nombre)}</h1>
         <p class="sub">${esc([m.giro, m.categoria].filter(Boolean).join(" · ") || "Marca")}</p>

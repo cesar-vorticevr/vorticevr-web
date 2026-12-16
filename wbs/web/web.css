@@ -184,3 +184,5 @@ h1, h2, h3 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .05em
 @media (prefers-reduced-motion: reduce) { .en-vivo::before { animation: none; } .tarjeta, .prod { transition: none; } }
 .modal { z-index: 70; }
 #bienvenida { z-index: 90; }
+.pie-plataforma { font-size: .82rem; letter-spacing: .04em; opacity: .75; }
+.pie-plataforma a { color: inherit; }

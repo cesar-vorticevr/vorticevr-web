@@ -178,19 +178,23 @@ function pabellon(m) {
   return `<a class="pabellon inclina revela" href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">
     <div class="pb-fondo">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}${vd ? `<video src="${esc(vd)}" muted loop playsinline preload="none" aria-hidden="true"></video>` : ""}${img || vd ? "" : `<img class="pb-sello" src="${SELLO}" alt="">`}</div>
     <div class="pb-velo"></div><div class="pb-brillo"></div>
-    <div class="pb-txt">${medallon(m)}<span class="pb-tipo">${m.propio ? "Anfitrión del Summit" : "Pabellón de 3 pisos"}</span><h3>${esc(m.nombre)}</h3><p>${esc(m.lema || m.giro)}</p><span class="pb-ir">Conocer su pabellón <b aria-hidden="true">→</b></span></div></a>`;
+    <div class="pb-txt">${medallon(m)}<span class="pb-tipo">${m.propio ? "Patrocinador" : "Pabellón"}</span><h3>${esc(m.nombre)}</h3><p>${esc(m.lema || m.giro)}</p><span class="pb-ir">Conocer su pabellón <b aria-hidden="true">→</b></span></div></a>`;
 }
+// un evento del Auditorio en corto, debajo de la pantalla
+const eventoCorto = (e) => `<div class="ss-ev${e.vivo ? " vivo" : ""}"><small>${e.vivo ? `<span class="vivo-txt">Ahora</span>` : `${esc(e.diaMx)} · ${esc(e.horaMx)}`}</small><b>${esc(e.titulo)}</b>${e.marca ? `<a href="#marca=${esc(e.marca.id)}">${esc(e.marca.nombre)}</a>` : ""}${btnAgendar(e)}</div>`;
 function chipSala(ag) {
   const e = ag.find((x) => x.transmite); if (!e) return "";
-  return `<a class="h-chip${e.vivo ? " vivo" : ""}" href="#agenda"><i aria-hidden="true"></i><span>${e.vivo ? "En vivo en el Auditorio" : `Sigue · ${esc(e.diaMx)}, ${esc(e.horaMx)}`}</span><b>${esc(e.titulo)}</b></a>`;
+  return `<a class="h-chip${e.vivo ? " vivo" : ""}" href="#auditorio"><i aria-hidden="true"></i><span>${e.vivo ? "En vivo en el Auditorio" : `Sigue · ${esc(e.diaMx)}, ${esc(e.horaMx)}`}</span><b>${esc(e.titulo)}</b></a>`;
 }
 function inicio() {
   nav("inicio"); metricas.entrar("web:inicio", { nombre: "Web · Inicio" });
-  const ag = agenda(), sala = ag.filter((e) => e.transmite).slice(0, 4), locales = ag.filter((e) => !e.transmite).slice(0, 3);
+  const ag = agenda(), sala = ag.filter((e) => e.transmite).slice(0, 4);
   const vis = visibles(), grandes = vis.filter((m) => m.gran || m.propio).sort((a, b) => (a.propio ? 1 : 0) - (b.propio ? 1 : 0));
   const resto = vis.filter((m) => !m.gran && !m.propio).sort((a, b) => (b.pro ? 1 : 0) - (a.pro ? 1 : 0)).slice(0, 8);
   // la cinta de marcas: se repite para llenar y otra vez para que el giro no se note
-  let cinta = vis.slice(); while (cinta.length && cinta.length < 12) cinta = cinta.concat(vis);
+  // (15 dic 2026, César: solo salía Vórtice VR) solo con las marcas de verdad (sin Vórtice VR) y cuando ya hay 3 o más
+  const deVerdad = vis.filter((m) => !m.propio), conCinta = deVerdad.length >= 3;
+  let cinta = deVerdad.slice(); while (conCinta && cinta.length < 12) cinta = cinta.concat(deVerdad);
   const item = (m) => `<a href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">${medallon(m)}<span>${esc(m.nombre)}</span></a>`;
   const n = LUGARES.length;
   $("#vista").innerHTML = `
@@ -199,7 +203,7 @@ function inicio() {
       <div class="h-brillo" aria-hidden="true"></div>
       <img class="h-respaldo" src="${SELLO}" alt="" aria-hidden="true">
       <div class="h-txt"><div class="envoltura">
-        <span class="h-pre"><i aria-hidden="true"></i>Un evento de Vórtice VR</span>
+        <span class="h-pre"><i aria-hidden="true"></i>Bienestar · Negocios · Experiencias</span>
         <h1>Wellness <em>Business</em> Summit</h1>
         <p>Bienestar, negocios y experiencias. Conoce a las marcas, mira el Auditorio en vivo y, cuando quieras, cruza el portal a la isla 3D para convivir con la gente.</p>
         <div class="h-acc"><button type="button" class="btn-oro" data-bajar>Explorar el Summit</button><a class="btn-isla grande btn-portal" href="${ISLA}" data-isla="hero"><span class="anillo" aria-hidden="true"></span>Entrar a la isla 3D</a></div>
@@ -208,25 +212,27 @@ function inicio() {
       <button type="button" class="h-bajar" data-bajar aria-label="Bajar a ver el Summit"><span></span></button>
       <p class="h-pista" aria-hidden="true">Toca el sello</p>
     </section>
-    ${cinta.length > 2 ? `<div class="cinta" aria-label="Marcas del Summit"><div class="cinta-pista">${cinta.map(item).join("")}${cinta.map(item).join("")}</div></div>` : ""}
+    ${conCinta ? `<div class="cinta" aria-label="Marcas del Summit"><div class="cinta-pista">${cinta.map(item).join("")}${cinta.map(item).join("")}</div></div>` : ""}
     <section class="s-sala" id="explorar"><div class="envoltura">
-      <div class="s-cab revela"><span class="s-pre">En vivo para todos</span><h2>Auditorio WBS</h2><p>Las conferencias del Summit, desde donde estés. Lo mismo que se ve en la pantalla gigante de la isla.</p></div>
-      <div class="hero-grid">
-        <div id="sala" class="revela">
-          <div class="sala-cab"><span class="en-vivo" hidden>En vivo</span></div>
-          <div class="pantalla"></div>
+      <div class="s-cab revela"><span class="s-pre">En vivo para todos</span><h2>Auditorio WBS</h2><p>Las conferencias del Summit, desde donde estés.</p></div>
+      <div class="sala-escena revela">
+        <div class="sala-luces" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div id="sala">
+          <div class="sala-marco">
+            <div class="sala-placa"><span class="en-vivo" hidden>En vivo</span><b>Wellness Business Summit</b></div>
+            <div class="pantalla"></div>
+          </div>
           <div class="sala-titulo"></div>
         </div>
-        <aside class="lado revela">
-          <h3>En el Auditorio</h3>
-          <div class="proximos">${sala.length ? sala.map((e) => lineaEv(e)).join("") : `<p class="nada">Pronto anunciaremos los siguientes eventos.</p>`}</div>
-          ${locales.length ? `<h3 style="margin-top:18px">En los locales</h3><div class="proximos">${locales.map((e) => lineaEv(e)).join("")}</div>` : ""}
-          <a class="ver-todo" href="#agenda">Ver toda la agenda →</a>
-        </aside>
+      </div>
+      <div class="sala-sigue revela">
+        <span class="ss-tit">Sigue en el Auditorio</span>
+        <div class="ss-lista">${sala.length ? sala.slice(0, 3).map(eventoCorto).join("") : `<p class="nada">Pronto anunciaremos los siguientes eventos.</p>`}</div>
+        <a class="ss-agenda" href="#agenda">Agenda completa <b aria-hidden="true">→</b></a>
       </div>
     </div></section>
     ${grandes.length ? `<section class="s-pabellones"><div class="envoltura">
-      <div class="s-cab claro revela"><span class="s-pre">Los protagonistas</span><h2>Pabellones del Summit</h2><p>Tres pisos de marca: galería, salón de experiencias y una terraza con DJ.</p></div>
+      <div class="s-cab claro revela"><span class="s-pre">Los protagonistas</span><h2>Pabellones del Summit</h2></div>
       <div class="pabellones${grandes.length === 1 ? " uno" : ""}">${grandes.map(pabellon).join("")}</div>
     </div></section>` : ""}
     <section class="s-marcas"><div class="envoltura">
@@ -265,7 +271,7 @@ function inicio() {
 function tarjetaMarca(m) {
   const img = m.vertical && !/renta-/.test(m.vertical) ? m.vertical : m.galeria?.find((g) => g.img)?.img || null;
   return `<a class="tarjeta inclina revela" href="#marca=${esc(m.id)}" style="--c:${esc(m.color)}">
-    <div class="tarjeta-portada">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="icono" aria-hidden="true">${esc(m.icono || "")}</span>`}${m.gran || m.propio ? `<span class="sello-tipo">${m.propio ? "Anfitrión" : "Pabellón"}</span>` : ""}</div>
+    <div class="tarjeta-portada">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="icono" aria-hidden="true">${esc(m.icono || "")}</span>`}${m.gran || m.propio ? `<span class="sello-tipo">${m.propio ? "Patrocinador" : "Pabellón"}</span>` : ""}</div>
     <div class="tarjeta-cuerpo">${medallon(m)}<h3>${esc(m.nombre)}</h3><p>${esc(m.giro)}</p>${m.lema ? `<p class="lema">${esc(m.lema)}</p>` : ""}</div></a>`;
 }
 const tarjetaExpon = () => `<a class="tarjeta expon inclina revela" href="${EXPON}" data-expon><img src="${SELLO}" alt=""><h3>Tu marca aquí</h3><p>Hay espacios disponibles en el Summit. Conoce lo que incluye cada uno.</p><span class="btn-isla">Expón tu marca</span></a>`;
@@ -296,6 +302,7 @@ function verAgenda() {
   if (diaAg >= dias.length) diaAg = 0;
   const mis = miAgenda(), lista = diaAg === -1 ? ag.filter((e) => mis.includes(claveEv(e))) : ag.filter((e) => e.diaLargo === dias[diaAg]?.[0]);
   $("#vista").innerHTML = `<section class="seccion"><div class="envoltura">
+    <a class="volver-sala" href="#auditorio"><b aria-hidden="true">‹</b> Volver al Auditorio</a>
     <div class="seccion-cab"><div><h2>Agenda del Summit</h2><p>Conferencias en el Auditorio WBS y actividades en los locales.</p></div></div>
     ${ag.length ? `<div class="dias" role="tablist">${dias.map(([largo, corto], k) => `<button role="tab" data-dia="${k}" class="${k === diaAg ? "on" : ""}" aria-selected="${k === diaAg}">${esc(corto)}</button>`).join("")}<button role="tab" data-dia="-1" class="${diaAg === -1 ? "on" : ""}">Mis eventos · ${mis.length}</button></div>
     ${mismaHora() ? "" : `<p class="tu-hora">Las horas van en hora de México y en la tuya (${esc(tuZona().split("/").pop().replace(/_/g, " "))}).</p>`}
@@ -397,11 +404,14 @@ function ruta() {
   apagarVortice?.(); apagarVortice = null;
   vistas++;
   document.body.classList.toggle("en-inicio", !p.get("marca") && h !== "marcas" && h !== "agenda");
+  const aSala = h === "auditorio";   // el inicio, bajando a la pantalla del Auditorio (desde la agenda o el aviso del héroe)
   if (p.get("marca")) verMarca(p.get("marca"), p.get("s") || "inicio");
   else if (h === "marcas") marcas();
   else if (h === "agenda") verAgenda();
   else inicio();
-  if (clave !== vistaActual) { scrollTo({ top: 0, behavior: "instant" }); vistaActual = clave; }
+  if (clave !== vistaActual && !aSala) { scrollTo({ top: 0, behavior: "instant" }); }
+  vistaActual = clave;
+  if (aSala) requestAnimationFrame(() => $("#explorar")?.scrollIntoView({ behavior: "instant", block: "start" }));
   revelar($("#vista")); inclinar($("#vista")); contar($("#vista"));
 }
 addEventListener("hashchange", ruta);

@@ -224,11 +224,11 @@ export function deVortice(m) {
     ["Realidad aumentada", "Tu imagen impresa con un video encima, filtros para la cara y productos en 3D, con un link o un QR y sin instalar apps.", 5],
     ["Educación inmersiva", "El sistema solar en 3D, lengua de señas con inteligencia artificial y realidad virtual para escuelas.", 6],
     ["Experiencias de marca", "Juegos, recorridos 360 y experiencias que cuentan la historia de tu marca.", 7],
-    ["Powered by Vórtice VR", "El Wellness Business Summit es un evento de Vórtice VR: la isla, los locales y todo lo que ves aquí lo hicimos nosotros.", 8],
+    ["Powered by Vórtice VR", "La plataforma del Wellness Business Summit es de Vórtice VR: la isla, los locales y la página web los hicimos nosotros.", 8],
   ];
   Object.assign(m, {
     nombre: "Vórtice VR", giro: "Experiencias inmersivas", lema: "Creamos mundos que se viven", icono: "", color: "#6b2a9a",
-    descripcion: "Estudio mexicano de tecnología inmersiva: realidad virtual, aumentada y mixta, e inteligencia artificial. El Wellness Business Summit es un evento de Vórtice VR.",
+    descripcion: "Estudio mexicano de tecnología inmersiva: realidad virtual, aumentada y mixta, e inteligencia artificial. Patrocinador del Wellness Business Summit y creador de su plataforma.",
     logo: A + "vortice-logo.png", vertical: A + "vortice-vertical.jpg", videos: [A + "vortice-loop.mp4"],   // (14 dic 2026, César) el vórtice de partículas en todas sus pantallas: 1 min que se repite sin corte
     frases: ["Realidad virtual y aumentada", "Eventos e islas virtuales", "Hecho en México"], arreglo: "medios", vitrina: "solo",
     productos: servicios.map(([t, d, n], i) => ({ id: `mar-v${i + 1}`, icono: "", nombre: t, cat: "Servicios", precio: "Cotiza en vorticevr.mx", desc: d, img: A + `vortice-galeria-${n}.jpg` })),
