@@ -5,6 +5,11 @@
 // - Dueño: los correos de ADMIN_EMAILS (César). Nadie lo puede quitar.
 // - Admin del Summit (wc_admins, por correo): todo lo del dueño menos quitarlo; agrega o quita otros admins, asigna espacios a
 //   las marcas, edita cualquier espacio, ve todos los informes y la bitácora.
+//   (15 dic 2026, César: "debo de poder dar permisos especiales a ciertos usuarios... como a la parte de la programación de los
+//   videos o alguien que pueda asignar marcas y espacios") wc_admins.permisos: vacío = todo; si no, una lista de PERMISOS:
+//   «programacion» (Auditorio y Escenario: videos y comerciales), «espacios» (solicitudes, asignar y liberar espacios, editar
+//   cualquier local y su equipo) e «informes» (informes del Summit, usuarios registrados y bitácora). Solo los de «todo» manejan a
+//   los admins.
 // - Equipo de un espacio (wc_equipo, por correo): «admin» edita, agrega gente a su equipo, ve los informes y los contactos de su
 //   espacio; «editor» solo edita el contenido. Se invita por correo: si aún no tiene cuenta de Vórtice VR, el acceso le llega al
 //   registrarse con ese correo.
@@ -23,6 +28,9 @@ const DIA = 86400e3, MX = 6 * 3600e3;
 const diaMx = (t) => new Date(t - MX).toISOString().slice(0, 10);
 const correo = (s) => String(s || "").trim().toLowerCase();
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const PERMISOS = ["programacion", "espacios", "informes"];
+// null = todo; si no, la lista de permisos especiales
+const leerPermisos = (v) => { if (!v) return null; try { const l = JSON.parse(v); return Array.isArray(l) && l.length ? PERMISOS.filter((p) => l.includes(p)) : null; } catch { return null; } };
 
 let listo = false;
 async function migrar(env) {
@@ -55,6 +63,8 @@ async function migrar(env) {
   try { await env.DB.prepare("ALTER TABLE wc_espacios ADD COLUMN marca TEXT").run(); } catch {}
   // de dónde vino cada evento (14 dic 2026): "3d" la isla, "web" la página web, "portada" la de las dos puertas (sin canal = isla)
   try { await env.DB.prepare("ALTER TABLE wc_ev ADD COLUMN canal TEXT").run(); } catch {}
+  // permisos especiales de un admin (15 dic 2026); vacío = todo
+  try { await env.DB.prepare("ALTER TABLE wc_admins ADD COLUMN permisos TEXT").run(); } catch {}
   listo = true;
 }
 
@@ -277,16 +287,19 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   // ---------- panel (con cuenta) ----------
   if (!me) return json({ error: "Entra con tu cuenta de Vórtice VR.", login: true }, 401);
   const sub = path.slice("/api/wellness/panel".length) || "/";
-  const adminSummit = dueno || !!(await env.DB.prepare("SELECT 1 FROM wc_admins WHERE email = ?").bind(email).first());
+  const filaAdmin = dueno ? null : await env.DB.prepare("SELECT permisos FROM wc_admins WHERE email = ?").bind(email).first();
+  const permisos = dueno || !filaAdmin ? null : leerPermisos(filaAdmin.permisos);
+  const adminSummit = dueno || (!!filaAdmin && !permisos);            // todo
+  const puede = (p) => adminSummit || !!permisos?.includes(p);        // o un permiso especial
   const rolEn = async (esp) => {
-    if (adminSummit) return "summit";
+    if (puede("espacios")) return "summit";
     const r = await env.DB.prepare("SELECT rol FROM wc_equipo WHERE espacio = ? AND email = ?").bind(esp, email).first();
     if (r) return r.rol;
     const q = await env.DB.prepare("SELECT m.rol FROM wc_espacios e JOIN wc_miembros m ON m.marca = e.marca WHERE e.espacio = ? AND m.email = ?").bind(esp, email).first();
     return q ? q.rol : null;
   };
   const rolMarca = async (id) => {
-    if (adminSummit) return "summit";
+    if (puede("espacios")) return "summit";
     const r = await env.DB.prepare("SELECT rol FROM wc_miembros WHERE marca = ? AND email = ?").bind(id, email).first();
     return r ? r.rol : null;
   };
@@ -295,7 +308,8 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     const e = await env.DB.prepare("SELECT marca FROM wc_espacios WHERE espacio = ?").bind(esp).first();
     return e?.marca ? { t: "wc_miembros", k: "marca", v: e.marca } : { t: "wc_equipo", k: "espacio", v: esp };
   };
-  const admins = async () => { const { results } = await env.DB.prepare("SELECT email FROM wc_admins").all(); return [...new Set([...duenos(), ...results.map((r) => r.email)])]; };
+  // a quién avisar de las solicitudes: el dueño, los admins de todo y los que asignan espacios
+  const admins = async () => { const { results } = await env.DB.prepare("SELECT email, permisos FROM wc_admins").all(); return [...new Set([...duenos(), ...results.filter((r) => { const p = leerPermisos(r.permisos); return !p || p.includes("espacios"); }).map((r) => r.email)])]; };
   // un mensaje en el buzón del Summit con esa cuenta (lado "v": lo manda la cuenta; "b": lo mandan los organizadores)
   const alBuzon = async (userId, lado, body) => {
     try {
@@ -329,21 +343,21 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     const { results: ma } = await env.DB.prepare(`SELECT k.id, k.nombre, k.giro, k.categoria, k.data, m.rol, (SELECT espacio FROM wc_espacios WHERE marca = k.id LIMIT 1) AS espacio
       FROM wc_miembros m JOIN wc_marcas k ON k.id = m.marca WHERE m.email = ? ORDER BY k.nombre`).bind(email).all();
     let espacios = [];
-    if (!adminSummit) {
+    if (!puede("espacios")) {
       const { results } = await env.DB.prepare(`SELECT q.espacio, q.rol, e.data FROM wc_equipo q LEFT JOIN wc_espacios e ON e.espacio = q.espacio WHERE q.email = ?
         UNION SELECT e.espacio, m.rol, e.data FROM wc_espacios e JOIN wc_miembros m ON m.marca = e.marca WHERE m.email = ?`).bind(email, email).all();
       const vistos = new Set(); espacios = results.filter((r) => !vistos.has(r.espacio) && vistos.add(r.espacio)).map((r) => ({ id: r.espacio, rol: r.rol, nombre: nombre(r.data) }));
     }
     const { results: so } = ma.length ? await env.DB.prepare(`SELECT id, marca, paquete, espacio, estado, at, nota FROM wc_solicitudes WHERE marca IN (${ma.map(() => "?").join(",")}) ORDER BY id DESC LIMIT 50`).bind(...ma.map((x) => x.id)).all() : { results: [] };
-    const pend = adminSummit ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM wc_solicitudes WHERE estado = 'pendiente'").first()).n : 0;
-    return json({ yo: { id: me.id, email, name: me.name || me.handle || "" }, summit: dueno ? "dueno" : adminSummit ? "admin" : null, espacios,
+    const pend = puede("espacios") ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM wc_solicitudes WHERE estado = 'pendiente'").first()).n : 0;
+    return json({ yo: { id: me.id, email, name: me.name || me.handle || "" }, summit: dueno ? "dueno" : adminSummit ? "admin" : permisos ? "permisos" : null, permisos: adminSummit ? ["todo"] : permisos || [], espacios,
       marcas: ma.map((r) => { let d = {}; try { d = JSON.parse(r.data || "{}"); } catch {} return { id: r.id, nombre: r.nombre, giro: r.giro, categoria: r.categoria, logo: d.logo || "", rol: r.rol, espacio: r.espacio }; }),
       solicitudes: so, pendientes: pend });
   }
 
   // ---- admins del Summit (solo admins; al dueño no se le quita) ----
   if (sub === "/summit/programa") {
-    if (!adminSummit) return json({ error: "Solo los administradores del Summit." }, 403);
+    if (!puede("programacion")) return json({ error: "Solo quien tiene el permiso de programación." }, 403);
     const cfg = await env.DB.prepare("SELECT data, at, por FROM wc_config WHERE clave = 'programa-summit'").first();
     const antes = cfg ? JSON.parse(cfg.data || "[]") : [];
     const cfgC = await env.DB.prepare("SELECT data FROM wc_config WHERE clave = 'comerciales-summit'").first(), antesC = cfgC ? JSON.parse(cfgC.data || "[]") : [];
@@ -366,7 +380,7 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
     }
   }
   if (sub === "/summit/archivo" && M === "POST") {
-    if (!adminSummit) return json({ error: "Solo los administradores del Summit." }, 403);
+    if (!puede("programacion")) return json({ error: "Solo quien tiene el permiso de programación." }, 403);
     if (!env.MEDIA) return json({ error: "El almacenamiento no está disponible." }, 500);
     if (!(await limit(env, "wcarch:" + me.id, 200, 3600e3))) return json({ error: "Demasiados archivos seguidos. Espera un rato." }, 429);
     const tipo = (request.headers.get("Content-Type") || "").split(";")[0].toLowerCase(), ext = { "video/mp4": "mp4", "video/webm": "webm" }[tipo];
@@ -381,16 +395,21 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   if (sub === "/admins") {
     if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
     if (M === "GET") {
-      const { results } = await env.DB.prepare("SELECT email, por, at FROM wc_admins ORDER BY at").all();
-      const lista = [...duenos().map((e) => ({ email: e, dueno: true })), ...results.filter((r) => !duenos().includes(r.email))];
+      const { results } = await env.DB.prepare("SELECT email, por, at, permisos FROM wc_admins ORDER BY at").all();
+      const lista = [...duenos().map((e) => ({ email: e, dueno: true, permisos: ["todo"] })), ...results.filter((r) => !duenos().includes(r.email)).map((r) => ({ ...r, permisos: leerPermisos(r.permisos) || ["todo"] }))];
       return json({ admins: await conCuenta(lista) });
     }
     const b = await request.json().catch(() => ({})), e = correo(b.email);
     if (!CORREO.test(e)) return json({ error: "Escribe un correo válido." }, 400);
     if (M === "POST") {
       if (duenos().includes(e)) return json({ ok: true });
-      await env.DB.prepare("INSERT OR IGNORE INTO wc_admins (email, por, at) VALUES (?, ?, ?)").bind(e, email, Date.now()).run();
-      await anotar(null, "admin_agregar", { email: e }); return json({ ok: true });
+      // permisos: ["todo"] (lo de siempre) o una lista de PERMISOS; mandarlo otra vez con otra lista los cambia
+      const l = Array.isArray(b.permisos) ? b.permisos : ["todo"], p = l.includes("todo") ? null : PERMISOS.filter((x) => l.includes(x));
+      if (p && !p.length) return json({ error: "Elige al menos un permiso." }, 400);
+      const antes = await env.DB.prepare("SELECT permisos FROM wc_admins WHERE email = ?").bind(e).first();
+      await env.DB.prepare("INSERT INTO wc_admins (email, por, at, permisos) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET permisos = excluded.permisos").bind(e, email, Date.now(), p ? JSON.stringify(p) : null).run();
+      await anotar(null, antes ? "admin_permisos" : "admin_agregar", { email: e, permisos: p || ["todo"], ...(antes ? { antes: leerPermisos(antes.permisos) || ["todo"] } : {}) });
+      return json({ ok: true });
     }
     if (M === "DELETE") {
       if (duenos().includes(e)) return json({ error: "Al dueño del Summit no se le puede quitar." }, 403);
@@ -425,13 +444,13 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   // ---- catálogo de marcas registradas (13 dic 2026, César: "una persona puede registrar su marca desde su usuario y esa se puede
   // compartir con otros usuarios y es la que se pondría en el stand") ----
   if (sub === "/marcas" && M === "GET") {
-    const q = adminSummit ? env.DB.prepare(`SELECT k.*, (SELECT COUNT(*) FROM wc_miembros WHERE marca = k.id) AS miembros, (SELECT espacio FROM wc_espacios WHERE marca = k.id LIMIT 1) AS espacio,
+    const q = puede("espacios") ? env.DB.prepare(`SELECT k.*, (SELECT COUNT(*) FROM wc_miembros WHERE marca = k.id) AS miembros, (SELECT espacio FROM wc_espacios WHERE marca = k.id LIMIT 1) AS espacio,
         (SELECT estado || ':' || COALESCE(paquete, '') || ':' || COALESCE(espacio, '') FROM wc_solicitudes WHERE marca = k.id ORDER BY id DESC LIMIT 1) AS solicitud FROM wc_marcas k ORDER BY k.at DESC`)
       : env.DB.prepare(`SELECT k.*, m.rol, (SELECT COUNT(*) FROM wc_miembros WHERE marca = k.id) AS miembros, (SELECT espacio FROM wc_espacios WHERE marca = k.id LIMIT 1) AS espacio
         FROM wc_marcas k JOIN wc_miembros m ON m.marca = k.id AND m.email = ? ORDER BY k.nombre`).bind(email);
     const { results } = await q.all();
     return json({ marcas: results.map((r) => { let d = {}; try { d = JSON.parse(r.data || "{}"); } catch {} const [est, paq, sesp] = (r.solicitud || "").split(":");
-      return { id: r.id, nombre: r.nombre, giro: r.giro, categoria: r.categoria, data: d, por: r.por, at: r.at, actualizado: r.actualizado, miembros: r.miembros, espacio: r.espacio, rol: r.rol || (adminSummit ? "summit" : null),
+      return { id: r.id, nombre: r.nombre, giro: r.giro, categoria: r.categoria, data: d, por: r.por, at: r.at, actualizado: r.actualizado, miembros: r.miembros, espacio: r.espacio, rol: r.rol || (puede("espacios") ? "summit" : null),
         solicitud: r.solicitud ? { estado: est, paquete: paq || null, espacio: sesp || null } : null }; }) });
   }
   if (sub === "/marcas" && M === "POST") {
@@ -509,7 +528,7 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   // ---- solicitudes de espacio: la marca la hace desde la plataforma, el Summit la aprueba y le asigna el stand ----
   if (sub === "/solicitudes" && M === "GET") {
     const base = `SELECT s.*, k.nombre AS marca_nombre, k.giro AS marca_giro, u.name AS user_name FROM wc_solicitudes s LEFT JOIN wc_marcas k ON k.id = s.marca LEFT JOIN users u ON u.id = s.user_id`;
-    const { results } = adminSummit ? await env.DB.prepare(`${base} ORDER BY s.estado = 'pendiente' DESC, s.id DESC LIMIT 500`).all()
+    const { results } = puede("espacios") ? await env.DB.prepare(`${base} ORDER BY s.estado = 'pendiente' DESC, s.id DESC LIMIT 500`).all()
       : await env.DB.prepare(`${base} WHERE s.marca IN (SELECT marca FROM wc_miembros WHERE email = ?) ORDER BY s.id DESC LIMIT 100`).bind(email).all();
     return json({ solicitudes: results });
   }
@@ -544,7 +563,7 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
       await anotar(so.espacio, "solicitud_cancelar", { solicitud: so.id, marca: so.marca });
       return json({ ok: true });
     }
-    if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
+    if (!puede("espacios")) return json({ error: "Solo quien asigna los espacios." }, 403);
     const estado = b.estado === "aprobada" ? "aprobada" : "rechazada", nota = largo(b.nota, 1000);
     let espa = null;
     if (estado === "aprobada") {
@@ -564,7 +583,7 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
 
   // ---- catálogo de usuarios registrados al Summit (con su tarjeta) ----
   if (sub === "/usuarios" && M === "GET") {
-    if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
+    if (!puede("informes")) return json({ error: "Solo administradores del Summit." }, 403);
     const { results } = await env.DB.prepare(`SELECT t.user_id, t.data, t.permiso, t.rol, t.at, u.email, u.name, u.handle,
         (SELECT GROUP_CONCAT(marca) FROM wc_miembros WHERE email = u.email) AS marcas,
         (SELECT MAX(at) FROM wc_ev WHERE user_id = t.user_id) AS ultima, (SELECT COUNT(DISTINCT dia) FROM wc_ev WHERE user_id = t.user_id) AS dias
@@ -584,7 +603,7 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
 
   // ---- todos los espacios (solo admins del Summit) ----
   if (sub === "/espacios" && M === "GET") {
-    if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
+    if (!puede("espacios")) return json({ error: "Solo administradores del Summit." }, 403);
     const [{ results: esp }, { results: eq }] = await Promise.all([
       env.DB.prepare("SELECT e.espacio, e.data, e.activo, e.at, e.por, e.marca, k.nombre AS marca_nombre FROM wc_espacios e LEFT JOIN wc_marcas k ON k.id = e.marca").all(),
       env.DB.prepare(`SELECT espacio, email, rol, por, at FROM wc_equipo UNION ALL
@@ -797,7 +816,7 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
 
   // ---- bitácora de todo el Summit ----
   if (sub === "/bitacora" && M === "GET") {
-    if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
+    if (!puede("informes")) return json({ error: "Solo administradores del Summit." }, 403);
     const esp = url_.searchParams.get("espacio");
     const { results } = esp ? await env.DB.prepare("SELECT id, at, email, espacio, accion, detalle FROM wc_bitacora WHERE espacio = ? ORDER BY id DESC LIMIT 500").bind(esp).all()
       : await env.DB.prepare("SELECT id, at, email, espacio, accion, detalle FROM wc_bitacora ORDER BY id DESC LIMIT 500").all();
@@ -819,7 +838,7 @@ export async function panelApi(request, env, ctx, url_, path, me, h) {
   }
   // informes del Summit completo
   if (sub === "/informes" && M === "GET") {
-    if (!adminSummit) return json({ error: "Solo administradores del Summit." }, 403);
+    if (!puede("informes")) return json({ error: "Solo administradores del Summit." }, 403);
     return json(await informeSummit(env, +url_.searchParams.get("dias") || 30));
   }
   return json({ error: "No existe" }, 404);
