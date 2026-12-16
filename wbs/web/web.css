@@ -1,6 +1,6 @@
 /* La página web del Wellness Business Summit (14 dic 2026): verde selva arriba, crema con filetes de oro abajo, como la isla, su
    página de marca y «Expón tu marca». Va encima de ../estilo.css (de ahí salen las ventanas: buzón, cuenta, tarjeta y fichas). */
-:root { --selva: #0f2a20; --selva2: #17382b; --crema: #fbf8f3; --crema2: #f3ede3; --oro-claro: #ecd08f; --oro-suave: rgba(201, 162, 90, .4); --titulo: #f1dfb4; --claro: #f4ecdf; --claro2: #ddd2bd; --tab: 0px; }
+:root { --selva2: #17382b; --crema2: #f3ede3; --oro-suave: rgba(201, 162, 90, .4); --titulo: #f1dfb4; --claro: #f4ecdf; --claro2: #ddd2bd; --tab: 0px; }
 html, body { height: auto; overflow: visible; }
 html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 body { min-height: 100vh; background: var(--crema); color: var(--tinta); padding-bottom: var(--tab); }
@@ -28,8 +28,8 @@ h1, h2, h3 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .05em
 .cab-buzon { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--titulo); border: 1px solid rgba(236, 208, 143, .45); background: rgba(255, 250, 240, .06); }
 .cab-buzon svg { width: 22px; height: 22px; }
 .cab-buzon small { display: none; }
-.cab-buzon .bz-num { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; font-size: .7rem; font-weight: 700; background: var(--oro-claro); color: #1f2e26; }
-.btn-isla { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 18px; min-height: 42px; border-radius: 999px; font-weight: 600; text-decoration: none; white-space: nowrap; color: #1f2e26; background: linear-gradient(180deg, var(--oro-claro), var(--oro)); border: 1px solid rgba(160, 120, 50, .4); transition: filter .2s, box-shadow .2s; }
+.cab-buzon .bz-num { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; font-size: .7rem; font-weight: 700; background: var(--oro-claro); color: var(--selva); }
+.btn-isla { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 18px; min-height: 42px; border-radius: 999px; font-weight: 600; text-decoration: none; white-space: nowrap; color: var(--selva); background: linear-gradient(180deg, var(--oro-claro), var(--oro)); border: 1px solid rgba(160, 120, 50, .4); transition: filter .2s, box-shadow .2s; }
 .btn-isla:hover { filter: brightness(1.06); box-shadow: 0 0 0 4px rgba(236, 208, 143, .16); }
 .btn-isla.grande { padding: 13px 26px; min-height: 50px; font-size: 1.04rem; }
 .solo-ancho { display: none; }
@@ -104,7 +104,7 @@ h1, h2, h3 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .05em
 .tarjeta h3 { font-size: 1.05rem; }
 .tarjeta p { color: var(--suave); }
 .tarjeta .lema { margin-top: 6px; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.1rem; color: var(--tinta); }
-.sello-tipo { position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 600; letter-spacing: .06em; color: #1f2e26; background: linear-gradient(180deg, var(--oro-claro), var(--oro)); }
+.sello-tipo { position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 600; letter-spacing: .06em; color: var(--selva); background: linear-gradient(180deg, var(--oro-claro), var(--oro)); }
 .tarjeta.expon { place-content: center; justify-items: center; text-align: center; gap: 10px; padding: 26px 18px; background: linear-gradient(160deg, var(--selva2), var(--selva)); color: var(--claro); grid-template-rows: none; }
 .tarjeta.expon img { width: 70px; }
 .tarjeta.expon h3 { color: var(--titulo); }
@@ -166,7 +166,7 @@ h1, h2, h3 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .05em
 .tu-hora { color: var(--suave); font-size: .9rem; margin-bottom: 12px; }
 
 /* banda y pie */
-.banda-isla { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; width: min(1160px, calc(100% - 36px)); margin: 34px auto 0; padding: 22px; border-radius: 22px; background: linear-gradient(150deg, #24503d, var(--selva) 70%); color: var(--claro); border: 1px solid var(--oro-suave); }
+.banda-isla { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; width: min(1160px, calc(100% - 36px)); margin: 34px auto 0; padding: 22px; border-radius: 22px; background: linear-gradient(150deg, var(--selva-luz), var(--selva) 55%, #3d3558); color: var(--claro); border: 1px solid var(--oro-suave); }
 .banda-isla b { font-family: Cinzel, serif; color: var(--titulo); font-size: 1.15rem; letter-spacing: .04em; }
 .banda-isla p { color: var(--claro2); max-width: 40em; margin-top: 4px; }
 .pie { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 30px 18px 34px; color: var(--suave); }
